@@ -185,6 +185,12 @@
     </label>
 
     <button id="exportSramBtn" disabled>Export Battery Save (.sav)</button>
+
+    <label class="file-btn" id="importSramLabel"
+           style="background:#52525b;pointer-events:none">
+      Import Battery Save (.sav)
+      <input type="file" id="sramInput" accept=".sav">
+    </label>
   </div>
 
   <div id="screen-container">
@@ -234,8 +240,8 @@
 
     // Public browser-side settings. Never put a Cloudinary API secret here.
     // Configure an unsigned upload preset in your Cloudinary account.
-    const CLOUD_NAME = 'peeko171';
-    const UPLOAD_PRESET = 'peeko171';
+    const CLOUD_NAME = 'YOUR_CLOUD_NAME';
+    const UPLOAD_PRESET = 'YOUR_UNSIGNED_UPLOAD_PRESET';
 
     let emulator = null;
     let currentRomName = 'gameboy_game';
@@ -245,10 +251,12 @@
     const importLabel = document.getElementById('importLabel');
     const stateInput = document.getElementById('stateInput');
     const exportSramBtn = document.getElementById('exportSramBtn');
+    const importSramLabel = document.getElementById('importSramLabel');
+    const sramInput = document.getElementById('sramInput');
+
     const cloudStatus = document.getElementById('cloud-status');
     const cloudFileCode = document.getElementById('cloud-file-code');
     const cloudFileType = document.getElementById('cloud-file-type');
-
     const cloudUploadStateBtn = document.getElementById('cloud-upload-state');
     const cloudUploadSramBtn = document.getElementById('cloud-upload-sram');
     const cloudLoadFileBtn = document.getElementById('cloud-load-file');
@@ -351,6 +359,26 @@
       }
     });
 
+    sramInput.addEventListener('change', async event => {
+      const file = event.target.files?.[0];
+      if (!file || !emulator) return;
+
+      try {
+        if (typeof emulator.loadSRAM !== 'function') {
+          throw new Error(
+            'This emulator build does not expose loadSRAM(); battery-save loading is unavailable.'
+          );
+        }
+
+        await emulator.loadSRAM(file);
+        setStatus(`Battery save loaded: ${file.name}`);
+      } catch (error) {
+        setStatus(`Battery-save import failed: ${error.message}`, true);
+      } finally {
+        event.target.value = '';
+      }
+    });
+
     cloudUploadStateBtn.addEventListener('click', async () => {
       if (!emulator) return;
 
@@ -410,8 +438,12 @@
     function enableControls() {
       exportStateBtn.disabled = false;
       exportSramBtn.disabled = false;
+
       importLabel.style.backgroundColor = '#7c3aed';
       importLabel.style.pointerEvents = 'auto';
+
+      importSramLabel.style.backgroundColor = '#7c3aed';
+      importSramLabel.style.pointerEvents = 'auto';
 
       cloudUploadStateBtn.disabled = false;
       cloudUploadSramBtn.disabled = false;
