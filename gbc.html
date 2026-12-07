@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GB / GBC / NES / SNES / WAV / BMP to Hex</title>
+<title>GB / GBC / NES / SNES / WAV / BMP / MID to Hex</title>
 <style>
 :root {
   color-scheme: dark;
@@ -111,17 +111,17 @@ progress::-moz-progress-bar { background: #8a7dff; }
 <body>
 <main class="card">
   <div class="icon" aria-hidden="true">▧</div>
-  <h1>GB / GBC / NES / SNES / WAV / MPB to Hex</h1>
+  <h1>GB / GBC / NES / SNES / WAV / BMP / MID to Hex</h1>
   <p class="description">
-    Choose a Game Boy, Game Boy Color, NES, SNES, BMP, or WAV file to convert it to hexadecimal.
+    Choose a Game Boy, Game Boy Color, NES, SNES, BMP, MID, or WAV file to convert it to hexadecimal.
   </p>
 
   <label class="file-picker">
     <input
       id="fileInput"
       type="file"
-      accept=".gb,.gbc,.nes,.snes,.wav,.bmp"
-      aria-label="Choose a GB, GBC, NES, SNES, BMP, or WAV file"
+      accept=".gb,.gbc,.nes,.snes,.wav,.bmp,.mid,.midi"
+      aria-label="Choose a GB, GBC, NES, SNES, BMP, MID, or WAV file"
     >
   </label>
 
@@ -133,7 +133,7 @@ progress::-moz-progress-bar { background: #8a7dff; }
 
   <progress id="progress" value="0" max="100" aria-label="Conversion progress"></progress>
   <p id="status" role="status" aria-live="polite">
-    Choose a .gb, .gbc, .nes, .snes, .bmp, or .wav file to begin.
+    Choose a .gb, .gbc, .nes, .snes, .bmp, .mid, or .wav file to begin.
   </p>
   <p class="note">
     The hex output stays hidden. Very large files may require substantial memory, especially when copying.
@@ -150,7 +150,7 @@ const status = document.querySelector("#status");
 
 let hexParts = [];
 let outputFilename = "hex-output.txt";
-const validExtension = /\.(gb|gbc|nes|snes|wav|bmp)$/i;
+const validExtension = /\.(gb|gbc|nes|snes|wav|bmp|mid|midi)$/i;
 const bytesPerChunk = 128 * 1024;
 const hexDigits = "0123456789abcdef";
 
@@ -166,13 +166,13 @@ fileInput.addEventListener("change", () => {
   convertButton.disabled = !validFile;
 
   if (!file) {
-    status.textContent = "Choose a .gb, .gbc, .nes, .snes, or .wav file to begin.";
+    status.textContent = "Choose a .gb, .gbc, .nes, .snes, .mid, or .wav file to begin.";
     return;
   }
 
   status.textContent = validFile
     ? `Selected: ${file.name}`
-    : "Please select a .gb, .gbc, .nes, .snes, or .wav file.";
+    : "Please select a .gb, .gbc, .nes, .snes, .mid, or .wav file.";
 });
 
 convertButton.addEventListener("click", async () => {
