@@ -2,11 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Single-File GB / GBC / GBA Emulator</title>
-  <script src="https://jsdelivr.net"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Web GB / GBC / GBA Emulator</title>
+
   <style>
     body {
-      background-color: #18181b;
+      background: #18181b;
       color: #f4f4f5;
       font-family: system-ui, -apple-system, sans-serif;
       display: flex;
@@ -15,10 +16,12 @@
       padding: 20px;
       margin: 0;
     }
+
     h1 {
-      margin: 0 0 15px 0;
+      margin: 0 0 15px;
       font-size: 1.5rem;
     }
+
     .toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -28,52 +31,61 @@
       padding: 12px;
       border-radius: 8px;
       align-items: center;
+      max-width: 900px;
     }
+
     button, .file-btn {
-      background-color: #7c3aed;
+      background: #7c3aed;
       color: white;
-      border: none;
+      border: 0;
       padding: 8px 14px;
       border-radius: 5px;
       cursor: pointer;
       font-size: 0.9rem;
       font-weight: 600;
-      transition: background 0.15s;
     }
+
     button:hover, .file-btn:hover {
-      background-color: #6d28d9;
+      background: #6d28d9;
     }
+
     button:disabled {
-      background-color: #52525b;
+      background: #52525b;
       cursor: not-allowed;
     }
+
     input[type="file"] {
       display: none;
     }
+
     #screen-container {
-      background-color: #000;
+      background: #000;
       border: 4px solid #3f3f46;
       border-radius: 6px;
-      width: 480px;
-      height: 320px;
+      width: min(480px, calc(100vw - 48px));
+      aspect-ratio: 3 / 2;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 10px 25px rgb(0 0 0 / 50%);
       overflow: hidden;
-      position: relative;
     }
+
     #screen-container canvas {
       width: 100% !important;
       height: 100% !important;
       image-rendering: pixelated;
     }
+
     #status {
       margin-top: 12px;
       font-size: 0.85rem;
       color: #34d399;
       min-height: 1.2em;
+      text-align: center;
+      overflow-wrap: anywhere;
     }
+
     .controls-info {
       margin-top: 12px;
       color: #a1a1aa;
@@ -81,10 +93,80 @@
       text-align: center;
       line-height: 1.6;
     }
+
+    #cloudinary-panel {
+      box-sizing: border-box;
+      width: min(480px, calc(100vw - 32px));
+      margin-top: 16px;
+      padding: 14px;
+      border: 1px solid #475569;
+      border-radius: 10px;
+      color: #f8fafc;
+      background: #0f172a;
+      font-size: 13px;
+    }
+
+    #cloudinary-panel h2 {
+      margin: 0 0 10px;
+      color: #38bdf8;
+      font-size: 1rem;
+    }
+
+    #cloudinary-panel p {
+      color: #cbd5e1;
+      line-height: 1.5;
+    }
+
+    #cloudinary-panel label {
+      display: block;
+      margin: 10px 0 4px;
+    }
+
+    #cloudinary-panel input[type="text"],
+    #cloudinary-panel select {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 36px;
+      margin-bottom: 7px;
+      padding: 7px 9px;
+      border: 1px solid #475569;
+      border-radius: 5px;
+      color: #fff;
+      background: #1e293b;
+      font: inherit;
+    }
+
+    .cloud-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .cloud-actions button {
+      min-height: 38px;
+    }
+
+    #cloud-status {
+      min-height: 1.4em;
+      margin-top: 10px;
+      color: #bae6fd;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 520px) {
+      .toolbar {
+        justify-content: center;
+      }
+
+      .cloud-actions {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
-<body>
 
+<body>
   <h1>Web GB / GBC / GBA Emulator</h1>
 
   <div class="toolbar">
@@ -92,11 +174,16 @@
       Load ROM (.gb / .gbc / .gba)
       <input type="file" id="romInput" accept=".gb,.gbc,.gba">
     </label>
+
+    <button id="loadPokemonBtn" type="button">Load pokemon.gba</button>
     <button id="exportStateBtn" disabled>Export Save State</button>
-    <label class="file-btn" id="importLabel" style="background-color: #52525b; pointer-events: none;">
+
+    <label class="file-btn" id="importLabel"
+           style="background:#52525b;pointer-events:none">
       Import Save State
       <input type="file" id="stateInput" accept=".state">
     </label>
+
     <button id="exportSramBtn" disabled>Export Battery Save (.sav)</button>
   </div>
 
@@ -104,7 +191,9 @@
     <canvas id="canvas"></canvas>
   </div>
 
-  <div id="status">Load a .gb, .gbc, or .gba ROM file to start.</div>
+  <div id="status" role="status" aria-live="polite">
+    Load a .gb, .gbc, or .gba ROM file to start.
+  </div>
 
   <div class="controls-info">
     <strong>Default Controls:</strong><br>
@@ -112,29 +201,97 @@
     A: <b>X</b> | B: <b>Z</b> | L Trigger: <b>A</b> | R Trigger: <b>S</b>
   </div>
 
-  <script>
+  <section id="cloudinary-panel" aria-label="Cloudinary save files">
+    <h2>Cloudinary Save Files</h2>
+    <p>
+      Upload or load save states and battery saves. Enter the Cloudinary public
+      ID returned after upload to load a file. Loading a save replaces the
+      emulator’s current save data.
+    </p>
+
+    <label for="cloud-file-code">Cloudinary public ID</label>
+    <input id="cloud-file-code" type="text"
+           placeholder="e.g. saves/game-state-123.state"
+           autocomplete="off">
+
+    <label for="cloud-file-type">File to load</label>
+    <select id="cloud-file-type">
+      <option value="state">Save state (.state)</option>
+      <option value="sram">Battery save (.sav)</option>
+    </select>
+
+    <div class="cloud-actions">
+      <button id="cloud-upload-state" disabled>Upload Save State</button>
+      <button id="cloud-upload-sram" disabled>Upload Battery Save</button>
+      <button id="cloud-load-file" disabled>Load Selected File</button>
+    </div>
+
+    <div id="cloud-status" role="status" aria-live="polite"></div>
+  </section>
+
+  <script type="module">
+    import { Nostalgist } from 'https://esm.run/nostalgist';
+
+    // Public browser-side settings. Never put a Cloudinary API secret here.
+    // Configure an unsigned upload preset in your Cloudinary account.
+    const CLOUD_NAME = 'peeko171';
+    const UPLOAD_PRESET = 'peeko171';
+
     let emulator = null;
-    let currentRomName = "gameboy_game";
+    let currentRomName = 'gameboy_game';
 
     const romInput = document.getElementById('romInput');
     const exportStateBtn = document.getElementById('exportStateBtn');
     const importLabel = document.getElementById('importLabel');
     const stateInput = document.getElementById('stateInput');
     const exportSramBtn = document.getElementById('exportSramBtn');
+    const cloudStatus = document.getElementById('cloud-status');
+    const cloudFileCode = document.getElementById('cloud-file-code');
+    const cloudFileType = document.getElementById('cloud-file-type');
 
-    // Load ROM
-    romInput.addEventListener('change', async function(e) {
-      const file = e.target.files[0];
+    const cloudUploadStateBtn = document.getElementById('cloud-upload-state');
+    const cloudUploadSramBtn = document.getElementById('cloud-upload-sram');
+    const cloudLoadFileBtn = document.getElementById('cloud-load-file');
+
+    romInput.addEventListener('change', async event => {
+      const file = event.target.files?.[0];
       if (!file) return;
 
       const ext = file.name.split('.').pop().toLowerCase();
       if (!['gb', 'gbc', 'gba'].includes(ext)) {
-        setStatus('Unsupported file. Please select a .gb, .gbc, or .gba file.', true);
+        setStatus('Unsupported file. Select a .gb, .gbc, or .gba file.', true);
+        event.target.value = '';
         return;
       }
 
       currentRomName = file.name.replace(/\.(gb|gbc|gba)$/i, '');
-      setStatus('Loading core & ROM (first run downloads WebAssembly core)...');
+      await launchRom(file, file.name);
+      event.target.value = '';
+    });
+
+    document.getElementById('loadPokemonBtn').addEventListener('click', async () => {
+      setStatus('Loading pokemon.gba…');
+
+      try {
+        const response = await fetch('./pokemon.gba');
+        if (!response.ok) {
+          throw new Error(`Could not load pokemon.gba (HTTP ${response.status}).`);
+        }
+
+        const blob = await response.blob();
+        const romFile = new File([blob], 'pokemon.gba', {
+          type: 'application/octet-stream'
+        });
+
+        currentRomName = 'pokemon';
+        await launchRom(romFile, 'pokemon.gba');
+      } catch (error) {
+        setStatus(`Failed to load pokemon.gba: ${error.message}`, true);
+      }
+    });
+
+    async function launchRom(file, displayName) {
+      setStatus(`Loading emulator core and ${displayName}…`);
 
       try {
         if (emulator) {
@@ -142,7 +299,6 @@
           emulator = null;
         }
 
-        // Launch using mGBA core (supports GB, GBC, and GBA)
         emulator = await Nostalgist.launch({
           core: 'mgba',
           rom: file,
@@ -150,74 +306,198 @@
         });
 
         enableControls();
-        setStatus(`Running: ${file.name}`);
-      } catch (err) {
-        setStatus(`Failed to launch ROM: ${err.message}`, true);
+        setStatus(`Running: ${displayName}`);
+      } catch (error) {
+        setStatus(`Failed to launch ROM: ${error.message}`, true);
       }
-      e.target.value = '';
-    });
+    }
 
-    // Export Save State (.state)
-    exportStateBtn.addEventListener('click', async function() {
+    exportStateBtn.addEventListener('click', async () => {
       if (!emulator) return;
+
       try {
-        setStatus('Saving state...');
-        const { state } = await emulator.saveState();
-        downloadBlob(state, `${currentRomName}.state`);
-        setStatus('Save state exported!');
-      } catch (err) {
-        setStatus(`Export failed: ${err.message}`, true);
+        setStatus('Saving state…');
+        const result = await emulator.saveState();
+        downloadBlob(result.state, `${currentRomName}.state`);
+        setStatus('Save state exported.');
+      } catch (error) {
+        setStatus(`Save-state export failed: ${error.message}`, true);
       }
     });
 
-    // Import Save State (.state)
-    stateInput.addEventListener('change', async function(e) {
-      const file = e.target.files[0];
+    stateInput.addEventListener('change', async event => {
+      const file = event.target.files?.[0];
       if (!file || !emulator) return;
 
       try {
         await emulator.loadState(file);
-        setStatus('Save state loaded!');
-      } catch (err) {
-        setStatus(`Failed to load save state: ${err.message}`, true);
+        setStatus('Save state loaded.');
+      } catch (error) {
+        setStatus(`Save-state import failed: ${error.message}`, true);
+      } finally {
+        event.target.value = '';
       }
-      e.target.value = '';
     });
 
-    // Export In-Game Battery Save (.sav)
-    exportSramBtn.addEventListener('click', async function() {
+    exportSramBtn.addEventListener('click', async () => {
       if (!emulator) return;
+
       try {
-        const { sram } = await emulator.saveSRAM();
-        downloadBlob(sram, `${currentRomName}.sav`);
-        setStatus('Battery save (.sav) exported!');
-      } catch (err) {
-        setStatus(`SRAM export failed: ${err.message}`, true);
+        const result = await emulator.saveSRAM();
+        downloadBlob(result.sram, `${currentRomName}.sav`);
+        setStatus('Battery save exported.');
+      } catch (error) {
+        setStatus(`Battery-save export failed: ${error.message}`, true);
       }
     });
 
-    function downloadBlob(blob, filename) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }
+    cloudUploadStateBtn.addEventListener('click', async () => {
+      if (!emulator) return;
+
+      try {
+        setCloudStatus('Creating save state…');
+        const { state } = await emulator.saveState();
+        const filename = `${safeFilename(currentRomName)}-state-${Date.now()}.state`;
+        const publicId = await uploadToCloudinary(state, filename);
+        cloudFileCode.value = publicId;
+        cloudFileType.value = 'state';
+        setCloudStatus(`Save state uploaded. Public ID: ${publicId}`);
+      } catch (error) {
+        setCloudStatus(`Save-state upload failed: ${error.message}`);
+      }
+    });
+
+    cloudUploadSramBtn.addEventListener('click', async () => {
+      if (!emulator) return;
+
+      try {
+        setCloudStatus('Creating battery save…');
+        const { sram } = await emulator.saveSRAM();
+        const filename = `${safeFilename(currentRomName)}-battery-${Date.now()}.sav`;
+        const publicId = await uploadToCloudinary(sram, filename);
+        cloudFileCode.value = publicId;
+        cloudFileType.value = 'sram';
+        setCloudStatus(`Battery save uploaded. Public ID: ${publicId}`);
+      } catch (error) {
+        setCloudStatus(`Battery-save upload failed: ${error.message}`);
+      }
+    });
+
+    cloudLoadFileBtn.addEventListener('click', async () => {
+      if (!emulator) return;
+
+      try {
+        const blob = await downloadFromCloudinary(cloudFileCode.value);
+
+        if (cloudFileType.value === 'state') {
+          await emulator.loadState(blob);
+          setCloudStatus('Save state loaded from Cloudinary.');
+        } else {
+          if (typeof emulator.loadSRAM !== 'function') {
+            throw new Error(
+              'This emulator build does not expose loadSRAM(); battery-save loading is unavailable.'
+            );
+          }
+
+          await emulator.loadSRAM(blob);
+          setCloudStatus('Battery save loaded from Cloudinary.');
+        }
+      } catch (error) {
+        setCloudStatus(`Cloudinary load failed: ${error.message}`);
+      }
+    });
 
     function enableControls() {
       exportStateBtn.disabled = false;
       exportSramBtn.disabled = false;
       importLabel.style.backgroundColor = '#7c3aed';
       importLabel.style.pointerEvents = 'auto';
+
+      cloudUploadStateBtn.disabled = false;
+      cloudUploadSramBtn.disabled = false;
+      cloudLoadFileBtn.disabled = false;
     }
 
-    function setStatus(msg, isError = false) {
-      const el = document.getElementById('status');
-      el.textContent = msg;
-      el.style.color = isError ? '#f87171' : '#34d399';
+    async function uploadToCloudinary(blob, filename) {
+      if (!CLOUD_NAME || CLOUD_NAME === 'YOUR_CLOUD_NAME' ||
+          !UPLOAD_PRESET || UPLOAD_PRESET === 'YOUR_UNSIGNED_UPLOAD_PRESET') {
+        throw new Error('Set CLOUD_NAME and UPLOAD_PRESET in the script first.');
+      }
+
+      const form = new FormData();
+      form.append('file', new File([blob], filename, {
+        type: 'application/octet-stream'
+      }));
+      form.append('upload_preset', UPLOAD_PRESET);
+      form.append('public_id', filename);
+
+      const response = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(CLOUD_NAME)}/raw/upload`,
+        { method: 'POST', body: form }
+      );
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.error?.message || `Upload failed (${response.status}).`
+        );
+      }
+
+      return result.public_id + (result.format ? `.${result.format}` : '');
+    }
+
+    async function downloadFromCloudinary(rawCode) {
+      const code = validatePublicId(rawCode);
+      const encodedCode = code.split('/').map(encodeURIComponent).join('/');
+      const url =
+        `https://res.cloudinary.com/${encodeURIComponent(CLOUD_NAME)}/raw/upload/${encodedCode}`;
+
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(
+          `Download failed (${response.status}); check the public ID and access settings.`
+        );
+      }
+
+      return response.blob();
+    }
+
+    function validatePublicId(value) {
+      const code = value.trim();
+
+      if (!code || code.startsWith('/') || code.includes('..') ||
+          /[?#\\:]/.test(code)) {
+        throw new Error('Enter a valid Cloudinary public ID.');
+      }
+
+      return code;
+    }
+
+    function safeFilename(value) {
+      return value.replace(/[^a-z0-9_-]/gi, '_').slice(0, 80) || 'game';
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function setStatus(message, isError = false) {
+      const element = document.getElementById('status');
+      element.textContent = message;
+      element.style.color = isError ? '#f87171' : '#34d399';
+    }
+
+    function setCloudStatus(message) {
+      cloudStatus.textContent = message;
     }
   </script>
 </body>
