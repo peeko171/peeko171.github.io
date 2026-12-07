@@ -17,10 +17,7 @@
       margin: 0;
     }
 
-    h1 {
-      margin: 0 0 15px;
-      font-size: 1.5rem;
-    }
+    h1 { margin: 0 0 15px; font-size: 1.5rem; }
 
     .toolbar {
       display: flex;
@@ -45,18 +42,9 @@
       font-weight: 600;
     }
 
-    button:hover, .file-btn:hover {
-      background: #6d28d9;
-    }
-
-    button:disabled {
-      background: #52525b;
-      cursor: not-allowed;
-    }
-
-    input[type="file"] {
-      display: none;
-    }
+    button:hover, .file-btn:hover { background: #6d28d9; }
+    button:disabled { background: #52525b; cursor: not-allowed; }
+    input[type="file"] { display: none; }
 
     #screen-container {
       background: #000;
@@ -112,10 +100,7 @@
       font-size: 1rem;
     }
 
-    #cloudinary-panel p {
-      color: #cbd5e1;
-      line-height: 1.5;
-    }
+    #cloudinary-panel p { color: #cbd5e1; line-height: 1.5; }
 
     #cloudinary-panel label {
       display: block;
@@ -143,9 +128,7 @@
       margin-top: 8px;
     }
 
-    .cloud-actions button {
-      min-height: 38px;
-    }
+    .cloud-actions button { min-height: 38px; }
 
     #cloud-status {
       min-height: 1.4em;
@@ -154,14 +137,15 @@
       overflow-wrap: anywhere;
     }
 
-    @media (max-width: 520px) {
-      .toolbar {
-        justify-content: center;
-      }
+    #build-marker {
+      color: #71717a;
+      font-size: 0.7rem;
+      margin-top: 8px;
+    }
 
-      .cloud-actions {
-        grid-template-columns: 1fr;
-      }
+    @media (max-width: 520px) {
+      .toolbar { justify-content: center; }
+      .cloud-actions { grid-template-columns: 1fr; }
     }
   </style>
 </head>
@@ -235,17 +219,19 @@
     <div id="cloud-status" role="status" aria-live="polite"></div>
   </section>
 
+  <div id="build-marker">Build: SRAM-relaunch-2026-12-07</div>
+
   <script type="module">
     import { Nostalgist } from 'https://esm.run/nostalgist';
 
     // Public browser-side settings. Never put a Cloudinary API secret here.
-    // Configure an unsigned upload preset in your Cloudinary account.
     const CLOUD_NAME = 'peeko171';
     const UPLOAD_PRESET = 'peeko171';
 
     let emulator = null;
     let currentRomFile = null;
     let currentRomName = 'gameboy_game';
+    let launchInProgress = false;
 
     const romInput = document.getElementById('romInput');
     const exportStateBtn = document.getElementById('exportStateBtn');
@@ -275,8 +261,14 @@
 
       currentRomFile = file;
       currentRomName = file.name.replace(/\.(gb|gbc|gba)$/i, '');
-      await launchRom(file, file.name);
-      event.target.value = '';
+
+      try {
+        await launchRom(file, file.name);
+      } catch (error) {
+        // launchRom displays the error in the status area.
+      } finally {
+        event.target.value = '';
+      }
     });
 
     document.getElementById('loadPokemonBtn').addEventListener('click', async () => {
@@ -301,13 +293,19 @@
       }
     });
 
-    async function launchRom(file, displayName, sram = null) {
+    async function launchRom(file, displayName, sramBytes = null) {
+      if (launchInProgress) {
+        throw new Error('An emulator launch is already in progress.');
+      }
+
+      launchInProgress = true;
       setStatus(`Loading emulator core and ${displayName}…`);
 
       try {
         if (emulator) {
-          await emulator.exit({ removeCanvas: false });
+          const oldEmulator = emulator;
           emulator = null;
+          await oldEmulator.exit({ removeCanvas: false });
         }
 
         const options = {
@@ -316,20 +314,20 @@
           element: document.getElementById('canvas')
         };
 
-        // SRAM must be provided at launch; it cannot be loaded into a
-        // running emulator through loadSRAM().
-        if (sram) {
-          options.sram = sram;
+        if (sramBytes !== null) {
+          options.sram = sramBytes;
           options.sramType = 'sav';
         }
 
         emulator = await Nostalgist.launch(options);
-
         enableControls();
         setStatus(`Running: ${displayName}`);
       } catch (error) {
+        emulator = null;
         setStatus(`Failed to launch ROM: ${error.message}`, true);
         throw error;
+      } finally {
+        launchInProgress = false;
       }
     }
 
@@ -348,7 +346,10 @@
 
     stateInput.addEventListener('change', async event => {
       const file = event.target.files?.[0];
-      if (!file || !emulator) return;
+      if (!file || !emulator) {
+        event.target.value = '';
+        return;
+      }
 
       try {
         await emulator.loadState(file);
@@ -374,6 +375,7 @@
 
     sramInput.addEventListener('change', async event => {
       const file = event.target.files?.[0];
+
       if (!file) return;
 
       if (!currentRomFile) {
@@ -383,9 +385,9 @@
       }
 
       try {
-        setStatus('Restarting emulator with battery save…');
-        const sram = new Uint8Array(await file.arrayBuffer());
-        await launchRom(currentRomFile, currentRomFile.name, sram);
+        setStatus('Reading battery save and restarting emulator…');
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        await launchRom(currentRomFile, currentRomFile.name, bytes);
         setStatus(`Battery save loaded: ${file.name}`);
       } catch (error) {
         setStatus(`Battery-save import failed: ${error.message}`, true);
@@ -446,8 +448,8 @@
           await emulator.loadState(blob);
           setCloudStatus('Save state loaded from Cloudinary.');
         } else {
-          const sram = new Uint8Array(await blob.arrayBuffer());
-          await launchRom(currentRomFile, currentRomFile.name, sram);
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          await launchRom(currentRomFile, currentRomFile.name, bytes);
           setCloudStatus('Battery save loaded from Cloudinary; emulator restarted.');
         }
       } catch (error) {
