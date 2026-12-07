@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIDI to Base64</title>
+<style>
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #10131c;
+  color: #f4f6fb;
+}
+* { box-sizing: border-box; }
+body {
+  min-height: 100vh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at top, #242a45, #10131c 60%);
+}
+.card {
+  width: min(100%, 460px);
+  padding: 32px;
+  border: 1px solid #343a52;
+  border-radius: 20px;
+  background: #191d2a;
+  box-shadow: 0 24px 70px #0006;
+}
+.icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 20px;
+  border-radius: 14px;
+  background: #7667f5;
+  font-size: 24px;
+}
+h1 { margin: 0 0 8px; font-size: 25px; }
+.description { margin: 0 0 24px; color: #aab1c5; line-height: 1.5; }
+.file-picker {
+  display: block;
+  padding: 16px;
+  border: 1px dashed #555d78;
+  border-radius: 12px;
+  background: #141824;
+}
+input[type="file"] {
+  width: 100%;
+  color: #c6cbe0;
+  font: inherit;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #30364a;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+button {
+  flex: 1 1 120px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 10px;
+  color: white;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+#convertButton, #downloadButton { background: #7667f5; }
+#copyButton { background: #30364a; }
+progress {
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 24px;
+  border: 0;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #30364a;
+}
+progress::-webkit-progress-bar { background: #30364a; }
+progress::-webkit-progress-value { background: #8a7dff; }
+progress::-moz-progress-bar { background: #8a7dff; }
+#status {
+  min-height: 24px;
+  margin: 12px 0 0;
+  color: #b8bfd3;
+  font-size: 14px;
+}
+.note {
+  margin: 18px 0 0;
+  color: #858da5;
+  font-size: 12px;
+  line-height: 1.5;
+}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="icon" aria-hidden="true">♪</div>
+  <h1>MIDI to Base64</h1>
+  <p class="description">
+    Choose a .mid file to convert it to Base64 text for Scratch or TurboWarp MIDI players.
+  </p>
+
+  <label class="file-picker">
+    <input
+      id="fileInput"
+      type="file"
+      accept=".mid,.midi,audio/midi,audio/x-midi"
+      aria-label="Choose a .mid file"
+    >
+  </label>
+
+  <div class="buttons">
+    <button id="convertButton" type="button" disabled>Convert to Base64</button>
+    <button id="copyButton" type="button" disabled>Copy output</button>
+    <button id="downloadButton" type="button" disabled>Download .txt</button>
+  </div>
+
+  <progress id="progress" value="0" max="100" aria-label="Conversion progress"></progress>
+  <p id="status" role="status" aria-live="polite">
+    Choose a .mid file to begin.
+  </p>
+  <p class="note">
+    The Base64 output stays hidden. Very large files may require substantial memory, especially when copying.
+  </p>
+</main>
+
+<script>
+const fileInput = document.querySelector("#fileInput");
+const convertButton = document.querySelector("#convertButton");
+const copyButton = document.querySelector("#copyButton");
+const downloadButton = document.querySelector("#downloadButton");
+const progress = document.querySelector("#progress");
+const status = document.querySelector("#status");
+
+let base64Parts = [];
+let outputFilename = "midi-base64.txt";
+const validExtension = /\.(mid|midi)$/i;
+// Must be a multiple of 3 bytes so Base64 padding (=) only occurs on the final chunk
+const bytesPerChunk = 126 * 1024;
+
+fileInput.addEventListener("change", () => {
+  base64Parts = [];
+  copyButton.disabled = true;
+  downloadButton.disabled = true;
+  progress.value = 0;
+
+  const file = fileInput.files[0];
+  const validFile = file && validExtension.test(file.name);
+
+  convertButton.disabled = !validFile;
+
+  if (!file) {
+    status.textContent = "Choose a .mid file to begin.";
+    return;
+  }
+
+  status.textContent = validFile
+    ? `Selected: ${file.name}`
+    : "Please select a .mid file.";
+});
+
+convertButton.addEventListener("click", async () => {
+  const file = fileInput.files[0];
+  if (!file || !validExtension.test(file.name)) return;
+
+  convertButton.disabled = true;
+  copyButton.disabled = true;
+  downloadButton.disabled = true;
+  progress.value = 0;
+  base64Parts = [];
+
+  const baseName = file.name.replace(/\.[^.]+$/, "");
+  outputFilename = `${baseName || "midi-base64"}.txt`;
+
+  try {
+    status.textContent = "Reading file…";
+    let totalChars = 0;
+
+    for (let start = 0; start < file.size; start += bytesPerChunk) {
+      const end = Math.min(start + bytesPerChunk, file.size);
+      const bytes = new Uint8Array(await file.slice(start, end).arrayBuffer());
+      let binary = "";
+
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+
+      const b64Chunk = btoa(binary);
+      base64Parts.push(b64Chunk);
+      totalChars += b64Chunk.length;
+
+      progress.value = file.size === 0 ? 100 : Math.round((end / file.size) * 100);
+      status.textContent = `Converting… ${progress.value}%`;
+
+      // Let the browser update the progress display between chunks.
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+
+    progress.value = 100;
+    copyButton.disabled = false;
+    downloadButton.disabled = false;
+    status.textContent =
+      `Conversion complete — ${totalChars.toLocaleString()} Base64 characters ready.`;
+  } catch {
+    base64Parts = [];
+    status.textContent = "Could not read or convert this file.";
+  } finally {
+    convertButton.disabled = false;
+  }
+});
+
+copyButton.addEventListener("click", async () => {
+  if (base64Parts.length === 0) return;
+
+  try {
+    await navigator.clipboard.writeText(base64Parts.join(""));
+    status.textContent = "Base64 output copied to your clipboard.";
+  } catch {
+    status.textContent =
+      "Could not access the clipboard. Try opening this page in a secure browser context.";
+  }
+});
+
+downloadButton.addEventListener("click", () => {
+  if (base64Parts.length === 0) return;
+
+  try {
+    const blob = new Blob(base64Parts, { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = outputFilename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = `Downloaded ${outputFilename}.`;
+  } catch {
+    status.textContent = "Could not create the text file for download.";
+  }
+});
+</script>
+</body>
+</html>
