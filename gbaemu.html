@@ -244,6 +244,7 @@
     const UPLOAD_PRESET = 'peeko171';
 
     let emulator = null;
+    let currentRomFile = null;
     let currentRomName = 'gameboy_game';
 
     const romInput = document.getElementById('romInput');
@@ -272,6 +273,7 @@
         return;
       }
 
+      currentRomFile = file;
       currentRomName = file.name.replace(/\.(gb|gbc|gba)$/i, '');
       await launchRom(file, file.name);
       event.target.value = '';
@@ -291,6 +293,7 @@
           type: 'application/octet-stream'
         });
 
+        currentRomFile = romFile;
         currentRomName = 'pokemon';
         await launchRom(romFile, 'pokemon.gba');
       } catch (error) {
@@ -298,7 +301,7 @@
       }
     });
 
-    async function launchRom(file, displayName) {
+    async function launchRom(file, displayName, sram = null) {
       setStatus(`Loading emulator core and ${displayName}…`);
 
       try {
@@ -307,16 +310,26 @@
           emulator = null;
         }
 
-        emulator = await Nostalgist.launch({
+        const options = {
           core: 'mgba',
           rom: file,
           element: document.getElementById('canvas')
-        });
+        };
+
+        // SRAM must be provided at launch; it cannot be loaded into a
+        // running emulator through loadSRAM().
+        if (sram) {
+          options.sram = sram;
+          options.sramType = 'sav';
+        }
+
+        emulator = await Nostalgist.launch(options);
 
         enableControls();
         setStatus(`Running: ${displayName}`);
       } catch (error) {
         setStatus(`Failed to launch ROM: ${error.message}`, true);
+        throw error;
       }
     }
 
@@ -361,16 +374,18 @@
 
     sramInput.addEventListener('change', async event => {
       const file = event.target.files?.[0];
-      if (!file || !emulator) return;
+      if (!file) return;
+
+      if (!currentRomFile) {
+        setStatus('Load a ROM before importing a battery save.', true);
+        event.target.value = '';
+        return;
+      }
 
       try {
-        if (typeof emulator.loadSRAM !== 'function') {
-          throw new Error(
-            'This emulator build does not expose loadSRAM(); battery-save loading is unavailable.'
-          );
-        }
-
-        await emulator.loadSRAM(file);
+        setStatus('Restarting emulator with battery save…');
+        const sram = new Uint8Array(await file.arrayBuffer());
+        await launchRom(currentRomFile, currentRomFile.name, sram);
         setStatus(`Battery save loaded: ${file.name}`);
       } catch (error) {
         setStatus(`Battery-save import failed: ${error.message}`, true);
@@ -385,7 +400,8 @@
       try {
         setCloudStatus('Creating save state…');
         const { state } = await emulator.saveState();
-        const filename = `${safeFilename(currentRomName)}-state-${Date.now()}.state`;
+        const filename =
+          `${safeFilename(currentRomName)}-state-${Date.now()}.state`;
         const publicId = await uploadToCloudinary(state, filename);
         cloudFileCode.value = publicId;
         cloudFileType.value = 'state';
@@ -401,7 +417,8 @@
       try {
         setCloudStatus('Creating battery save…');
         const { sram } = await emulator.saveSRAM();
-        const filename = `${safeFilename(currentRomName)}-battery-${Date.now()}.sav`;
+        const filename =
+          `${safeFilename(currentRomName)}-battery-${Date.now()}.sav`;
         const publicId = await uploadToCloudinary(sram, filename);
         cloudFileCode.value = publicId;
         cloudFileType.value = 'sram';
@@ -412,23 +429,26 @@
     });
 
     cloudLoadFileBtn.addEventListener('click', async () => {
-      if (!emulator) return;
+      if (!currentRomFile) {
+        setCloudStatus('Load a ROM before loading a save.');
+        return;
+      }
 
       try {
+        setCloudStatus('Downloading save…');
         const blob = await downloadFromCloudinary(cloudFileCode.value);
 
         if (cloudFileType.value === 'state') {
+          if (!emulator) {
+            throw new Error('Load a ROM first.');
+          }
+
           await emulator.loadState(blob);
           setCloudStatus('Save state loaded from Cloudinary.');
         } else {
-          if (typeof emulator.loadSRAM !== 'function') {
-            throw new Error(
-              'This emulator build does not expose loadSRAM(); battery-save loading is unavailable.'
-            );
-          }
-
-          await emulator.loadSRAM(blob);
-          setCloudStatus('Battery save loaded from Cloudinary.');
+          const sram = new Uint8Array(await blob.arrayBuffer());
+          await launchRom(currentRomFile, currentRomFile.name, sram);
+          setCloudStatus('Battery save loaded from Cloudinary; emulator restarted.');
         }
       } catch (error) {
         setCloudStatus(`Cloudinary load failed: ${error.message}`);
