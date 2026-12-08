@@ -119,6 +119,17 @@
       background: #15803d;
     }
 
+    #controller-status {
+      min-width: 0;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      word-break: break-word;
+    }
+
+    #controller-status.connected {
+      color: #86efac;
+    }
+
     button.small-btn {
       padding: 4px 10px;
       font-size: 0.78rem;
@@ -491,6 +502,55 @@
       font-size: 0.82rem;
       min-height: 16px;
     }
+
+    #controller-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #controller-modal-backdrop.open {
+      display: flex;
+    }
+
+    #controller-modal-backdrop .modal-box {
+      max-width: 460px;
+    }
+
+    .mapping-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .mapping-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mapping-row label {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .mapping-row button {
+      min-height: 36px;
+      justify-content: space-between;
+      background: #3f3f46;
+      text-align: left;
+    }
+
+    .mapping-row button.recording {
+      background: var(--accent);
+    }
   </style>
 </head>
 <body>
@@ -505,6 +565,8 @@
         <button id="btn-load-pokemon">Load pokemon</button>
         <button id="btn-load-minishcap">Load minishcap</button>
         <button id="btn-toggle-touch" class="secondary">Toggle Touch Pad</button>
+        <button id="btn-controller" class="secondary">Scan Controller</button>
+        <span id="controller-status">No controller detected</span>
       </div>
     </div>
 
@@ -627,6 +689,22 @@
     </div>
   </div>
 
+  <!-- DolphinBar / Gamepad Mapping Modal -->
+  <div id="controller-modal-backdrop">
+    <div class="modal-box">
+      <h2 id="controller-modal-title">Map Controller</h2>
+      <div class="modal-field">
+        <label id="controller-modal-device">DolphinBar controller</label>
+      </div>
+      <div class="mapping-list" id="mapping-list"></div>
+      <div class="modal-error" id="controller-map-error"></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="controller-map-cancel" class="secondary">Cancel</button>
+        <button id="controller-map-save">Enable Mapped Controller</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { Nostalgist } from 'https://esm.run/nostalgist';
 
@@ -655,6 +733,8 @@
     const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
     const btnToggleTouch = document.getElementById('btn-toggle-touch');
     const touchControls = document.getElementById('touch-controls');
+    const btnController = document.getElementById('btn-controller');
+    const controllerStatus = document.getElementById('controller-status');
 
     const cloudPanelTitle = document.getElementById('cloud-panel-title');
     const btnSavePeeko = document.getElementById('btn-save-peeko');
@@ -846,6 +926,247 @@
       btn.addEventListener('mouseup', release);
       btn.addEventListener('mouseleave', release);
     });
+
+    // DolphinBar / Wii Remote support. Mapping is deliberately opt-in:
+    // connecting or scanning never sends emulator keys until the user confirms.
+    const emulatorKeyMap = {
+      Up: { key: 'ArrowUp', code: 'ArrowUp', keyCode: 38 },
+      Down: { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40 },
+      Left: { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37 },
+      Right: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
+      A: { key: 'x', code: 'KeyX', keyCode: 88 },
+      B: { key: 'z', code: 'KeyZ', keyCode: 90 },
+      L: { key: 'a', code: 'KeyA', keyCode: 65 },
+      R: { key: 's', code: 'KeyS', keyCode: 83 },
+      Select: { key: 'Shift', code: 'ShiftRight', keyCode: 16 },
+      Start: { key: 'Enter', code: 'Enter', keyCode: 13 }
+    };
+    const mappingActionNames = ['Up', 'Down', 'Left', 'Right', 'A', 'B', 'L', 'R', 'Select', 'Start'];
+    const gamepadPressedKeys = new Set();
+    let activeControllerMapping = null;
+    let activeControllerIndex = null;
+    let mappingController = null;
+    let recordingAction = null;
+    let recordingControlReleased = false;
+    let mappingDraft = {};
+
+    function dispatchMappedKey(type, action) {
+      const info = emulatorKeyMap[action];
+      if (!info) return;
+      const evt = new KeyboardEvent(type, {
+        key: info.key,
+        code: info.code,
+        keyCode: info.keyCode,
+        which: info.keyCode,
+        bubbles: true,
+        cancelable: true
+      });
+      document.dispatchEvent(evt);
+      window.dispatchEvent(evt);
+      screenContainer.querySelector('canvas')?.dispatchEvent(evt);
+    }
+
+    function setMappedKey(action, pressed) {
+      if (pressed && !gamepadPressedKeys.has(action)) {
+        gamepadPressedKeys.add(action);
+        dispatchMappedKey('keydown', action);
+      } else if (!pressed && gamepadPressedKeys.has(action)) {
+        gamepadPressedKeys.delete(action);
+        dispatchMappedKey('keyup', action);
+      }
+    }
+
+    function isDolphinBarGamepad(gamepad) {
+      const identity = `${gamepad?.id || ''} ${gamepad?.mapping || ''}`.toLowerCase();
+      return /dolphin|mayflash|wiimote|wii remote|rvl-cnt|057e/.test(identity);
+    }
+
+    function scanControllers() {
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const pad = pads.find(isDolphinBarGamepad) || pads[0];
+      if (!pad) {
+        controllerStatus.textContent = 'No controller detected';
+        controllerStatus.classList.remove('connected');
+        return null;
+      }
+      controllerStatus.textContent = isDolphinBarGamepad(pad)
+        ? `DolphinBar detected: ${pad.id || 'USB controller'}`
+        : `Controller detected: ${pad.id || 'USB controller'}`;
+      controllerStatus.classList.add('connected');
+      return pad;
+    }
+
+    function controlLabel(control) {
+      if (!control) return 'Unassigned';
+      if (control.type === 'button') return `Button ${control.index}`;
+      if (control.type === 'axis+') return `Axis ${control.index} (+)`;
+      if (control.type === 'axis-') return `Axis ${control.index} (-)`;
+      return 'Unassigned';
+    }
+
+    function physicalControlPressed(pad, control) {
+      if (!control) return false;
+      if (control.type === 'button') return Boolean(pad.buttons[control.index]?.pressed);
+      if (control.type === 'axis+') return (pad.axes[control.index] || 0) > 0.35;
+      if (control.type === 'axis-') return (pad.axes[control.index] || 0) < -0.35;
+      return false;
+    }
+
+    function renderMappingRows() {
+      const list = document.getElementById('mapping-list');
+      list.innerHTML = '';
+      mappingActionNames.forEach((action) => {
+        const row = document.createElement('div');
+        row.className = 'mapping-row';
+        const label = document.createElement('label');
+        label.textContent = action;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = action;
+        button.textContent = controlLabel(mappingDraft[action]);
+        button.addEventListener('click', () => startRecording(action, button));
+        row.append(label, button);
+        list.appendChild(row);
+      });
+    }
+
+    function openControllerMapping(pad, isReconnect = false) {
+      if (!pad) return;
+      if (document.getElementById('controller-modal-backdrop').classList.contains('open')) return;
+      mappingController = pad;
+      const savedDraft = localStorage.getItem(`gba-controller-${pad.index}`);
+      try {
+        mappingDraft = savedDraft ? JSON.parse(savedDraft) : {};
+      } catch {
+        mappingDraft = {};
+      }
+      recordingAction = null;
+      document.getElementById('controller-modal-title').textContent =
+        isReconnect ? 'Controller Reconnected — Map Keys' : 'Map DolphinBar / Controller';
+      document.getElementById('controller-modal-device').textContent =
+        `${pad.id || 'Gamepad'} (index ${pad.index})`;
+      document.getElementById('controller-map-error').textContent = '';
+      renderMappingRows();
+      document.getElementById('controller-modal-backdrop').classList.add('open');
+    }
+
+    function startRecording(action, button) {
+      recordingAction = action;
+      recordingControlReleased = false;
+      document.querySelectorAll('.mapping-row button').forEach((btn) => btn.classList.remove('recording'));
+      button.classList.add('recording');
+      button.textContent = `Press or tilt a control for ${action}...`;
+      document.getElementById('controller-map-error').textContent =
+        'Release all controls before assigning the next one.';
+    }
+
+    function detectRecordingControl(pad) {
+      if (!recordingAction) return;
+      let anyControlActive = false;
+      for (let i = 0; i < pad.buttons.length; i++) {
+        if (pad.buttons[i]?.pressed) anyControlActive = true;
+      }
+      for (let i = 0; i < pad.axes.length; i++) {
+        const value = pad.axes[i] || 0;
+        if (value > 0.35 || value < -0.35) anyControlActive = true;
+      }
+      if (!recordingControlReleased) {
+        if (!anyControlActive) recordingControlReleased = true;
+        return;
+      }
+      for (let i = 0; i < pad.buttons.length; i++) {
+        if (pad.buttons[i]?.pressed) {
+          mappingDraft[recordingAction] = { type: 'button', index: i };
+          recordingAction = null;
+          renderMappingRows();
+          return;
+        }
+      }
+      for (let i = 0; i < pad.axes.length; i++) {
+        const value = pad.axes[i] || 0;
+        if (value > 0.35) {
+          mappingDraft[recordingAction] = { type: 'axis+', index: i };
+          recordingAction = null;
+          renderMappingRows();
+          return;
+        }
+        if (value < -0.35) {
+          mappingDraft[recordingAction] = { type: 'axis-', index: i };
+          recordingAction = null;
+          renderMappingRows();
+          return;
+        }
+      }
+    }
+
+    function closeControllerMapping() {
+      recordingAction = null;
+      mappingController = null;
+      document.getElementById('controller-modal-backdrop').classList.remove('open');
+      [...gamepadPressedKeys].forEach((action) => setMappedKey(action, false));
+    }
+
+    document.getElementById('controller-map-cancel').addEventListener('click', closeControllerMapping);
+    document.getElementById('controller-map-save').addEventListener('click', () => {
+      const missing = mappingActionNames.filter((action) => !mappingDraft[action]);
+      if (missing.length) {
+        document.getElementById('controller-map-error').textContent =
+          `Unassigned: ${missing.join(', ')}`;
+        return;
+      }
+      if (!mappingController) return;
+      activeControllerIndex = mappingController.index;
+      activeControllerMapping = { ...mappingDraft };
+      localStorage.setItem(`gba-controller-${activeControllerIndex}`, JSON.stringify(activeControllerMapping));
+      document.getElementById('controller-modal-backdrop').classList.remove('open');
+      controllerStatus.textContent = `Mapped: ${mappingController.id || 'USB controller'}`;
+      setStatus(`Controller mapping enabled for ${mappingController.id || 'USB controller'}`);
+      mappingController = null;
+      recordingAction = null;
+    });
+
+    function pollGamepad() {
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const pad = activeControllerIndex !== null
+        ? navigator.getGamepads()[activeControllerIndex]
+        : null;
+      const mappingModalOpen = document.getElementById('controller-modal-backdrop').classList.contains('open');
+      if (activeControllerMapping && pad && !mappingModalOpen) {
+        mappingActionNames.forEach((action) => {
+          setMappedKey(action, physicalControlPressed(pad, activeControllerMapping[action]));
+        });
+      } else {
+        // No saved mapping means no emulator key is sent.
+        [...gamepadPressedKeys].forEach((action) => setMappedKey(action, false));
+      }
+      if (mappingController) {
+        const modalPad = navigator.getGamepads()[mappingController.index];
+        if (modalPad) detectRecordingControl(modalPad);
+      }
+      requestAnimationFrame(pollGamepad);
+    }
+
+    btnController.addEventListener('click', () => {
+      const pad = scanControllers();
+      if (pad) openControllerMapping(pad);
+      else setStatus('No controller found. Put DolphinBar into a gamepad mode and pair the Wii Remote.');
+    });
+
+    let lastConnectedIndex = null;
+    window.addEventListener('gamepadconnected', (event) => {
+      scanControllers();
+      lastConnectedIndex = event.gamepad.index;
+      openControllerMapping(event.gamepad, true);
+    });
+    window.addEventListener('gamepaddisconnected', (event) => {
+      if (event.gamepad.index === activeControllerIndex) {
+        [...gamepadPressedKeys].forEach((action) => setMappedKey(action, false));
+        activeControllerMapping = null;
+        activeControllerIndex = null;
+      }
+      scanControllers();
+    });
+    requestAnimationFrame(pollGamepad);
 
     // Modal for Manual Save or Auto-Save Unlock
     function promptSaveDetails(slot, isUnlockOnly = false) {
