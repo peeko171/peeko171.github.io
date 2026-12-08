@@ -1053,17 +1053,22 @@
         const button = document.createElement('button');
         button.type = 'button';
         button.textContent = recordingKeyboardAction === action
-          ? 'Press a key...'
+          ? 'Press a key now...'
           : keyboardCodeLabel(keyboardMappingDraft[action] || '');
+        button.disabled = true;
         button.classList.toggle('recording', recordingKeyboardAction === action);
-        button.addEventListener('click', () => {
-          recordingKeyboardAction = action;
-          renderKeyboardMappingRows();
-          document.getElementById('keyboard-map-error').textContent = 'Press any key to assign it.';
-        });
         row.append(label, button);
         list.appendChild(row);
       });
+    }
+
+    function advanceKeyboardMapping() {
+      const nextAction = mappingActionNames.find((action) => !keyboardMappingDraft[action]);
+      recordingKeyboardAction = nextAction || null;
+      document.getElementById('keyboard-map-error').textContent = nextAction
+        ? `Press a key for ${nextAction}.`
+        : 'All actions mapped. Save to apply the new keyboard layout.';
+      renderKeyboardMappingRows();
     }
 
     function releaseKeyboardActions() {
@@ -1086,10 +1091,16 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         if (event.type === 'keydown' && recordingKeyboardAction && !event.repeat) {
+          const duplicateAction = mappingActionNames.find((action) =>
+            action !== recordingKeyboardAction && keyboardMappingDraft[action] === event.code
+          );
+          if (duplicateAction) {
+            document.getElementById('keyboard-map-error').textContent =
+              `${keyboardCodeLabel(event.code)} is already assigned to ${duplicateAction}. Press a different key.`;
+            return;
+          }
           keyboardMappingDraft[recordingKeyboardAction] = event.code;
-          recordingKeyboardAction = null;
-          renderKeyboardMappingRows();
-          document.getElementById('keyboard-map-error').textContent = '';
+          advanceKeyboardMapping();
         }
         return;
       }
@@ -1127,9 +1138,8 @@
 
     function openKeyboardMapping() {
       releaseKeyboardActions();
-      keyboardMappingDraft = { ...keyboardMapping };
-      recordingKeyboardAction = null;
-      document.getElementById('keyboard-map-error').textContent = '';
+      keyboardMappingDraft = {};
+      advanceKeyboardMapping();
       renderKeyboardMappingRows();
       document.getElementById('keyboard-modal-backdrop').classList.add('open');
     }
@@ -1146,6 +1156,12 @@
       renderKeyboardMappingRows();
     });
     document.getElementById('keyboard-map-save').addEventListener('click', () => {
+      const missing = mappingActionNames.filter((action) => !keyboardMappingDraft[action]);
+      if (missing.length) {
+        document.getElementById('keyboard-map-error').textContent =
+          `Map the remaining actions first: ${missing.join(', ')}.`;
+        return;
+      }
       const duplicateCodes = mappingActionNames
         .map((action) => keyboardMappingDraft[action])
         .filter((code, index, codes) => codes.indexOf(code) !== index);
@@ -1223,18 +1239,14 @@
       if (!pad) return;
       if (document.getElementById('controller-modal-backdrop').classList.contains('open')) return;
       mappingController = pad;
-      const savedDraft = localStorage.getItem(`gba-controller-${pad.index}`);
-      try {
-        mappingDraft = savedDraft ? JSON.parse(savedDraft) : {};
-      } catch {
-        mappingDraft = {};
-      }
-      recordingAction = null;
+      mappingDraft = {};
+      recordingAction = mappingActionNames[0];
+      recordingControlReleased = false;
       document.getElementById('controller-modal-title').textContent =
         isReconnect ? 'Controller Reconnected — Map Keys' : 'Map DolphinBar / Controller';
       document.getElementById('controller-modal-device').textContent =
         `${pad.id || 'Gamepad'} (index ${pad.index})`;
-      document.getElementById('controller-map-error').textContent = '';
+      document.getElementById('controller-map-error').textContent = `Release controls, then press one for ${recordingAction}.`;
       renderMappingRows();
       document.getElementById('controller-modal-backdrop').classList.add('open');
     }
@@ -1247,6 +1259,16 @@
       button.textContent = `Press or tilt a control for ${action}...`;
       document.getElementById('controller-map-error').textContent =
         'Release all controls before assigning the next one.';
+    }
+
+    function advanceControllerMapping() {
+      const nextAction = mappingActionNames.find((action) => !mappingDraft[action]);
+      recordingAction = nextAction || null;
+      recordingControlReleased = false;
+      document.getElementById('controller-map-error').textContent = nextAction
+        ? `Release controls, then press one for ${nextAction}.`
+        : 'All actions mapped. Enable the mapped controller to apply.';
+      renderMappingRows();
     }
 
     function detectRecordingControl(pad) {
@@ -1266,8 +1288,7 @@
       for (let i = 0; i < pad.buttons.length; i++) {
         if (pad.buttons[i]?.pressed) {
           mappingDraft[recordingAction] = { type: 'button', index: i };
-          recordingAction = null;
-          renderMappingRows();
+          advanceControllerMapping();
           return;
         }
       }
@@ -1275,14 +1296,12 @@
         const value = pad.axes[i] || 0;
         if (value > 0.35) {
           mappingDraft[recordingAction] = { type: 'axis+', index: i };
-          recordingAction = null;
-          renderMappingRows();
+          advanceControllerMapping();
           return;
         }
         if (value < -0.35) {
           mappingDraft[recordingAction] = { type: 'axis-', index: i };
-          recordingAction = null;
-          renderMappingRows();
+          advanceControllerMapping();
           return;
         }
       }
