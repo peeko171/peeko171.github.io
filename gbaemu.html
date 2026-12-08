@@ -10,7 +10,6 @@
       margin: 0;
       padding: 0;
     }
-
     body {
       background-color: #18181b;
       color: #f4f4f5;
@@ -20,29 +19,27 @@
       align-items: center;
       min-height: 100vh;
       padding: 24px 16px;
-      gap: 18px;
+      gap: 20px;
     }
-
     h1 {
       font-size: 1.5rem;
       font-weight: 700;
       letter-spacing: -0.02em;
+      text-align: center;
     }
-
     .toolbar {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 8px;
-      max-width: 860px;
+      gap: 10px;
+      max-width: 820px;
     }
-
-    button, .file-btn {
+    button, .file-label {
       background-color: #7c3aed;
       color: #ffffff;
       border: none;
-      border-radius: 6px;
-      padding: 8px 14px;
+      border-radius: 8px;
+      padding: 10px 14px;
       font-size: 0.875rem;
       font-weight: 600;
       cursor: pointer;
@@ -52,123 +49,136 @@
       justify-content: center;
       user-select: none;
     }
-
-    button:hover, .file-btn:hover {
+    button:hover, .file-label:hover {
       background-color: #6d28d9;
     }
-
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
-
     input[type="file"] {
       display: none;
     }
-
     #screen-container {
       width: 100%;
       max-width: 720px;
       aspect-ratio: 3 / 2;
       background-color: #09090b;
       border: 2px solid #27272a;
-      border-radius: 10px;
+      border-radius: 12px;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: hidden;
       position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
     }
-
-    #game-canvas {
-      width: 100%;
-      height: 100%;
-      display: none;
+    #screen-container canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
       image-rendering: pixelated;
+      display: block;
     }
-
     #placeholder-text {
-      color: #a1a1aa;
+      position: absolute;
+      color: #71717a;
       font-size: 0.95rem;
       text-align: center;
       padding: 16px;
+      pointer-events: none;
     }
-
-    .controls-info {
-      font-size: 0.85rem;
-      color: #d4d4d8;
-      text-align: center;
-      line-height: 1.6;
-    }
-
-    .cloud-section {
+    .status-bar {
       width: 100%;
       max-width: 720px;
       background-color: #27272a;
-      border-radius: 10px;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.85rem;
+      color: #d4d4d8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .controls-hint {
+      font-size: 0.82rem;
+      color: #a1a1aa;
+      text-align: center;
+      line-height: 1.6;
+    }
+    .controls-hint strong {
+      color: #e4e4e7;
+    }
+    .cloud-panel {
+      width: 100%;
+      max-width: 720px;
+      background-color: #27272a;
+      border: 1px solid #3f3f46;
+      border-radius: 12px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 14px;
     }
-
-    .cloud-section h2 {
-      font-size: 1.15rem;
+    .cloud-panel h2 {
+      font-size: 1.1rem;
       font-weight: 700;
+      color: #f4f4f5;
     }
-
-    .cloud-desc {
+    .cloud-panel p {
       font-size: 0.85rem;
       color: #a1a1aa;
       line-height: 1.5;
     }
-
-    .quick-buttons {
+    .quick-cloud-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
     }
-
-    .manual-row {
+    .slot-status {
+      font-size: 0.8rem;
+      color: #a1a1aa;
+      background-color: #18181b;
+      border: 1px solid #3f3f46;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      word-break: break-all;
+    }
+    .slot-status span strong {
+      color: #e4e4e7;
+    }
+    .manual-cloud-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 10px;
       align-items: center;
+      padding-top: 6px;
+      border-top: 1px solid #3f3f46;
     }
-
     input[type="text"], select {
       background-color: #18181b;
       color: #f4f4f5;
       border: 1px solid #3f3f46;
-      border-radius: 6px;
-      padding: 8px 10px;
+      border-radius: 8px;
+      padding: 9px 12px;
       font-size: 0.875rem;
       outline: none;
     }
-
     input[type="text"] {
       flex: 1;
       min-width: 200px;
     }
-
     input[type="text"]:focus, select:focus {
       border-color: #7c3aed;
     }
-
-    #status-bar {
-      width: 100%;
-      max-width: 720px;
-      min-height: 22px;
-      font-size: 0.85rem;
-      color: #a78bfa;
-      text-align: center;
-      word-break: break-word;
-    }
-
-    .build-tag {
+    .footer-tag {
       font-size: 0.75rem;
-      color: #71717a;
-      margin-top: 4px;
+      color: #52525b;
     }
   </style>
 </head>
@@ -176,158 +186,256 @@
   <h1>Web GB / GBC / GBA Emulator</h1>
 
   <div class="toolbar">
-    <label class="file-btn">
-      Load ROM (.gb / .gbc / .gba)
-      <input type="file" id="rom-input" accept=".gb,.gbc,.gba" />
-    </label>
-    <button id="load-pokemon-btn">Load pokemon</button>
-    <button id="export-state-btn" disabled>Export Save State</button>
-    <label class="file-btn">
-      Import Save State
-      <input type="file" id="import-state-input" accept=".state" />
-    </label>
-    <button id="export-sav-btn" disabled>Export Battery Save (.sav)</button>
-    <label class="file-btn">
-      Import Battery Save (.sav)
-      <input type="file" id="import-sav-input" accept=".sav" />
-    </label>
+    <label class="file-label" for="rom-input">Load ROM (.gb / .gbc / .gba)</label>
+    <input type="file" id="rom-input" accept=".gb,.gbc,.gba" />
+
+    <button id="btn-load-pokemon" type="button">Load pokemon</button>
+
+    <button id="btn-export-state" type="button" disabled>Export Save State</button>
+    <label class="file-label" for="import-state-input">Import Save State</label>
+    <input type="file" id="import-state-input" accept=".state" />
+
+    <button id="btn-export-sram" type="button" disabled>Export Battery Save (.sav)</button>
+    <label class="file-label" for="import-sram-input">Import Battery Save (.sav)</label>
+    <input type="file" id="import-sram-input" accept=".sav" />
   </div>
 
   <div id="screen-container">
-    <span id="placeholder-text">Load a .gb, .gbc, or .gba ROM file to start.</span>
-    <canvas id="game-canvas"></canvas>
+    <div id="placeholder-text">Load a .gb, .gbc, or .gba ROM file to start.</div>
   </div>
 
-  <div class="controls-info">
+  <div class="status-bar">
+    <span id="status-text">Ready.</span>
+    <span id="rom-name-label">No ROM loaded</span>
+  </div>
+
+  <div class="controls-hint">
     <strong>Default Controls:</strong><br />
     D-Pad: <strong>Arrow Keys</strong> | Start: <strong>Enter</strong> | Select: <strong>Right Shift</strong><br />
     A: <strong>X</strong> | B: <strong>Z</strong> | L Trigger: <strong>A</strong> | R Trigger: <strong>S</strong>
   </div>
 
-  <div class="cloud-section">
-    <h2>Cloudinary Save Files</h2>
-    <p class="cloud-desc">
-      Quick-save or quick-load <strong>peeko.state</strong> and <strong>peeki.state</strong> across devices via JSONBin, or enter any Cloudinary public ID below. Loading a save replaces the emulator's current save data.
+  <div class="cloud-panel">
+    <h2>Cloudinary + JSONBin Save Files</h2>
+    <p>
+      Quick-save or quick-load <strong>peeko</strong> and <strong>peeki</strong> across devices via Cloudinary + JSONBin, or enter any Cloudinary public ID or URL below. Loading a save replaces the emulator's current save data.
     </p>
 
-    <div class="quick-buttons">
-      <button id="save-peeko-btn" disabled>save (peeko)</button>
-      <button id="save-peeki-btn" disabled>save (peeki)</button>
-      <button id="load-peeko-btn" disabled>load (peeko)</button>
-      <button id="load-peeki-btn" disabled>load (peeki)</button>
+    <div class="quick-cloud-row">
+      <button id="btn-save-peeko" type="button" disabled>save (peeko)</button>
+      <button id="btn-save-peeki" type="button" disabled>save (peeki)</button>
+      <button id="btn-load-peeko" type="button" disabled>load (peeko)</button>
+      <button id="btn-load-peeki" type="button" disabled>load (peeki)</button>
     </div>
 
-    <div class="manual-row">
-      <input type="text" id="cloudinary-id-input" placeholder="Cloudinary public ID or URL" />
-      <select id="file-type-select" aria-label="File to load">
+    <div class="slot-status">
+      <span><strong>peeko:</strong> <span id="peeko-info">Checking JSONBin...</span></span>
+      <span><strong>peeki:</strong> <span id="peeki-info">Checking JSONBin...</span></span>
+    </div>
+
+    <div class="manual-cloud-row">
+      <input type="text" id="cloud-public-id" placeholder="Cloudinary public ID or URL" />
+      <select id="cloud-file-type" aria-label="File to load">
         <option value="state">Save state (.state)</option>
         <option value="sav">Battery save (.sav)</option>
       </select>
-      <button id="load-selected-btn" disabled>Load Selected File</button>
+      <button id="btn-load-selected" type="button" disabled>Load Selected File</button>
     </div>
   </div>
 
-  <div id="status-bar">Ready.</div>
-  <div class="build-tag">Build: JSONBin-v7-canvas-fix</div>
+  <div class="footer-tag">Build: JSONBin-sync-2026-12-08-v8</div>
 
   <script type="module">
     import { Nostalgist } from 'https://esm.run/nostalgist';
 
-    // === CONFIGURATION ===
     const CLOUD_NAME = 'peeko171';
     const UPLOAD_PRESET = 'peeko171';
     const JSONBIN_BIN_ID = '6b1808309ae09061bba0244f';
     const JSONBIN_ACCESS_KEY = '$2a$10$c.eMmvRqCpg.bN4CV5zBweo6k6xXHDlaePeZKG1NdQ.JhQ8/I.WEi';
 
-    const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+    const JSONBIN_BASE_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+    const STORAGE_KEY = 'gbaemu_jsonbin_cache_v8';
 
     let emulator = null;
-    let currentRomFile = null;
+    let currentRomSource = null;
+    let currentRomFileName = 'game.gba';
+
+    const romInput = document.getElementById('rom-input');
+    const btnLoadPokemon = document.getElementById('btn-load-pokemon');
+    const btnExportState = document.getElementById('btn-export-state');
+    const importStateInput = document.getElementById('import-state-input');
+    const btnExportSram = document.getElementById('btn-export-sram');
+    const importSramInput = document.getElementById('import-sram-input');
+
+    const btnSavePeeko = document.getElementById('btn-save-peeko');
+    const btnSavePeeki = document.getElementById('btn-save-peeki');
+    const btnLoadPeeko = document.getElementById('btn-load-peeko');
+    const btnLoadPeeki = document.getElementById('btn-load-peeki');
+
+    const peekoInfo = document.getElementById('peeko-info');
+    const peekiInfo = document.getElementById('peeki-info');
+
+    const cloudPublicIdInput = document.getElementById('cloud-public-id');
+    const cloudFileTypeSelect = document.getElementById('cloud-file-type');
+    const btnLoadSelected = document.getElementById('btn-load-selected');
 
     const screenContainer = document.getElementById('screen-container');
     const placeholderText = document.getElementById('placeholder-text');
-    const statusBar = document.getElementById('status-bar');
-
-    const romInput = document.getElementById('rom-input');
-    const loadPokemonBtn = document.getElementById('load-pokemon-btn');
-    const exportStateBtn = document.getElementById('export-state-btn');
-    const importStateInput = document.getElementById('import-state-input');
-    const exportSavBtn = document.getElementById('export-sav-btn');
-    const importSavInput = document.getElementById('import-sav-input');
-
-    const savePeekoBtn = document.getElementById('save-peeko-btn');
-    const savePeekiBtn = document.getElementById('save-peeki-btn');
-    const loadPeekoBtn = document.getElementById('load-peeko-btn');
-    const loadPeekiBtn = document.getElementById('load-peeki-btn');
-
-    const cloudinaryIdInput = document.getElementById('cloudinary-id-input');
-    const fileTypeSelect = document.getElementById('file-type-select');
-    const loadSelectedBtn = document.getElementById('load-selected-btn');
+    const statusText = document.getElementById('status-text');
+    const romNameLabel = document.getElementById('rom-name-label');
 
     function setStatus(msg) {
-      statusBar.textContent = msg;
-    }
-
-    function setEmulatorButtonsEnabled(enabled) {
-      exportStateBtn.disabled = !enabled;
-      exportSavBtn.disabled = !enabled;
-      savePeekoBtn.disabled = !enabled;
-      savePeekiBtn.disabled = !enabled;
-      loadPeekoBtn.disabled = !enabled;
-      loadPeekiBtn.disabled = !enabled;
-      loadSelectedBtn.disabled = !enabled;
-    }
-
-    function resetCanvasElement() {
-      const oldCanvas = document.getElementById('game-canvas');
-      if (oldCanvas) {
-        oldCanvas.remove();
-      }
-      const freshCanvas = document.createElement('canvas');
-      freshCanvas.id = 'game-canvas';
-      freshCanvas.style.display = 'block';
-      freshCanvas.style.width = '100%';
-      freshCanvas.style.height = '100%';
-      freshCanvas.style.imageRendering = 'pixelated';
-      screenContainer.appendChild(freshCanvas);
-      return freshCanvas;
+      statusText.textContent = msg;
     }
 
     function getJsonbinHeaders(includeContentType = false) {
-      if (!JSONBIN_ACCESS_KEY || JSONBIN_ACCESS_KEY === 'PASTE_YOUR_X_ACCESS_KEY_HERE') {
-        throw new Error('Set JSONBIN_ACCESS_KEY in the HTML file first.');
+      const headers = {};
+      if (JSONBIN_ACCESS_KEY && JSONBIN_ACCESS_KEY !== 'PASTE_YOUR_X_ACCESS_KEY_HERE') {
+        headers['X-Access-Key'] = JSONBIN_ACCESS_KEY;
       }
-      const headers = {
-        'X-Access-Key': JSONBIN_ACCESS_KEY
-      };
       if (includeContentType) {
         headers['Content-Type'] = 'application/json';
       }
       return headers;
     }
 
-    async function launchRom(romSource, sramBlob = null) {
+    function getLocalCache() {
       try {
-        setStatus('Launching ROM...');
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      } catch {
+        return {};
+      }
+    }
+
+    function setLocalCache(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch {}
+    }
+
+    function normalizeSlotEntry(entry) {
+      if (!entry) return null;
+      if (typeof entry === 'string' && entry.trim()) {
+        return { secure_url: entry.trim(), public_id: entry.trim(), saved_at: '' };
+      }
+      if (typeof entry === 'object' && (entry.secure_url || entry.public_id)) {
+        return entry;
+      }
+      return null;
+    }
+
+    function renderSlotStatus(data) {
+      const peeko = normalizeSlotEntry(data?.peeko);
+      const peeki = normalizeSlotEntry(data?.peeki);
+
+      peekoInfo.textContent = peeko
+        ? `${peeko.public_id || peeko.secure_url}${peeko.saved_at ? ' (' + new Date(peeko.saved_at).toLocaleString() + ')' : ''}`
+        : 'No save recorded yet';
+
+      peekiInfo.textContent = peeki
+        ? `${peeki.public_id || peeki.secure_url}${peeki.saved_at ? ' (' + new Date(peeki.saved_at).toLocaleString() + ')' : ''}`
+        : 'No save recorded yet';
+    }
+
+    async function fetchJsonbinRecord() {
+      const res = await fetch(`${JSONBIN_BASE_URL}/latest?t=${Date.now()}`, {
+        headers: getJsonbinHeaders(false)
+      });
+      if (!res.ok) {
+        throw new Error(`JSONBin HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      const record = json.record || {};
+      setLocalCache(record);
+      renderSlotStatus(record);
+      return record;
+    }
+
+    async function updateJsonbinSlot(tag, slotData) {
+      let currentRecord = {};
+      try {
+        currentRecord = await fetchJsonbinRecord();
+      } catch {
+        currentRecord = getLocalCache();
+      }
+
+      const updatedRecord = {
+        peeko: currentRecord.peeko || '',
+        peeki: currentRecord.peeki || '',
+        [tag]: slotData
+      };
+
+      const putRes = await fetch(JSONBIN_BASE_URL, {
+        method: 'PUT',
+        headers: getJsonbinHeaders(true),
+        body: JSON.stringify(updatedRecord)
+      });
+
+      if (!putRes.ok) {
+        const errText = await putRes.text();
+        throw new Error(`JSONBin update failed (${putRes.status}): ${errText}`);
+      }
+
+      const putJson = await putRes.json();
+      const savedRecord = putJson.record || updatedRecord;
+      setLocalCache(savedRecord);
+      renderSlotStatus(savedRecord);
+      return savedRecord;
+    }
+
+    function updateButtonStates(isLoaded) {
+      btnExportState.disabled = !isLoaded;
+      btnExportSram.disabled = !isLoaded;
+      btnSavePeeko.disabled = !isLoaded;
+      btnSavePeeki.disabled = !isLoaded;
+      btnLoadPeeko.disabled = !isLoaded;
+      btnLoadPeeki.disabled = !isLoaded;
+      btnLoadSelected.disabled = !isLoaded;
+    }
+
+    function getBaseName(fileName) {
+      return fileName.replace(/\.[^/.]+$/, '');
+    }
+
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function launchGame(romSource, fileName, sramBlob = null) {
+      try {
+        setStatus(`Launching ${fileName}...`);
+
         if (emulator) {
           try {
             await emulator.exit({ removeCanvas: false });
-          } catch (_) {}
+          } catch (e) {
+            console.warn('Previous emulator exit warning:', e);
+          }
           emulator = null;
         }
 
-        placeholderText.style.display = 'none';
-        const targetCanvas = resetCanvasElement();
+        screenContainer.querySelectorAll('canvas').forEach((c) => c.remove());
+
+        const freshCanvas = document.createElement('canvas');
+        freshCanvas.id = 'game-canvas';
+        screenContainer.appendChild(freshCanvas);
+
+        const romOption =
+          romSource instanceof Blob
+            ? { fileName, fileContent: romSource }
+            : romSource;
 
         const launchOptions = {
           core: 'mgba',
-          rom: romSource,
-          element: targetCanvas,
-          style: {
-            width: '100%',
-            height: '100%',
-            display: 'block'
-          }
+          rom: romOption,
+          element: freshCanvas
         };
 
         if (sramBlob) {
@@ -335,15 +443,15 @@
         }
 
         emulator = await Nostalgist.launch(launchOptions);
-        setEmulatorButtonsEnabled(true);
-        setStatus('Emulator running.');
+        currentRomSource = romSource;
+        currentRomFileName = fileName;
+
+        placeholderText.style.display = 'none';
+        romNameLabel.textContent = fileName;
+        updateButtonStates(true);
+        setStatus(`Running ${fileName}`);
       } catch (err) {
         console.error(err);
-        placeholderText.style.display = 'block';
-        const failedCanvas = document.getElementById('game-canvas');
-        if (failedCanvas) {
-          failedCanvas.style.display = 'none';
-        }
         setStatus(`Failed to launch ROM: ${err.message || err}`);
       }
     }
@@ -351,71 +459,64 @@
     romInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      currentRomFile = file;
-      await launchRom(file);
+      await launchGame(file, file.name);
       romInput.value = '';
     });
 
-    loadPokemonBtn.addEventListener('click', async () => {
+    btnLoadPokemon.addEventListener('click', async () => {
       try {
         setStatus('Fetching ./pokemon.gba...');
         const res = await fetch('./pokemon.gba');
-        if (!res.ok) throw new Error(`HTTP ${res.status} fetching ./pokemon.gba`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} while fetching ./pokemon.gba`);
+        }
         const blob = await res.blob();
-        const file = new File([blob], 'pokemon.gba', { type: 'application/octet-stream' });
-        currentRomFile = file;
-        await launchRom(file);
+        await launchGame(blob, 'pokemon.gba');
       } catch (err) {
         console.error(err);
-        setStatus(`Failed to load pokemon.gba: ${err.message}`);
+        setStatus(`Error loading pokemon.gba: ${err.message}`);
       }
     });
 
-    exportStateBtn.addEventListener('click', async () => {
+    btnExportState.addEventListener('click', async () => {
       if (!emulator) return;
       try {
         setStatus('Exporting save state...');
         const { state } = await emulator.saveState();
-        const url = URL.createObjectURL(state);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `save_${Date.now()}.state`;
-        a.click();
-        URL.revokeObjectURL(url);
+        triggerDownload(state, `${getBaseName(currentRomFileName)}.state`);
         setStatus('Save state exported.');
       } catch (err) {
         console.error(err);
-        setStatus(`Export state failed: ${err.message}`);
+        setStatus(`Export save state failed: ${err.message}`);
       }
     });
 
     importStateInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
-      if (!file || !emulator) return;
+      if (!file) return;
+      if (!emulator) {
+        setStatus('Load a ROM before importing a save state.');
+        importStateInput.value = '';
+        return;
+      }
       try {
-        setStatus('Importing save state...');
+        setStatus(`Importing ${file.name}...`);
         await emulator.loadState(file);
-        setStatus(`Loaded state: ${file.name}`);
+        setStatus(`Loaded save state: ${file.name}`);
       } catch (err) {
         console.error(err);
-        setStatus(`Import state failed: ${err.message}`);
+        setStatus(`Import save state failed: ${err.message}`);
       } finally {
         importStateInput.value = '';
       }
     });
 
-    exportSavBtn.addEventListener('click', async () => {
+    btnExportSram.addEventListener('click', async () => {
       if (!emulator) return;
       try {
         setStatus('Exporting battery save (.sav)...');
         const sramBlob = await emulator.saveSRAM();
-        if (!sramBlob) throw new Error('No SRAM data returned by core.');
-        const url = URL.createObjectURL(sramBlob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `battery_${Date.now()}.sav`;
-        a.click();
-        URL.revokeObjectURL(url);
+        triggerDownload(sramBlob, `${getBaseName(currentRomFileName)}.sav`);
         setStatus('Battery save (.sav) exported.');
       } catch (err) {
         console.error(err);
@@ -423,192 +524,182 @@
       }
     });
 
-    importSavInput.addEventListener('change', async (e) => {
+    importSramInput.addEventListener('change', async (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
-      if (!currentRomFile) {
-        setStatus('Load a ROM first before importing a .sav file.');
-        importSavInput.value = '';
+      if (!currentRomSource) {
+        setStatus('Load a ROM before importing a .sav battery save.');
+        importSramInput.value = '';
         return;
       }
       try {
-        setStatus('Reloading ROM with battery save (.sav)...');
-        await launchRom(currentRomFile, file);
+        setStatus(`Reloading ${currentRomFileName} with ${file.name}...`);
+        await launchGame(currentRomSource, currentRomFileName, file);
         setStatus(`Loaded battery save: ${file.name}`);
       } catch (err) {
         console.error(err);
         setStatus(`Import .sav failed: ${err.message}`);
       } finally {
-        importSavInput.value = '';
+        importSramInput.value = '';
       }
     });
 
-    async function readJsonbinRecord() {
-      const res = await fetch(`${JSONBIN_URL}/latest?t=${Date.now()}`, {
-        method: 'GET',
-        headers: getJsonbinHeaders(false)
-      });
-      if (!res.ok) {
-        throw new Error(`JSONBin GET HTTP ${res.status}`);
-      }
-      const data = await res.json();
-      return data.record || {};
-    }
-
-    async function writeJsonbinRecord(updatedRecord) {
-      const res = await fetch(JSONBIN_URL, {
-        method: 'PUT',
-        headers: getJsonbinHeaders(true),
-        body: JSON.stringify(updatedRecord)
-      });
-      if (!res.ok) {
-        throw new Error(`JSONBin PUT HTTP ${res.status}`);
-      }
-      return await res.json();
-    }
-
-    async function cloudQuickSave(slotName) {
+    async function cloudQuickSave(tag) {
       if (!emulator) return;
-      try {
-        setStatus(`Uploading ${slotName} save state to Cloudinary...`);
-        const { state } = await emulator.saveState();
-        const filename = `${slotName}_${Date.now()}.state`;
-
-        const form = new FormData();
-        form.append('file', state, filename);
-        form.append('upload_preset', UPLOAD_PRESET);
-        form.append('tags', slotName);
-
-        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/raw/upload`, {
-          method: 'POST',
-          body: form
-        });
-
-        if (!uploadRes.ok) {
-          const errText = await uploadRes.text();
-          throw new Error(`Cloudinary HTTP ${uploadRes.status}: ${errText}`);
-        }
-
-        const uploadData = await uploadRes.json();
-        const secureUrl = uploadData.secure_url;
-        const publicId = uploadData.public_id;
-
-        localStorage.setItem(`gba_slot_${slotName}`, JSON.stringify({
-          url: secureUrl,
-          public_id: publicId,
-          updated_at: new Date().toISOString()
-        }));
-
-        setStatus(`Updating JSONBin pointer for ${slotName}...`);
-        const currentRecord = await readJsonbinRecord();
-        const nextRecord = {
-          ...currentRecord,
-          [slotName]: secureUrl
-        };
-        await writeJsonbinRecord(nextRecord);
-
-        setStatus(`Saved (${slotName}) -> ${publicId}`);
-      } catch (err) {
-        console.error(err);
-        setStatus(`Save (${slotName}) failed: ${err.message}`);
-      }
-    }
-
-    async function cloudQuickLoad(slotName) {
-      if (!emulator) return;
-      try {
-        setStatus(`Fetching latest ${slotName} link from JSONBin...`);
-        let targetUrl = '';
-
-        try {
-          const record = await readJsonbinRecord();
-          targetUrl = record[slotName] || '';
-        } catch (jbErr) {
-          const cachedRaw = localStorage.getItem(`gba_slot_${slotName}`);
-          if (cachedRaw) {
-            const cached = JSON.parse(cachedRaw);
-            targetUrl = cached.url || '';
-          } else {
-            throw jbErr;
-          }
-        }
-
-        if (!targetUrl) {
-          throw new Error(`No save URL stored for "${slotName}" yet.`);
-        }
-
-        setStatus(`Downloading ${slotName} save state...`);
-        const separator = targetUrl.includes('?') ? '&' : '?';
-        const fileRes = await fetch(`${targetUrl}${separator}t=${Date.now()}`);
-        if (!fileRes.ok) {
-          throw new Error(`Download HTTP ${fileRes.status}`);
-        }
-
-        const stateBlob = await fileRes.blob();
-        await emulator.loadState(stateBlob);
-        setStatus(`Loaded (${slotName}) successfully!`);
-      } catch (err) {
-        console.error(err);
-        setStatus(`Load (${slotName}) failed: ${err.message}`);
-      }
-    }
-
-    savePeekoBtn.addEventListener('click', () => cloudQuickSave('peeko'));
-    savePeekiBtn.addEventListener('click', () => cloudQuickSave('peeki'));
-    loadPeekoBtn.addEventListener('click', () => cloudQuickLoad('peeko'));
-    loadPeekiBtn.addEventListener('click', () => cloudQuickLoad('peeki'));
-
-    loadSelectedBtn.addEventListener('click', async () => {
-      const rawInput = cloudinaryIdInput.value.trim();
-      const fileType = fileTypeSelect.value;
-      if (!rawInput) {
-        setStatus('Enter a Cloudinary public ID or URL.');
+      if (!JSONBIN_ACCESS_KEY || JSONBIN_ACCESS_KEY === 'PASTE_YOUR_X_ACCESS_KEY_HERE') {
+        setStatus('Paste your JSONBin X-Access-Key into the HTML script first.');
         return;
       }
 
       try {
-        setStatus(`Fetching ${rawInput}...`);
+        setStatus(`Saving (${tag}) to Cloudinary & JSONBin...`);
+        const { state } = await emulator.saveState();
+        const filename = `${tag}_${Date.now()}.state`;
+
+        const form = new FormData();
+        form.append('file', state, filename);
+        form.append('upload_preset', UPLOAD_PRESET);
+        form.append('tags', tag);
+
+        const uploadUrl = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/raw/upload`;
+        const res = await fetch(uploadUrl, {
+          method: 'POST',
+          body: form
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`Cloudinary upload failed (${res.status}): ${errText}`);
+        }
+
+        const data = await res.json();
+        const slotData = {
+          public_id: data.public_id,
+          secure_url: data.secure_url,
+          saved_at: new Date().toISOString()
+        };
+
+        await updateJsonbinSlot(tag, slotData);
+        setStatus(`Saved (${tag}) & synced across devices -> ${data.public_id}`);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Cloud save (${tag}) failed: ${err.message}`);
+      }
+    }
+
+    async function cloudQuickLoad(tag) {
+      if (!emulator) return;
+      try {
+        setStatus(`Checking JSONBin for latest (${tag}) save...`);
+        let record;
+        try {
+          record = await fetchJsonbinRecord();
+        } catch (err) {
+          console.warn('JSONBin fetch failed, checking local cache:', err);
+          record = getLocalCache();
+        }
+
+        const slot = normalizeSlotEntry(record?.[tag]);
+        if (!slot || !slot.secure_url) {
+          throw new Error(`No save found for "${tag}" in JSONBin yet. Click save (${tag}) first.`);
+        }
+
+        setStatus(`Downloading (${tag}) save state...`);
+        const cacheBustedUrl = `${slot.secure_url}${slot.secure_url.includes('?') ? '&' : '?'}t=${Date.now()}`;
+        const fileRes = await fetch(cacheBustedUrl);
+        if (!fileRes.ok) {
+          throw new Error(`Download failed (HTTP ${fileRes.status})`);
+        }
+
+        const blob = await fileRes.blob();
+        await emulator.loadState(blob);
+        setStatus(`Loaded (${tag}) from ${slot.public_id || slot.secure_url}`);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Cloud load (${tag}) failed: ${err.message}`);
+      }
+    }
+
+    btnSavePeeko.addEventListener('click', () => cloudQuickSave('peeko'));
+    btnSavePeeki.addEventListener('click', () => cloudQuickSave('peeki'));
+    btnLoadPeeko.addEventListener('click', () => cloudQuickLoad('peeko'));
+    btnLoadPeeki.addEventListener('click', () => cloudQuickLoad('peeki'));
+
+    btnLoadSelected.addEventListener('click', async () => {
+      const rawInput = cloudPublicIdInput.value.trim();
+      const fileType = cloudFileTypeSelect.value;
+
+      if (!rawInput) {
+        setStatus('Please enter a Cloudinary public ID or URL.');
+        return;
+      }
+      if (!emulator) {
+        setStatus('Please load a ROM first.');
+        return;
+      }
+
+      try {
+        setStatus(`Fetching ${rawInput} from Cloudinary...`);
         const candidateUrls = [];
 
-        if (rawInput.startsWith('http://') || rawInput.startsWith('https://')) {
+        if (/^https?:\/\//i.test(rawInput)) {
           candidateUrls.push(rawInput);
         } else {
           const cleanId = rawInput.replace(/^\/+/, '');
-          candidateUrls.push(`https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${cleanId}`);
-          if (!cleanId.startsWith(`${CLOUD_NAME}/`)) {
-            candidateUrls.push(`https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${CLOUD_NAME}/${cleanId}`);
+          const ext = `.${fileType}`;
+          const withExt = cleanId.endsWith(ext) ? cleanId : `${cleanId}${ext}`;
+          const withoutExt = cleanId.endsWith(ext) ? cleanId.slice(0, -ext.length) : cleanId;
+
+          const basePaths = [
+            withExt,
+            withoutExt,
+            `${UPLOAD_PRESET}/${withExt}`,
+            `${UPLOAD_PRESET}/${withoutExt}`
+          ];
+
+          for (const path of [...new Set(basePaths)]) {
+            candidateUrls.push(`https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${path}`);
           }
         }
 
-        let fetchedBlob = null;
+        let blob = null;
         let lastStatus = 404;
 
-        for (const baseUrl of candidateUrls) {
-          const sep = baseUrl.includes('?') ? '&' : '?';
-          const res = await fetch(`${baseUrl}${sep}t=${Date.now()}`);
+        for (const url of candidateUrls) {
+          const res = await fetch(`${url}?t=${Date.now()}`);
           if (res.ok) {
-            fetchedBlob = await res.blob();
+            blob = await res.blob();
             break;
           }
           lastStatus = res.status;
         }
 
-        if (!fetchedBlob) {
-          throw new Error(`HTTP ${lastStatus} (file not found on Cloudinary)`);
+        if (!blob) {
+          throw new Error(`HTTP ${lastStatus}`);
         }
 
         if (fileType === 'state') {
-          if (!emulator) throw new Error('Load a ROM before loading a save state.');
-          await emulator.loadState(fetchedBlob);
-          setStatus(`Loaded save state: ${rawInput}`);
+          await emulator.loadState(blob);
+          setStatus(`Loaded Cloudinary save state: ${rawInput}`);
         } else {
-          if (!currentRomFile) throw new Error('Load a ROM before loading a .sav file.');
-          await launchRom(currentRomFile, fetchedBlob);
-          setStatus(`Loaded battery save: ${rawInput}`);
+          if (!currentRomSource) {
+            throw new Error('No active ROM source to reload with .sav');
+          }
+          await launchGame(currentRomSource, currentRomFileName, blob);
+          setStatus(`Loaded Cloudinary battery save (.sav): ${rawInput}`);
         }
       } catch (err) {
         console.error(err);
-        setStatus(`Load selected failed: ${err.message}`);
+        setStatus(`Failed to load Cloudinary file: ${err.message}`);
+      }
+    });
+
+    renderSlotStatus(getLocalCache());
+    fetchJsonbinRecord().catch(() => {
+      const cached = getLocalCache();
+      if (!cached.peeko && !cached.peeki) {
+        peekoInfo.textContent = 'Enter JSONBin key in HTML to sync';
+        peekiInfo.textContent = 'Enter JSONBin key in HTML to sync';
       }
     });
   </script>
