@@ -111,6 +111,11 @@
       background: #52525b;
     }
 
+    button.small-btn {
+      padding: 4px 10px;
+      font-size: 0.78rem;
+    }
+
     input[type="file"] {
       display: none;
     }
@@ -209,7 +214,110 @@
       color: var(--text);
     }
 
-    /* Inline Touch Controls */
+    .latest-note {
+      color: #c4b5fd;
+      font-style: italic;
+    }
+
+    /* Backup History List */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 2px;
+    }
+
+    .history-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    #backup-history-list {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .history-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+
+    .history-item:last-child {
+      border-bottom: none;
+    }
+
+    .history-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .history-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-note {
+      color: #e4e4e7;
+      font-weight: 600;
+      font-size: 0.84rem;
+      word-break: break-word;
+    }
+
+    .slot-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #3f3f46;
+      color: #f4f4f5;
+    }
+
+    .slot-badge.peeko {
+      background: #5b21b6;
+      color: #ede9fe;
+    }
+
+    .slot-badge.peeki {
+      background: #0f766e;
+      color: #ccfbf1;
+    }
+
+    .history-date {
+      color: var(--text-muted);
+    }
+
+    .latest-tag {
+      font-size: 0.72rem;
+      color: #a78bfa;
+      font-weight: 600;
+    }
+
+    .history-empty {
+      padding: 12px;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* Inline Touch Controls (Hidden by default) */
     #touch-controls {
       display: none;
       background: var(--surface);
@@ -294,7 +402,7 @@
       border-radius: 999px;
     }
 
-    /* Password Modal */
+    /* Password & Note Modal */
     #pwd-modal-backdrop {
       display: none;
       position: fixed;
@@ -316,14 +424,30 @@
       border-radius: 10px;
       padding: 18px;
       width: 100%;
-      max-width: 340px;
+      max-width: 360px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
 
     .modal-box h2 {
       font-size: 1.05rem;
+    }
+
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-field label {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .modal-field input {
+      width: 100%;
     }
 
     .modal-error {
@@ -343,20 +467,21 @@
         <label class="file-label" for="rom-input">Load ROM (.gb/.gbc/.gba)</label>
         <input type="file" id="rom-input" accept=".gb,.gbc,.gba" />
         <button id="btn-load-pokemon">Load pokemon</button>
+        <button id="btn-load-minishcap">Load minishcap</button>
         <button id="btn-toggle-touch" class="secondary">Toggle Touch Pad</button>
       </div>
     </div>
 
     <!-- Bounded Emulator Display -->
     <div id="screen-container">
-      <div id="placeholder-text">Load a ROM file or click "Load pokemon" to start</div>
+      <div id="placeholder-text">Load a ROM file or click a preset game button to start</div>
     </div>
 
-    <!-- Inline Touch Gamepad -->
+    <!-- Inline Touch Gamepad (Hidden by default) -->
     <div id="touch-controls">
-            <div class="touch-shoulders">
-        <button data-key="q" data-code="KeyQ" data-keycode="81">L</button>
-        <button data-key="w" data-code="KeyW" data-keycode="87">R</button>
+      <div class="touch-shoulders">
+        <button data-key="a" data-code="KeyA" data-keycode="65">L</button>
+        <button data-key="s" data-code="KeyS" data-keycode="83">R</button>
       </div>
       <div class="touch-main">
         <div class="dpad">
@@ -384,19 +509,27 @@
     <!-- Status Bar -->
     <div id="status-bar">Ready.</div>
 
-    <!-- Cloud Save / Load (Cloudinary + JSONBin) -->
+    <!-- Cloud Save / Load (Cloudinary + JSONBin, per game) -->
     <div class="panel">
-      <div class="panel-title">Cloud Save States (Cross-Device)</div>
+      <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
       <div class="save-dates">
         <span>peeko latest: <strong id="peeko-date">Loading...</strong></span>
         <span>peeki latest: <strong id="peeki-date">Loading...</strong></span>
       </div>
       <div class="row">
         <button id="btn-save-peeko" disabled>save (peeko)</button>
-        <button id="btn-load-peeko" class="secondary" disabled>load (peeko)</button>
         <button id="btn-save-peeki" disabled>save (peeki)</button>
-        <button id="btn-load-peeki" class="secondary" disabled>load (peeki)</button>
       </div>
+
+      <!-- Cloud Backup History List -->
+      <div class="history-header">
+        <span class="history-title">Cloud Saves &amp; Backup History</span>
+        <button id="btn-refresh-history" class="secondary small-btn">Refresh</button>
+      </div>
+      <div id="backup-history-list">
+        <div class="history-empty">Loading cloud saves...</div>
+      </div>
+
       <div class="row" style="margin-top: 4px;">
         <input type="text" id="manual-public-id" placeholder="Manual Cloudinary public ID or URL" />
         <select id="manual-file-type">
@@ -422,11 +555,18 @@
     </div>
   </div>
 
-  <!-- Password Popup Modal -->
+  <!-- Password & Note Popup Modal -->
   <div id="pwd-modal-backdrop">
     <div class="modal-box">
-      <h2 id="pwd-modal-title">Enter Password</h2>
-      <input type="password" id="pwd-input" placeholder="Password" autocomplete="off" />
+      <h2 id="pwd-modal-title">Save to Cloud</h2>
+      <div class="modal-field">
+        <label for="pwd-input">Password</label>
+        <input type="password" id="pwd-input" placeholder="Enter password" autocomplete="off" />
+      </div>
+      <div class="modal-field">
+        <label for="note-input">Checkpoint Label / Note (optional)</label>
+        <input type="text" id="note-input" placeholder="e.g., Before Gym 3, Mt. Crenel..." maxlength="60" autocomplete="off" />
+      </div>
       <div class="modal-error" id="pwd-error"></div>
       <div class="row" style="justify-content: flex-end;">
         <button id="pwd-cancel" class="secondary">Cancel</button>
@@ -443,6 +583,7 @@
     const UPLOAD_PRESET = 'peeko171';
     const JSONBIN_BIN_ID = '6b1808309ae09061bba0244f';
     const JSONBIN_ACCESS_KEY = '$2a$10$c.eMmvRqCpg.bN4CV5zBweo6k6xXHDlaePeZKG1NdQ.JhQ8/I.WEi';
+    const MAX_HISTORY_PER_SLOT = 15;
 
     const SLOT_PASSWORDS = {
       peeko: 'Peeko171',
@@ -451,7 +592,7 @@
 
     let emulator = null;
     let currentRomBlob = null;
-    let currentRomName = 'game.gba';
+    let currentRomName = 'pokemon.gba';
 
     const screenContainer = document.getElementById('screen-container');
     const placeholderText = document.getElementById('placeholder-text');
@@ -459,13 +600,15 @@
 
     const romInput = document.getElementById('rom-input');
     const btnLoadPokemon = document.getElementById('btn-load-pokemon');
+    const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
     const btnToggleTouch = document.getElementById('btn-toggle-touch');
     const touchControls = document.getElementById('touch-controls');
 
+    const cloudPanelTitle = document.getElementById('cloud-panel-title');
     const btnSavePeeko = document.getElementById('btn-save-peeko');
-    const btnLoadPeeko = document.getElementById('btn-load-peeko');
     const btnSavePeeki = document.getElementById('btn-save-peeki');
-    const btnLoadPeeki = document.getElementById('btn-load-peeki');
+    const btnRefreshHistory = document.getElementById('btn-refresh-history');
+    const backupHistoryList = document.getElementById('backup-history-list');
 
     const peekoDateEl = document.getElementById('peeko-date');
     const peekiDateEl = document.getElementById('peeki-date');
@@ -492,12 +635,22 @@
 
     function setControlsEnabled(enabled) {
       btnSavePeeko.disabled = !enabled;
-      btnLoadPeeko.disabled = !enabled;
       btnSavePeeki.disabled = !enabled;
-      btnLoadPeeki.disabled = !enabled;
       btnLoadManual.disabled = !enabled;
       btnExportState.disabled = !enabled;
       btnExportSav.disabled = !enabled;
+      backupHistoryList.querySelectorAll('button').forEach((btn) => {
+        btn.disabled = !enabled;
+      });
+    }
+
+    function getGameKey(romName = currentRomName) {
+      const base = romName.replace(/\.[^.]+$/, '').trim().toLowerCase();
+      return base.replace(/[^a-z0-9_-]/g, '_') || 'default';
+    }
+
+    function updateCloudPanelHeader() {
+      cloudPanelTitle.textContent = `Cloud Save States (${getGameKey()})`;
     }
 
     function formatDate(isoStr) {
@@ -552,10 +705,18 @@
           currentRomBlob = await res.blob();
         }
         currentRomName = romFileName;
+        updateCloudPanelHeader();
+        refreshSaveDates();
 
         const launchOpts = {
           core: 'mgba',
-          rom: new File([currentRomBlob], currentRomName)
+          rom: new File([currentRomBlob], currentRomName),
+          retroarchConfig: {
+            input_player1_l: 'a',
+            input_player1_r: 's',
+            input_player1_y: 'nul',
+            input_player1_x: 'nul'
+          }
         };
         if (sramBlob) {
           launchOpts.sram = new File([sramBlob], currentRomName.replace(/\.[^.]+$/, '.sav'));
@@ -584,11 +745,12 @@
       launchRom('./pokemon.gba', 'pokemon.gba');
     });
 
-    // Touch Pad Toggle & Auto-detect
-    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
-      touchControls.classList.add('visible');
-    }
+    // Load ./minishcap.gba
+    btnLoadMinishcap.addEventListener('click', () => {
+      launchRom('./minishcap.gba', 'minishcap.gba');
+    });
 
+    // Touch Pad Toggle (Hidden by default)
     btnToggleTouch.addEventListener('click', () => {
       touchControls.classList.toggle('visible');
     });
@@ -634,37 +796,43 @@
       btn.addEventListener('mouseleave', release);
     });
 
-    // Password Prompt Helper
-    function promptSlotPassword(slot) {
+    // Password & Checkpoint Note Prompt Helper
+    function promptSaveDetails(slot) {
       return new Promise((resolve) => {
         const backdrop = document.getElementById('pwd-modal-backdrop');
         const title = document.getElementById('pwd-modal-title');
-        const input = document.getElementById('pwd-input');
+        const pwdInput = document.getElementById('pwd-input');
+        const noteInput = document.getElementById('note-input');
         const error = document.getElementById('pwd-error');
         const btnCancel = document.getElementById('pwd-cancel');
         const btnConfirm = document.getElementById('pwd-confirm');
 
-        title.textContent = `Password for save (${slot})`;
-        input.value = '';
+        title.textContent = `Save (${slot}) — ${getGameKey()}`;
+        pwdInput.value = '';
+        noteInput.value = '';
         error.textContent = '';
         backdrop.classList.add('open');
-        setTimeout(() => input.focus(), 30);
+        setTimeout(() => pwdInput.focus(), 30);
 
         const cleanup = (result) => {
           backdrop.classList.remove('open');
           btnCancel.removeEventListener('click', onCancel);
           btnConfirm.removeEventListener('click', onConfirm);
-          input.removeEventListener('keydown', onKeyDown);
+          pwdInput.removeEventListener('keydown', onKeyDown);
+          noteInput.removeEventListener('keydown', onKeyDown);
           resolve(result);
         };
 
-        const onCancel = () => cleanup(false);
+        const onCancel = () => cleanup(null);
         const onConfirm = () => {
-          if (input.value === SLOT_PASSWORDS[slot]) {
-            cleanup(true);
+          if (pwdInput.value === SLOT_PASSWORDS[slot]) {
+            cleanup({
+              confirmed: true,
+              note: noteInput.value.trim()
+            });
           } else {
             error.textContent = 'Incorrect password.';
-            input.select();
+            pwdInput.select();
           }
         };
         const onKeyDown = (e) => {
@@ -679,11 +847,12 @@
 
         btnCancel.addEventListener('click', onCancel);
         btnConfirm.addEventListener('click', onConfirm);
-        input.addEventListener('keydown', onKeyDown);
+        pwdInput.addEventListener('keydown', onKeyDown);
+        noteInput.addEventListener('keydown', onKeyDown);
       });
     }
 
-    // JSONBin Helpers
+    // JSONBin Helpers (Per-Game + Backup History)
     async function fetchBinRecord() {
       const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest?t=${Date.now()}`, {
         headers: {
@@ -708,41 +877,178 @@
       return res.json();
     }
 
+    function getGameRecord(record, gameKey) {
+      if (record.games && record.games[gameKey]) {
+        return record.games[gameKey];
+      }
+      // Backward compatibility for legacy root-level pokemon saves
+      if (gameKey === 'pokemon' && (record.peeko || record.peeki)) {
+        return {
+          peeko: record.peeko || null,
+          peeki: record.peeki || null
+        };
+      }
+      return {};
+    }
+
+    function normalizeSlotEntry(raw) {
+      if (!raw) return null;
+      if (typeof raw === 'string') return raw ? { url: raw } : null;
+      if (raw.url) return raw;
+      return null;
+    }
+
+    function renderBackupHistory(gameRecord) {
+      backupHistoryList.innerHTML = '';
+      const combined = [];
+
+      ['peeko', 'peeki'].forEach((slot) => {
+        const latest = normalizeSlotEntry(gameRecord[slot]);
+        const historyArr = Array.isArray(gameRecord[`${slot}_history`])
+          ? gameRecord[`${slot}_history`]
+          : [];
+
+        const seenUrls = new Set();
+        if (latest?.url) {
+          seenUrls.add(latest.url);
+          combined.push({ ...latest, slot, isLatest: true });
+        }
+
+        historyArr.forEach((item) => {
+          const norm = normalizeSlotEntry(item);
+          if (norm?.url && !seenUrls.has(norm.url)) {
+            seenUrls.add(norm.url);
+            combined.push({ ...norm, slot, isLatest: false });
+          }
+        });
+      });
+
+      combined.sort((a, b) => {
+        const ta = a.updatedAt ? new Date(a.updatedAt).getTime() : 0;
+        const tb = b.updatedAt ? new Date(b.updatedAt).getTime() : 0;
+        return tb - ta;
+      });
+
+      if (combined.length === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'history-empty';
+        emptyEl.textContent = `No cloud saves found for ${getGameKey()}.`;
+        backupHistoryList.appendChild(emptyEl);
+        return;
+      }
+
+      combined.forEach((entry) => {
+        const row = document.createElement('div');
+        row.className = 'history-item';
+
+        const info = document.createElement('div');
+        info.className = 'history-info';
+
+        if (entry.note) {
+          const noteEl = document.createElement('div');
+          noteEl.className = 'history-note';
+          noteEl.textContent = entry.note;
+          info.appendChild(noteEl);
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'history-meta';
+
+        const badge = document.createElement('span');
+        badge.className = `slot-badge ${entry.slot}`;
+        badge.textContent = entry.slot;
+        meta.appendChild(badge);
+
+        const dateSpan = document.createElement('span');
+        dateSpan.className = 'history-date';
+        dateSpan.textContent = entry.updatedAt ? formatDate(entry.updatedAt) : 'Saved state';
+        meta.appendChild(dateSpan);
+
+        if (entry.isLatest) {
+          const latestTag = document.createElement('span');
+          latestTag.className = 'latest-tag';
+          latestTag.textContent = '(Latest)';
+          meta.appendChild(latestTag);
+        }
+
+        info.appendChild(meta);
+
+        const loadBtn = document.createElement('button');
+        loadBtn.className = entry.isLatest ? 'small-btn' : 'secondary small-btn';
+        loadBtn.textContent = 'Load';
+        loadBtn.disabled = !emulator;
+        loadBtn.addEventListener('click', () => loadFromCloudUrl(entry));
+
+        row.appendChild(info);
+        row.appendChild(loadBtn);
+        backupHistoryList.appendChild(row);
+      });
+    }
+
+    function updateLatestSummary(el, entry) {
+      el.innerHTML = '';
+      if (!entry?.url) {
+        el.textContent = 'None';
+        return;
+      }
+      el.textContent = entry.updatedAt ? formatDate(entry.updatedAt) : 'Saved';
+      if (entry.note) {
+        const noteSpan = document.createElement('span');
+        noteSpan.className = 'latest-note';
+        noteSpan.textContent = ` — "${entry.note}"`;
+        el.appendChild(noteSpan);
+      }
+    }
+
     async function refreshSaveDates() {
+      updateCloudPanelHeader();
       try {
         const record = await fetchBinRecord();
-        const peekoMeta = typeof record.peeko === 'object' ? record.peeko : { url: record.peeko };
-        const peekiMeta = typeof record.peeki === 'object' ? record.peeki : { url: record.peeki };
-        peekoDateEl.textContent = peekoMeta?.updatedAt ? formatDate(peekoMeta.updatedAt) : (peekoMeta?.url ? 'Saved' : 'None');
-        peekiDateEl.textContent = peekiMeta?.updatedAt ? formatDate(peekiMeta.updatedAt) : (peekiMeta?.url ? 'Saved' : 'None');
+        const gameKey = getGameKey();
+        const gameRecord = getGameRecord(record, gameKey);
+
+        const peekoMeta = normalizeSlotEntry(gameRecord.peeko);
+        const peekiMeta = normalizeSlotEntry(gameRecord.peeki);
+
+        updateLatestSummary(peekoDateEl, peekoMeta);
+        updateLatestSummary(peekiDateEl, peekiMeta);
+        renderBackupHistory(gameRecord);
       } catch (err) {
         console.warn('Could not load JSONBin dates:', err);
         peekoDateEl.textContent = 'Unavailable';
         peekiDateEl.textContent = 'Unavailable';
+        backupHistoryList.innerHTML = '<div class="history-empty">Could not load cloud saves.</div>';
       }
     }
 
     refreshSaveDates();
+    btnRefreshHistory.addEventListener('click', () => {
+      setStatus('Refreshing cloud saves...');
+      refreshSaveDates().then(() => setStatus('Cloud saves refreshed.'));
+    });
 
-    // Cloud Save (Cloudinary + JSONBin pointer)
+    // Cloud Save (Cloudinary + JSONBin per-game pointer & history)
     async function cloudSave(slot) {
       if (!emulator) return;
-      const authorized = await promptSlotPassword(slot);
-      if (!authorized) {
+      const saveDetails = await promptSaveDetails(slot);
+      if (!saveDetails) {
         setStatus(`Cloud save (${slot}) cancelled.`);
         return;
       }
 
+      const gameKey = getGameKey();
+      const note = saveDetails.note;
+
       try {
-        setStatus(`Saving state for ${slot}...`);
+        setStatus(`Saving ${gameKey} state for ${slot}...`);
         const stateResult = await emulator.saveState();
         const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
 
-        const fileName = `${slot}_${Date.now()}.state`;
+        const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
         const form = new FormData();
         form.append('file', stateBlob, fileName);
         form.append('upload_preset', UPLOAD_PRESET);
-        form.append('tags', slot);
+        form.append('tags', `${slot},${gameKey}`);
 
         const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/raw/upload`, {
           method: 'POST',
@@ -752,53 +1058,71 @@
         const uploadData = await uploadRes.json();
 
         const currentRecord = await fetchBinRecord().catch(() => ({}));
+        if (!currentRecord.games) currentRecord.games = {};
+        if (!currentRecord.games[gameKey]) {
+          currentRecord.games[gameKey] = {};
+          if (gameKey === 'pokemon') {
+            if (currentRecord.peeko) currentRecord.games.pokemon.peeko = currentRecord.peeko;
+            if (currentRecord.peeki) currentRecord.games.pokemon.peeki = currentRecord.peeki;
+          }
+        }
+
         const nowIso = new Date().toISOString();
-        currentRecord[slot] = {
+        const newEntry = {
           url: uploadData.secure_url,
           public_id: uploadData.public_id,
-          updatedAt: nowIso
+          updatedAt: nowIso,
+          ...(note ? { note } : {})
         };
 
-        await updateBinRecord(currentRecord);
-        if (slot === 'peeko') peekoDateEl.textContent = formatDate(nowIso);
-        if (slot === 'peeki') peekiDateEl.textContent = formatDate(nowIso);
+        const gameObj = currentRecord.games[gameKey];
+        const historyKey = `${slot}_history`;
+        const existingHistory = Array.isArray(gameObj[historyKey]) ? gameObj[historyKey] : [];
 
-        setStatus(`Saved (${slot}) to cloud at ${formatDate(nowIso)}.`);
+        // Preserve any previous latest entry if it wasn't already in history
+        const prevLatest = normalizeSlotEntry(gameObj[slot]);
+        if (prevLatest?.url && !existingHistory.some((h) => h?.url === prevLatest.url)) {
+          existingHistory.unshift(prevLatest);
+        }
+
+        gameObj[slot] = newEntry;
+        gameObj[historyKey] = [newEntry, ...existingHistory].slice(0, MAX_HISTORY_PER_SLOT);
+
+        await updateBinRecord(currentRecord);
+        updateLatestSummary(slot === 'peeko' ? peekoDateEl : peekiDateEl, newEntry);
+        renderBackupHistory(gameObj);
+
+        const noteSuffix = note ? ` ("${note}")` : '';
+        setStatus(`Saved (${slot}) for ${gameKey}${noteSuffix} at ${formatDate(nowIso)}.`);
       } catch (err) {
         console.error(err);
         setStatus(`Cloud save (${slot}) failed: ${err.message}`);
       }
     }
 
-    // Cloud Load (JSONBin pointer -> Cloudinary)
-    async function cloudLoad(slot) {
-      if (!emulator) return;
+    // Load a specific save entry from the Cloud Saves list
+    async function loadFromCloudUrl(entry) {
+      if (!emulator || !entry?.url) return;
+      const gameKey = getGameKey();
+      const label = entry.note
+        ? `"${entry.note}" (${entry.slot})`
+        : `${entry.slot} (${entry.updatedAt ? formatDate(entry.updatedAt) : 'saved state'})`;
       try {
-        setStatus(`Fetching latest ${slot} save...`);
-        const record = await fetchBinRecord();
-        const entry = record[slot];
-        const fileUrl = typeof entry === 'string' ? entry : entry?.url;
-
-        if (!fileUrl) {
-          throw new Error(`No cloud save found for "${slot}".`);
-        }
-
-        const fileRes = await fetch(`${fileUrl}?t=${Date.now()}`);
+        setStatus(`Loading ${gameKey} save: ${label}...`);
+        const fileRes = await fetch(`${entry.url}?t=${Date.now()}`);
         if (!fileRes.ok) throw new Error(`Download HTTP ${fileRes.status}`);
         const blob = await fileRes.blob();
 
         await emulator.loadState(blob);
-        setStatus(`Loaded latest (${slot}) cloud save.`);
+        setStatus(`Loaded ${gameKey} save: ${label}.`);
       } catch (err) {
         console.error(err);
-        setStatus(`Cloud load (${slot}) failed: ${err.message}`);
+        setStatus(`Cloud load failed: ${err.message}`);
       }
     }
 
     btnSavePeeko.addEventListener('click', () => cloudSave('peeko'));
-    btnLoadPeeko.addEventListener('click', () => cloudLoad('peeko'));
     btnSavePeeki.addEventListener('click', () => cloudSave('peeki'));
-    btnLoadPeeki.addEventListener('click', () => cloudLoad('peeki'));
 
     // Manual Cloudinary Public ID / URL Loader
     btnLoadManual.addEventListener('click', async () => {
