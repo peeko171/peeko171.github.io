@@ -111,6 +111,14 @@
       background: #52525b;
     }
 
+    button.auto-active {
+      background: var(--success);
+    }
+
+    button.auto-active:hover:not(:disabled) {
+      background: #15803d;
+    }
+
     button.small-btn {
       padding: 4px 10px;
       font-size: 0.78rem;
@@ -219,6 +227,24 @@
       font-style: italic;
     }
 
+    .autosave-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .autosave-status strong {
+      color: var(--text);
+    }
+
     /* Backup History List */
     .history-header {
       display: flex;
@@ -298,6 +324,16 @@
     .slot-badge.peeki {
       background: #0f766e;
       color: #ccfbf1;
+    }
+
+    .auto-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 5px;
+      border-radius: 4px;
+      background: #1e3a8a;
+      color: #dbeafe;
     }
 
     .history-date {
@@ -446,7 +482,7 @@
       font-weight: 600;
     }
 
-    .modal-field input {
+    .modal-field input, .modal-field select {
       width: 100%;
     }
 
@@ -509,7 +545,7 @@
     <!-- Status Bar -->
     <div id="status-bar">Ready.</div>
 
-    <!-- Cloud Save / Load (Cloudflare Worker Proxy + Cloudinary + JSONBin, per game) -->
+    <!-- Cloud Save / Load (Cloudflare Worker -> Cloudinary + JSONBin, per game) -->
     <div class="panel">
       <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
       <div class="save-dates">
@@ -519,6 +555,15 @@
       <div class="row">
         <button id="btn-save-peeko" disabled>save (peeko)</button>
         <button id="btn-save-peeki" disabled>save (peeki)</button>
+      </div>
+
+      <!-- Auto-Save Bar -->
+      <div class="autosave-bar">
+        <div class="autosave-status">
+          Auto-Save (every 3m): <strong id="autosave-state-label">OFF</strong>
+          <span id="autosave-last-time"></span>
+        </div>
+        <button id="btn-toggle-autosave" class="secondary small-btn" disabled>Enable Auto-Save</button>
       </div>
 
       <!-- Cloud Backup History List -->
@@ -559,11 +604,18 @@
   <div id="pwd-modal-backdrop">
     <div class="modal-box">
       <h2 id="pwd-modal-title">Save to Cloud</h2>
+      <div class="modal-field" id="slot-select-field" style="display:none;">
+        <label for="slot-select-input">Slot</label>
+        <select id="slot-select-input">
+          <option value="peeko">peeko</option>
+          <option value="peeki">peeki</option>
+        </select>
+      </div>
       <div class="modal-field">
         <label for="pwd-input">Password</label>
         <input type="password" id="pwd-input" placeholder="Enter password" autocomplete="off" />
       </div>
-      <div class="modal-field">
+      <div class="modal-field" id="note-field">
         <label for="note-input">Checkpoint Label / Note (optional)</label>
         <input type="text" id="note-input" placeholder="e.g., Before Gym 3, Mt. Crenel..." maxlength="60" autocomplete="off" />
       </div>
@@ -581,10 +633,18 @@
     // Replace with your deployed Cloudflare Worker URL (no trailing slash)
     const WORKER_URL = 'https://gba.peeko171.workers.dev';
     const CLOUD_NAME = 'peeko171';
+    const AUTOSAVE_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
 
     let emulator = null;
     let currentRomBlob = null;
     let currentRomName = 'pokemon.gba';
+
+    // Auto-Save session state (kept strictly in memory for active tab only)
+    let autoSaveEnabled = false;
+    let autoSaveSlot = null;
+    let autoSavePassword = null;
+    let autoSaveTimerId = null;
+    let autoSaveInProgress = false;
 
     const screenContainer = document.getElementById('screen-container');
     const placeholderText = document.getElementById('placeholder-text');
@@ -599,6 +659,9 @@
     const cloudPanelTitle = document.getElementById('cloud-panel-title');
     const btnSavePeeko = document.getElementById('btn-save-peeko');
     const btnSavePeeki = document.getElementById('btn-save-peeki');
+    const btnToggleAutosave = document.getElementById('btn-toggle-autosave');
+    const autosaveStateLabel = document.getElementById('autosave-state-label');
+    const autosaveLastTime = document.getElementById('autosave-last-time');
     const btnRefreshHistory = document.getElementById('btn-refresh-history');
     const backupHistoryList = document.getElementById('backup-history-list');
 
@@ -628,6 +691,7 @@
     function setControlsEnabled(enabled) {
       btnSavePeeko.disabled = !enabled;
       btnSavePeeki.disabled = !enabled;
+      btnToggleAutosave.disabled = !enabled;
       btnLoadManual.disabled = !enabled;
       btnExportState.disabled = !enabled;
       btnExportSav.disabled = !enabled;
@@ -657,7 +721,6 @@
       });
     }
 
-    // Keep Nostalgist's canvas neatly fitted inside #screen-container
     function mountCanvasInBox() {
       const canvas = emulator?.getCanvas?.() || document.querySelector('canvas');
       if (!canvas) return;
@@ -725,24 +788,20 @@
       }
     }
 
-    // ROM File Input
     romInput.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (file) launchRom(file, file.name);
       e.target.value = '';
     });
 
-    // Load ./pokemon.gba
     btnLoadPokemon.addEventListener('click', () => {
       launchRom('./pokemon.gba', 'pokemon.gba');
     });
 
-    // Load ./minishcap.gba
     btnLoadMinishcap.addEventListener('click', () => {
       launchRom('./minishcap.gba', 'minishcap.gba');
     });
 
-    // Touch Pad Toggle (Hidden by default)
     btnToggleTouch.addEventListener('click', () => {
       touchControls.classList.toggle('visible');
     });
@@ -788,18 +847,32 @@
       btn.addEventListener('mouseleave', release);
     });
 
-    // Collects password & note (validation happens securely on the Cloudflare Worker)
-    function promptSaveDetails(slot) {
+    // Modal for Manual Save or Auto-Save Unlock
+    function promptSaveDetails(slot, isUnlockOnly = false) {
       return new Promise((resolve) => {
         const backdrop = document.getElementById('pwd-modal-backdrop');
         const title = document.getElementById('pwd-modal-title');
+        const slotField = document.getElementById('slot-select-field');
+        const slotSelect = document.getElementById('slot-select-input');
         const pwdInput = document.getElementById('pwd-input');
+        const noteField = document.getElementById('note-field');
         const noteInput = document.getElementById('note-input');
         const error = document.getElementById('pwd-error');
         const btnCancel = document.getElementById('pwd-cancel');
         const btnConfirm = document.getElementById('pwd-confirm');
 
-        title.textContent = `Save (${slot}) — ${getGameKey()}`;
+        if (isUnlockOnly) {
+          title.textContent = `Enable Auto-Save — ${getGameKey()}`;
+          slotField.style.display = 'flex';
+          noteField.style.display = 'none';
+          btnConfirm.textContent = 'Enable';
+        } else {
+          title.textContent = `Save (${slot}) — ${getGameKey()}`;
+          slotField.style.display = 'none';
+          noteField.style.display = 'flex';
+          btnConfirm.textContent = 'Save';
+        }
+
         pwdInput.value = '';
         noteInput.value = '';
         error.textContent = '';
@@ -823,6 +896,7 @@
             return;
           }
           cleanup({
+            slot: isUnlockOnly ? slotSelect.value : slot,
             password: pwdInput.value,
             note: noteInput.value.trim()
           });
@@ -855,23 +929,30 @@
       backupHistoryList.innerHTML = '';
       const combined = [];
 
-      ['peeko', 'peeki'].forEach((slot) => {
-        const latest = normalizeSlotEntry(gameRecord[slot]);
-        const historyArr = Array.isArray(gameRecord[`${slot}_history`])
-          ? gameRecord[`${slot}_history`]
+      const slotConfigs = [
+        { key: 'peeko', baseSlot: 'peeko', isAuto: false },
+        { key: 'peeki', baseSlot: 'peeki', isAuto: false },
+        { key: 'peeko_auto', baseSlot: 'peeko', isAuto: true },
+        { key: 'peeki_auto', baseSlot: 'peeki', isAuto: true }
+      ];
+
+      slotConfigs.forEach(({ key, baseSlot, isAuto }) => {
+        const latest = normalizeSlotEntry(gameRecord[key]);
+        const historyArr = Array.isArray(gameRecord[`${key}_history`])
+          ? gameRecord[`${key}_history`]
           : [];
 
         const seenUrls = new Set();
         if (latest?.url) {
           seenUrls.add(latest.url);
-          combined.push({ ...latest, slot, isLatest: true });
+          combined.push({ ...latest, slot: baseSlot, isAuto: latest.auto ?? isAuto, isLatest: true });
         }
 
         historyArr.forEach((item) => {
           const norm = normalizeSlotEntry(item);
           if (norm?.url && !seenUrls.has(norm.url)) {
             seenUrls.add(norm.url);
-            combined.push({ ...norm, slot, isLatest: false });
+            combined.push({ ...norm, slot: baseSlot, isAuto: norm.auto ?? isAuto, isLatest: false });
           }
         });
       });
@@ -911,6 +992,13 @@
         badge.className = `slot-badge ${entry.slot}`;
         badge.textContent = entry.slot;
         meta.appendChild(badge);
+
+        if (entry.isAuto) {
+          const autoBadge = document.createElement('span');
+          autoBadge.className = 'auto-badge';
+          autoBadge.textContent = 'AUTO';
+          meta.appendChild(autoBadge);
+        }
 
         const dateSpan = document.createElement('span');
         dateSpan.className = 'history-date';
@@ -981,10 +1069,110 @@
       refreshSaveDates().then(() => setStatus('Cloud saves refreshed.'));
     });
 
-    // Cloud Save via Cloudflare Worker Proxy
+    // Auto-Save Control Functions
+    function updateAutoSaveUI() {
+      if (autoSaveEnabled && autoSaveSlot) {
+        autosaveStateLabel.textContent = `ON (${autoSaveSlot})`;
+        btnToggleAutosave.textContent = 'Disable Auto-Save';
+        btnToggleAutosave.classList.remove('secondary');
+        btnToggleAutosave.classList.add('auto-active');
+      } else {
+        autosaveStateLabel.textContent = 'OFF';
+        btnToggleAutosave.textContent = 'Enable Auto-Save';
+        btnToggleAutosave.classList.add('secondary');
+        btnToggleAutosave.classList.remove('auto-active');
+      }
+    }
+
+    function startAutoSaveLoop() {
+      if (autoSaveTimerId) clearInterval(autoSaveTimerId);
+      autoSaveEnabled = true;
+      updateAutoSaveUI();
+      autoSaveTimerId = setInterval(() => {
+        if (emulator && autoSaveEnabled && !document.hidden) {
+          runAutoSave();
+        }
+      }, AUTOSAVE_INTERVAL_MS);
+    }
+
+    function stopAutoSaveLoop() {
+      if (autoSaveTimerId) {
+        clearInterval(autoSaveTimerId);
+        autoSaveTimerId = null;
+      }
+      autoSaveEnabled = false;
+      updateAutoSaveUI();
+    }
+
+    async function runAutoSave() {
+      if (!emulator || !autoSaveEnabled || !autoSaveSlot || !autoSavePassword || autoSaveInProgress) return;
+      autoSaveInProgress = true;
+      const gameKey = getGameKey();
+
+      try {
+        const stateResult = await emulator.saveState();
+        const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
+
+        const form = new FormData();
+        form.append('slot', `${autoSaveSlot}_auto`);
+        form.append('auto', 'true');
+        form.append('password', autoSavePassword);
+        form.append('gameKey', gameKey);
+        form.append('note', 'Auto-Save');
+        form.append('file', stateBlob, `${gameKey}_${autoSaveSlot}_auto_${Date.now()}.state`);
+
+        const res = await fetch(`${WORKER_URL}/save`, {
+          method: 'POST',
+          body: form
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          if (res.status === 401) {
+            stopAutoSaveLoop();
+            autoSavePassword = null;
+          }
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        autosaveLastTime.textContent = ` • Last: ${formatDate(data.entry.updatedAt)}`;
+        renderBackupHistory(data.gameRecord);
+        setStatus(`Auto-saved (${autoSaveSlot}) for ${gameKey} at ${formatDate(data.entry.updatedAt)}.`);
+      } catch (err) {
+        console.warn('Auto-save failed:', err);
+        setStatus(`Auto-save failed: ${err.message}`);
+      } finally {
+        autoSaveInProgress = false;
+      }
+    }
+
+    btnToggleAutosave.addEventListener('click', async () => {
+      if (autoSaveEnabled) {
+        stopAutoSaveLoop();
+        setStatus('Auto-save disabled.');
+        return;
+      }
+
+      if (autoSaveSlot && autoSavePassword) {
+        startAutoSaveLoop();
+        setStatus(`Auto-save enabled for ${autoSaveSlot} (every 3 minutes).`);
+        return;
+      }
+
+      const details = await promptSaveDetails(null, true);
+      if (!details) return;
+
+      autoSaveSlot = details.slot;
+      autoSavePassword = details.password;
+      startAutoSaveLoop();
+      setStatus(`Auto-save enabled for ${autoSaveSlot} — running initial backup...`);
+      runAutoSave();
+    });
+
+    // Manual Cloud Save via Cloudflare Worker Proxy
     async function cloudSave(slot) {
       if (!emulator) return;
-      const saveDetails = await promptSaveDetails(slot);
+      const saveDetails = await promptSaveDetails(slot, false);
       if (!saveDetails) {
         setStatus(`Cloud save (${slot}) cancelled.`);
         return;
@@ -1015,6 +1203,10 @@
           throw new Error(data.error || `Save failed (HTTP ${res.status})`);
         }
 
+        // Remember valid credentials in memory so Auto-Save can be toggled on with 1 click
+        autoSaveSlot = slot;
+        autoSavePassword = password;
+
         updateLatestSummary(slot === 'peeko' ? peekoDateEl : peekiDateEl, data.entry);
         renderBackupHistory(data.gameRecord);
 
@@ -1026,7 +1218,6 @@
       }
     }
 
-    // Load a specific save entry from the Cloud Saves list
     async function loadFromCloudUrl(entry) {
       if (!emulator || !entry?.url) return;
       const gameKey = getGameKey();
@@ -1062,11 +1253,12 @@
 
       try {
         setStatus(`Downloading ${rawInput}...`);
+        const resCloudHost = ['res', 'cloudinary', 'com'].join('.');
         const candidateUrls = rawInput.startsWith('http')
           ? [rawInput]
           : [
-              `https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${rawInput}`,
-              `https://res.cloudinary.com/${CLOUD_NAME}/raw/upload/${CLOUD_NAME}/${rawInput}`
+              `https://${resCloudHost}/${CLOUD_NAME}/raw/upload/${rawInput}`,
+              `https://${resCloudHost}/${CLOUD_NAME}/raw/upload/${CLOUD_NAME}/${rawInput}`
             ];
 
         let downloadedBlob = null;
