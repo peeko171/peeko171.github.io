@@ -522,6 +522,25 @@
       max-width: 460px;
     }
 
+    #keyboard-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #keyboard-modal-backdrop.open {
+      display: flex;
+    }
+
+    #keyboard-modal-backdrop .modal-box {
+      max-width: 460px;
+    }
+
     .mapping-list {
       display: flex;
       flex-direction: column;
@@ -566,6 +585,7 @@
         <button id="btn-load-minishcap">Load minishcap</button>
         <button id="btn-toggle-touch" class="secondary">Toggle Touch Pad</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
+        <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
         <span id="controller-status">No controller detected</span>
       </div>
     </div>
@@ -701,6 +721,23 @@
       <div class="row" style="justify-content: flex-end;">
         <button id="controller-map-cancel" class="secondary">Cancel</button>
         <button id="controller-map-save">Enable Mapped Controller</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Keyboard Mapping Modal -->
+  <div id="keyboard-modal-backdrop">
+    <div class="modal-box">
+      <h2>Map Keyboard</h2>
+      <div class="modal-field">
+        <label>Choose an action, then press the key you want to use.</label>
+      </div>
+      <div class="mapping-list" id="keyboard-mapping-list"></div>
+      <div class="modal-error" id="keyboard-map-error"></div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="keyboard-map-cancel" class="secondary">Cancel</button>
+        <button id="keyboard-map-reset" class="secondary">Reset Defaults</button>
+        <button id="keyboard-map-save">Save Keyboard Mapping</button>
       </div>
     </div>
   </div>
@@ -942,6 +979,11 @@
       Start: { key: 'Enter', code: 'Enter', keyCode: 13 }
     };
     const mappingActionNames = ['Up', 'Down', 'Left', 'Right', 'A', 'B', 'L', 'R', 'Select', 'Start'];
+    const defaultKeyboardMapping = Object.fromEntries(
+      mappingActionNames.map((action) => [action, emulatorKeyMap[action].code])
+    );
+    const keyboardMapStorageKey = 'gba-keyboard-mapping';
+    const keyboardPressedActions = new Map();
     const gamepadPressedKeys = new Set();
     let activeControllerMapping = null;
     let activeControllerIndex = null;
@@ -949,6 +991,21 @@
     let recordingAction = null;
     let recordingControlReleased = false;
     let mappingDraft = {};
+    let keyboardMapping = { ...defaultKeyboardMapping };
+    let keyboardMappingDraft = {};
+    let recordingKeyboardAction = null;
+
+    try {
+      const savedKeyboardMapping = JSON.parse(localStorage.getItem(keyboardMapStorageKey) || 'null');
+      if (savedKeyboardMapping && mappingActionNames.every((action) =>
+        typeof savedKeyboardMapping[action] === 'string')) {
+        keyboardMapping = Object.fromEntries(
+          mappingActionNames.map((action) => [action, savedKeyboardMapping[action]])
+        );
+      }
+    } catch {
+      // Ignore malformed stored mappings and use the standard keyboard layout.
+    }
 
     function dispatchMappedKey(type, action) {
       const info = emulatorKeyMap[action];
@@ -975,6 +1032,138 @@
         dispatchMappedKey('keyup', action);
       }
     }
+
+    function keyboardCodeLabel(code) {
+      return code
+        .replace(/^Key/, '')
+        .replace(/^Digit/, '')
+        .replace(/^Arrow/, '')
+        .replace(/(Left|Right)$/, ' $1')
+        .replace(/^$/, 'Unassigned');
+    }
+
+    function renderKeyboardMappingRows() {
+      const list = document.getElementById('keyboard-mapping-list');
+      list.innerHTML = '';
+      mappingActionNames.forEach((action) => {
+        const row = document.createElement('div');
+        row.className = 'mapping-row';
+        const label = document.createElement('label');
+        label.textContent = action;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = recordingKeyboardAction === action
+          ? 'Press a key...'
+          : keyboardCodeLabel(keyboardMappingDraft[action] || '');
+        button.classList.toggle('recording', recordingKeyboardAction === action);
+        button.addEventListener('click', () => {
+          recordingKeyboardAction = action;
+          renderKeyboardMappingRows();
+          document.getElementById('keyboard-map-error').textContent = 'Press any key to assign it.';
+        });
+        row.append(label, button);
+        list.appendChild(row);
+      });
+    }
+
+    function releaseKeyboardActions() {
+      keyboardPressedActions.forEach((actions) => {
+        actions.forEach((action) => dispatchMappedKey('keyup', action));
+      });
+      keyboardPressedActions.clear();
+    }
+
+    function isEditableTarget(target) {
+      return target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches('input, textarea, select'));
+    }
+
+    function handleKeyboardMappingEvent(event) {
+      if (!event.isTrusted) return;
+
+      const keyboardModal = document.getElementById('keyboard-modal-backdrop');
+      if (keyboardModal.classList.contains('open')) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (event.type === 'keydown' && recordingKeyboardAction && !event.repeat) {
+          keyboardMappingDraft[recordingKeyboardAction] = event.code;
+          recordingKeyboardAction = null;
+          renderKeyboardMappingRows();
+          document.getElementById('keyboard-map-error').textContent = '';
+        }
+        return;
+      }
+
+      const controllerModalOpen = document.getElementById('controller-modal-backdrop')
+        .classList.contains('open');
+      const controlledCodes = new Set([
+        ...Object.values(defaultKeyboardMapping),
+        ...Object.values(keyboardMapping)
+      ]);
+      if (controllerModalOpen) {
+        if (controlledCodes.has(event.code)) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (isEditableTarget(event.target)) return;
+
+      const actions = mappingActionNames.filter((action) => keyboardMapping[action] === event.code);
+      if (!controlledCodes.has(event.code)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+
+      if (event.type === 'keydown') {
+        if (event.repeat || keyboardPressedActions.has(event.code)) return;
+        keyboardPressedActions.set(event.code, actions);
+        actions.forEach((action) => dispatchMappedKey('keydown', action));
+      } else {
+        const pressedActions = keyboardPressedActions.get(event.code) || [];
+        keyboardPressedActions.delete(event.code);
+        pressedActions.forEach((action) => dispatchMappedKey('keyup', action));
+      }
+    }
+
+    function openKeyboardMapping() {
+      releaseKeyboardActions();
+      keyboardMappingDraft = { ...keyboardMapping };
+      recordingKeyboardAction = null;
+      document.getElementById('keyboard-map-error').textContent = '';
+      renderKeyboardMappingRows();
+      document.getElementById('keyboard-modal-backdrop').classList.add('open');
+    }
+
+    document.getElementById('btn-keyboard-map').addEventListener('click', openKeyboardMapping);
+    document.getElementById('keyboard-map-cancel').addEventListener('click', () => {
+      recordingKeyboardAction = null;
+      document.getElementById('keyboard-modal-backdrop').classList.remove('open');
+    });
+    document.getElementById('keyboard-map-reset').addEventListener('click', () => {
+      keyboardMappingDraft = { ...defaultKeyboardMapping };
+      recordingKeyboardAction = null;
+      document.getElementById('keyboard-map-error').textContent = '';
+      renderKeyboardMappingRows();
+    });
+    document.getElementById('keyboard-map-save').addEventListener('click', () => {
+      const duplicateCodes = mappingActionNames
+        .map((action) => keyboardMappingDraft[action])
+        .filter((code, index, codes) => codes.indexOf(code) !== index);
+      if (duplicateCodes.length) {
+        document.getElementById('keyboard-map-error').textContent =
+          'Each action needs a different key.';
+        return;
+      }
+      releaseKeyboardActions();
+      keyboardMapping = { ...keyboardMappingDraft };
+      localStorage.setItem(keyboardMapStorageKey, JSON.stringify(keyboardMapping));
+      recordingKeyboardAction = null;
+      document.getElementById('keyboard-modal-backdrop').classList.remove('open');
+      setStatus('Keyboard mapping saved.');
+    });
+    window.addEventListener('keydown', handleKeyboardMappingEvent, true);
+    window.addEventListener('keyup', handleKeyboardMappingEvent, true);
+    window.addEventListener('blur', releaseKeyboardActions);
 
     function isDolphinBarGamepad(gamepad) {
       const identity = `${gamepad?.id || ''} ${gamepad?.mapping || ''}`.toLowerCase();
@@ -1126,7 +1315,6 @@
     });
 
     function pollGamepad() {
-      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
       const pad = activeControllerIndex !== null
         ? navigator.getGamepads()[activeControllerIndex]
         : null;
@@ -1152,10 +1340,8 @@
       else setStatus('No controller found. Put DolphinBar into a gamepad mode and pair the Wii Remote.');
     });
 
-    let lastConnectedIndex = null;
     window.addEventListener('gamepadconnected', (event) => {
       scanControllers();
-      lastConnectedIndex = event.gamepad.index;
       openControllerMapping(event.gamepad, true);
     });
     window.addEventListener('gamepaddisconnected', (event) => {
