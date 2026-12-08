@@ -509,7 +509,7 @@
     <!-- Status Bar -->
     <div id="status-bar">Ready.</div>
 
-    <!-- Cloud Save / Load (Cloudinary + JSONBin, per game) -->
+    <!-- Cloud Save / Load (Cloudflare Worker Proxy + Cloudinary + JSONBin, per game) -->
     <div class="panel">
       <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
       <div class="save-dates">
@@ -578,17 +578,9 @@
   <script type="module">
     import { Nostalgist } from 'https://esm.run/nostalgist';
 
-    // Configuration
+    // Replace with your deployed Cloudflare Worker URL (no trailing slash)
+    const WORKER_URL = 'https://gba.peeko171.workers.dev';
     const CLOUD_NAME = 'peeko171';
-    const UPLOAD_PRESET = 'peeko171';
-    const JSONBIN_BIN_ID = '6b1808309ae09061bba0244f';
-    const JSONBIN_ACCESS_KEY = '$2a$10$c.eMmvRqCpg.bN4CV5zBweo6k6xXHDlaePeZKG1NdQ.JhQ8/I.WEi';
-    const MAX_HISTORY_PER_SLOT = 15;
-
-    const SLOT_PASSWORDS = {
-      peeko: 'Peeko171',
-      peeki: 'Pesquali3'
-    };
 
     let emulator = null;
     let currentRomBlob = null;
@@ -796,7 +788,7 @@
       btn.addEventListener('mouseleave', release);
     });
 
-    // Password & Checkpoint Note Prompt Helper
+    // Collects password & note (validation happens securely on the Cloudflare Worker)
     function promptSaveDetails(slot) {
       return new Promise((resolve) => {
         const backdrop = document.getElementById('pwd-modal-backdrop');
@@ -825,15 +817,15 @@
 
         const onCancel = () => cleanup(null);
         const onConfirm = () => {
-          if (pwdInput.value === SLOT_PASSWORDS[slot]) {
-            cleanup({
-              confirmed: true,
-              note: noteInput.value.trim()
-            });
-          } else {
-            error.textContent = 'Incorrect password.';
-            pwdInput.select();
+          if (!pwdInput.value) {
+            error.textContent = 'Please enter a password.';
+            pwdInput.focus();
+            return;
           }
+          cleanup({
+            password: pwdInput.value,
+            note: noteInput.value.trim()
+          });
         };
         const onKeyDown = (e) => {
           if (e.key === 'Enter') {
@@ -850,45 +842,6 @@
         pwdInput.addEventListener('keydown', onKeyDown);
         noteInput.addEventListener('keydown', onKeyDown);
       });
-    }
-
-    // JSONBin Helpers (Per-Game + Backup History)
-    async function fetchBinRecord() {
-      const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}/latest?t=${Date.now()}`, {
-        headers: {
-          'X-Access-Key': JSONBIN_ACCESS_KEY
-        }
-      });
-      if (!res.ok) throw new Error(`JSONBin read HTTP ${res.status}`);
-      const data = await res.json();
-      return data.record || {};
-    }
-
-    async function updateBinRecord(record) {
-      const res = await fetch(`https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Access-Key': JSONBIN_ACCESS_KEY
-        },
-        body: JSON.stringify(record)
-      });
-      if (!res.ok) throw new Error(`JSONBin update HTTP ${res.status}`);
-      return res.json();
-    }
-
-    function getGameRecord(record, gameKey) {
-      if (record.games && record.games[gameKey]) {
-        return record.games[gameKey];
-      }
-      // Backward compatibility for legacy root-level pokemon saves
-      if (gameKey === 'pokemon' && (record.peeko || record.peeki)) {
-        return {
-          peeko: record.peeko || null,
-          peeki: record.peeki || null
-        };
-      }
-      return {};
     }
 
     function normalizeSlotEntry(raw) {
@@ -1003,9 +956,10 @@
     async function refreshSaveDates() {
       updateCloudPanelHeader();
       try {
-        const record = await fetchBinRecord();
         const gameKey = getGameKey();
-        const gameRecord = getGameRecord(record, gameKey);
+        const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}&t=${Date.now()}`);
+        if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+        const gameRecord = await res.json();
 
         const peekoMeta = normalizeSlotEntry(gameRecord.peeko);
         const peekiMeta = normalizeSlotEntry(gameRecord.peeki);
@@ -1014,7 +968,7 @@
         updateLatestSummary(peekiDateEl, peekiMeta);
         renderBackupHistory(gameRecord);
       } catch (err) {
-        console.warn('Could not load JSONBin dates:', err);
+        console.warn('Could not load cloud saves:', err);
         peekoDateEl.textContent = 'Unavailable';
         peekiDateEl.textContent = 'Unavailable';
         backupHistoryList.innerHTML = '<div class="history-empty">Could not load cloud saves.</div>';
@@ -1027,7 +981,7 @@
       refreshSaveDates().then(() => setStatus('Cloud saves refreshed.'));
     });
 
-    // Cloud Save (Cloudinary + JSONBin per-game pointer & history)
+    // Cloud Save via Cloudflare Worker Proxy
     async function cloudSave(slot) {
       if (!emulator) return;
       const saveDetails = await promptSaveDetails(slot);
@@ -1037,63 +991,35 @@
       }
 
       const gameKey = getGameKey();
-      const note = saveDetails.note;
+      const { password, note } = saveDetails;
 
       try {
-        setStatus(`Saving ${gameKey} state for ${slot}...`);
+        setStatus(`Uploading ${gameKey} state for ${slot}...`);
         const stateResult = await emulator.saveState();
         const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
 
-        const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
         const form = new FormData();
-        form.append('file', stateBlob, fileName);
-        form.append('upload_preset', UPLOAD_PRESET);
-        form.append('tags', `${slot},${gameKey}`);
+        form.append('slot', slot);
+        form.append('password', password);
+        form.append('gameKey', gameKey);
+        form.append('note', note);
+        form.append('file', stateBlob, `${gameKey}_${slot}_${Date.now()}.state`);
 
-        const uploadRes = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/raw/upload`, {
+        const res = await fetch(`${WORKER_URL}/save`, {
           method: 'POST',
           body: form
         });
-        if (!uploadRes.ok) throw new Error(`Cloudinary upload HTTP ${uploadRes.status}`);
-        const uploadData = await uploadRes.json();
 
-        const currentRecord = await fetchBinRecord().catch(() => ({}));
-        if (!currentRecord.games) currentRecord.games = {};
-        if (!currentRecord.games[gameKey]) {
-          currentRecord.games[gameKey] = {};
-          if (gameKey === 'pokemon') {
-            if (currentRecord.peeko) currentRecord.games.pokemon.peeko = currentRecord.peeko;
-            if (currentRecord.peeki) currentRecord.games.pokemon.peeki = currentRecord.peeki;
-          }
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || `Save failed (HTTP ${res.status})`);
         }
 
-        const nowIso = new Date().toISOString();
-        const newEntry = {
-          url: uploadData.secure_url,
-          public_id: uploadData.public_id,
-          updatedAt: nowIso,
-          ...(note ? { note } : {})
-        };
-
-        const gameObj = currentRecord.games[gameKey];
-        const historyKey = `${slot}_history`;
-        const existingHistory = Array.isArray(gameObj[historyKey]) ? gameObj[historyKey] : [];
-
-        // Preserve any previous latest entry if it wasn't already in history
-        const prevLatest = normalizeSlotEntry(gameObj[slot]);
-        if (prevLatest?.url && !existingHistory.some((h) => h?.url === prevLatest.url)) {
-          existingHistory.unshift(prevLatest);
-        }
-
-        gameObj[slot] = newEntry;
-        gameObj[historyKey] = [newEntry, ...existingHistory].slice(0, MAX_HISTORY_PER_SLOT);
-
-        await updateBinRecord(currentRecord);
-        updateLatestSummary(slot === 'peeko' ? peekoDateEl : peekiDateEl, newEntry);
-        renderBackupHistory(gameObj);
+        updateLatestSummary(slot === 'peeko' ? peekoDateEl : peekiDateEl, data.entry);
+        renderBackupHistory(data.gameRecord);
 
         const noteSuffix = note ? ` ("${note}")` : '';
-        setStatus(`Saved (${slot}) for ${gameKey}${noteSuffix} at ${formatDate(nowIso)}.`);
+        setStatus(`Saved (${slot}) for ${gameKey}${noteSuffix} at ${formatDate(data.entry.updatedAt)}.`);
       } catch (err) {
         console.error(err);
         setStatus(`Cloud save (${slot}) failed: ${err.message}`);
