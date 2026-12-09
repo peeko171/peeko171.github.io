@@ -23,6 +23,72 @@
       --success: #16a34a;
     }
 
+    :root[data-theme="classic"] {
+      --bg: #111b14;
+      --surface: #1d2b20;
+      --surface-hover: #304535;
+      --border: #3c5441;
+      --text: #edf4df;
+      --text-muted: #b0c1a6;
+      --accent: #6b9f45;
+      --accent-hover: #588536;
+    }
+
+    :root[data-theme="ocean"] {
+      --bg: #101923;
+      --surface: #1b2938;
+      --surface-hover: #2b3d51;
+      --border: #3b5066;
+      --text: #e6f1fb;
+      --text-muted: #a9bbcc;
+      --accent: #168aad;
+      --accent-hover: #12728f;
+    }
+
+    :root[data-theme="amber"] {
+      --bg: #1d1710;
+      --surface: #2b2116;
+      --surface-hover: #453421;
+      --border: #5a452c;
+      --text: #fff1d6;
+      --text-muted: #cabb9f;
+      --accent: #c17b24;
+      --accent-hover: #a86419;
+    }
+
+    :root[data-theme="lavender"] {
+      --bg: #191522;
+      --surface: #272137;
+      --surface-hover: #3b3150;
+      --border: #4a3e61;
+      --text: #f2ecff;
+      --text-muted: #c0b3d5;
+      --accent: #9b72cf;
+      --accent-hover: #805ab3;
+    }
+
+    :root[data-theme="crimson"] {
+      --bg: #1d1215;
+      --surface: #2b1c21;
+      --surface-hover: #472b33;
+      --border: #5a3740;
+      --text: #fff0f2;
+      --text-muted: #d0aeb5;
+      --accent: #c4475a;
+      --accent-hover: #a93649;
+    }
+
+    :root[data-theme="monochrome"] {
+      --bg: #111111;
+      --surface: #222222;
+      --surface-hover: #393939;
+      --border: #484848;
+      --text: #f5f5f5;
+      --text-muted: #b7b7b7;
+      --accent: #777777;
+      --accent-hover: #626262;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -1076,6 +1142,16 @@
       <div class="row">
         <label class="file-label" for="rom-input">Load ROM (.gb/.gbc/.gba)</label>
         <input type="file" id="rom-input" accept=".gb,.gbc,.gba" />
+        <label for="theme-select">Theme</label>
+        <select id="theme-select" aria-label="Color theme">
+          <option value="default">Violet</option>
+          <option value="classic">Classic Green</option>
+          <option value="ocean">Ocean Blue</option>
+          <option value="amber">Amber</option>
+          <option value="lavender">Lavender</option>
+          <option value="crimson">Crimson</option>
+          <option value="monochrome">Monochrome</option>
+        </select>
         <button id="btn-fullscreen" class="secondary" aria-pressed="false">Fullscreen</button>
         <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
         <button id="btn-install-app" class="secondary" hidden>Install App</button>
@@ -1334,6 +1410,34 @@
     const romLoadProgressFill = document.getElementById('rom-load-progress-fill');
 
     const romInput = document.getElementById('rom-input');
+    const themeSelect = document.getElementById('theme-select');
+    const themeStorageKey = 'gba-color-theme';
+    const themeColors = {
+      default: '#18181b',
+      classic: '#111b14',
+      ocean: '#101923',
+      amber: '#1d1710',
+      lavender: '#191522',
+      crimson: '#1d1215',
+      monochrome: '#111111'
+    };
+    const savedTheme = localStorage.getItem(themeStorageKey);
+    const initialTheme = Object.hasOwn(themeColors, savedTheme) ? savedTheme : 'default';
+    themeSelect.value = initialTheme;
+    if (initialTheme !== 'default') {
+      document.documentElement.dataset.theme = initialTheme;
+    }
+    document.querySelector('meta[name="theme-color"]').content = themeColors[initialTheme];
+    themeSelect.addEventListener('change', () => {
+      const selectedTheme = themeSelect.value;
+      if (selectedTheme === 'default') {
+        delete document.documentElement.dataset.theme;
+      } else {
+        document.documentElement.dataset.theme = selectedTheme;
+      }
+      document.querySelector('meta[name="theme-color"]').content = themeColors[selectedTheme];
+      localStorage.setItem(themeStorageKey, selectedTheme);
+    });
     const btnLoadPokemon = document.getElementById('btn-load-pokemon');
     const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
     const btnFullscreen = document.getElementById('btn-fullscreen');
