@@ -465,6 +465,37 @@
       display: flex;
     }
 
+    #restore-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10001;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #restore-modal-backdrop.open {
+      display: flex;
+    }
+
+    #restore-modal-backdrop .modal-box {
+      max-width: 420px;
+    }
+
+    .restore-description {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .restore-warning {
+      color: #fca5a5;
+      font-size: 0.78rem;
+    }
+
     .modal-box {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -705,6 +736,19 @@
       <div class="row" style="justify-content: flex-end;">
         <button id="pwd-cancel" class="secondary">Cancel</button>
         <button id="pwd-confirm">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Restore Confirmation Modal -->
+  <div id="restore-modal-backdrop">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
+      <h2 id="restore-modal-title">Restore save?</h2>
+      <div class="restore-description" id="restore-modal-description"></div>
+      <div class="restore-warning">Your current unsaved emulator progress will be replaced.</div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="restore-cancel" class="secondary">Cancel</button>
+        <button id="restore-confirm">Restore</button>
       </div>
     </div>
   </div>
@@ -1444,6 +1488,42 @@
       });
     }
 
+    function promptRestoreConfirmation(description) {
+      return new Promise((resolve) => {
+        const backdrop = document.getElementById('restore-modal-backdrop');
+        const descriptionEl = document.getElementById('restore-modal-description');
+        const btnCancel = document.getElementById('restore-cancel');
+        const btnConfirm = document.getElementById('restore-confirm');
+
+        descriptionEl.textContent = description;
+        backdrop.classList.add('open');
+        setTimeout(() => btnCancel.focus(), 30);
+
+        const cleanup = (confirmed) => {
+          backdrop.classList.remove('open');
+          btnCancel.removeEventListener('click', onCancel);
+          btnConfirm.removeEventListener('click', onConfirm);
+          document.removeEventListener('keydown', onKeyDown);
+          resolve(confirmed);
+        };
+        const onCancel = () => cleanup(false);
+        const onConfirm = () => cleanup(true);
+        const onKeyDown = (event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onCancel();
+          } else if (event.key === 'Enter') {
+            event.preventDefault();
+            onConfirm();
+          }
+        };
+
+        btnCancel.addEventListener('click', onCancel);
+        btnConfirm.addEventListener('click', onConfirm);
+        document.addEventListener('keydown', onKeyDown);
+      });
+    }
+
     function normalizeSlotEntry(raw) {
       if (!raw) return null;
       if (typeof raw === 'string') return raw ? { url: raw } : null;
@@ -1750,6 +1830,13 @@
       const label = entry.note
         ? `"${entry.note}" (${entry.slot})`
         : `${entry.slot} (${entry.updatedAt ? formatDate(entry.updatedAt) : 'saved state'})`;
+      const confirmed = await promptRestoreConfirmation(
+        `Restore ${label} for ${gameKey}?`
+      );
+      if (!confirmed) {
+        setStatus('Cloud restore cancelled.');
+        return;
+      }
       try {
         setStatus(`Loading ${gameKey} save: ${label}...`);
         const fileRes = await fetch(`${entry.url}?t=${Date.now()}`);
@@ -1774,6 +1861,14 @@
       const fileType = manualFileTypeSelect.value;
       if (!rawInput) {
         setStatus('Enter a Cloudinary public ID or URL first.');
+        return;
+      }
+      const fileDescription = fileType === 'state'
+        ? `Restore the save state "${rawInput}" from Cloudinary?`
+        : `Restore the battery save "${rawInput}" from Cloudinary?`;
+      const confirmed = await promptRestoreConfirmation(fileDescription);
+      if (!confirmed) {
+        setStatus('Manual cloud restore cancelled.');
         return;
       }
 
@@ -1835,6 +1930,13 @@
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file || !emulator) return;
+      const confirmed = await promptRestoreConfirmation(
+        `Restore the local state file "${file.name}"?`
+      );
+      if (!confirmed) {
+        setStatus('Local state restore cancelled.');
+        return;
+      }
       try {
         await emulator.loadState(file);
         setStatus(`Imported local state: ${file.name}`);
@@ -1863,6 +1965,13 @@
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file || !currentRomBlob) return;
+      const confirmed = await promptRestoreConfirmation(
+        `Restore the battery save file "${file.name}"?`
+      );
+      if (!confirmed) {
+        setStatus('Battery save restore cancelled.');
+        return;
+      }
       try {
         await launchRom(currentRomBlob, currentRomName, file);
         setStatus(`Imported battery save: ${file.name}`);
