@@ -136,6 +136,36 @@
       gap: 10px;
     }
 
+    .game-library-dropdown {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .game-library-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .game-library-toggle::-webkit-details-marker {
+      display: none;
+    }
+
+    .game-library-toggle::after {
+      content: "▾";
+      color: var(--text-muted);
+      font-size: 1rem;
+      transition: transform 0.15s ease;
+    }
+
+    .game-library-dropdown[open] .game-library-toggle::after {
+      transform: rotate(180deg);
+    }
+
     .game-card {
       min-width: 0;
       padding: 0;
@@ -948,29 +978,31 @@
     </div>
 
     <section class="panel" aria-labelledby="game-library-title">
-      <h2 class="panel-title" id="game-library-title">Game Library</h2>
-      <div class="game-library">
-        <button class="game-card" id="btn-load-pokemon" aria-label="Play Pokemon">
-          <span class="game-card-art pokemon" aria-hidden="true">
-            <span class="game-card-system">GAME BOY ADVANCE</span>
-            <span class="game-card-emblem">P</span>
-          </span>
-          <span class="game-card-info">
-            <span class="game-card-title">Pokemon</span>
-            <span class="game-card-detail">Role-playing / GBA</span>
-          </span>
-        </button>
-        <button class="game-card" id="btn-load-minishcap" aria-label="Play The Minish Cap">
-          <span class="game-card-art minishcap" aria-hidden="true">
-            <span class="game-card-system">GAME BOY ADVANCE</span>
-            <span class="game-card-emblem">MC</span>
-          </span>
-          <span class="game-card-info">
-            <span class="game-card-title">The Minish Cap</span>
-            <span class="game-card-detail">Adventure / GBA</span>
-          </span>
-        </button>
-      </div>
+      <details class="game-library-dropdown">
+        <summary class="panel-title game-library-toggle" id="game-library-title">Game Library</summary>
+        <div class="game-library">
+          <button class="game-card" id="btn-load-pokemon" aria-label="Play Pokemon">
+            <span class="game-card-art pokemon" aria-hidden="true">
+              <span class="game-card-system">GAME BOY ADVANCE</span>
+              <span class="game-card-emblem">P</span>
+            </span>
+            <span class="game-card-info">
+              <span class="game-card-title">Pokemon</span>
+              <span class="game-card-detail">Role-playing / GBA</span>
+            </span>
+          </button>
+          <button class="game-card" id="btn-load-minishcap" aria-label="Play The Minish Cap">
+            <span class="game-card-art minishcap" aria-hidden="true">
+              <span class="game-card-system">GAME BOY ADVANCE</span>
+              <span class="game-card-emblem">MC</span>
+            </span>
+            <span class="game-card-info">
+              <span class="game-card-title">The Minish Cap</span>
+              <span class="game-card-detail">Adventure / GBA</span>
+            </span>
+          </button>
+        </div>
+      </details>
     </section>
 
     <!-- Bounded Emulator Display -->
