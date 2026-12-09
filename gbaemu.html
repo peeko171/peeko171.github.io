@@ -940,6 +940,10 @@
     const WORKER_URL = 'https://gba.peeko171.workers.dev';
     const CLOUD_NAME = 'peeko171';
     const AUTOSAVE_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+    const PRESET_ROMS = {
+      pokemon: new URL('/pokemon.gba', window.location.href).href,
+      minishcap: new URL('/minishcap.gba', window.location.href).href
+    };
 
     let emulator = null;
     let currentRomBlob = null;
@@ -1204,11 +1208,11 @@
     });
 
     btnLoadPokemon.addEventListener('click', () => {
-      launchRom('./pokemon.gba', 'pokemon.gba');
+      launchRom(PRESET_ROMS.pokemon, 'pokemon.gba');
     });
 
     btnLoadMinishcap.addEventListener('click', () => {
-      launchRom('./minishcap.gba', 'minishcap.gba');
+      launchRom(PRESET_ROMS.minishcap, 'minishcap.gba');
     });
 
     btnToggleTouch.addEventListener('click', () => {
@@ -2243,9 +2247,9 @@
 
     const launchGame = new URLSearchParams(window.location.search).get('game');
     if (launchGame === 'pokemon') {
-      launchRom('./pokemon.gba', 'pokemon.gba');
+      launchRom(PRESET_ROMS.pokemon, 'pokemon.gba');
     } else if (launchGame === 'minishcap') {
-      launchRom('./minishcap.gba', 'minishcap.gba');
+      launchRom(PRESET_ROMS.minishcap, 'minishcap.gba');
     }
   </script>
 </body>
