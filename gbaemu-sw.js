@@ -1,11 +1,9 @@
-const CACHE_NAME = 'gbaemu-v2';
+const CACHE_NAME = 'gbaemu-v3';
 const APP_SHELL = [
   '/gbaemu.html',
   '/gbaemu.webmanifest',
   '/gbaemu-icon-192.png',
-  '/gbaemu-icon-512.png',
-  '/pokemon.gba',
-  '/minishcap.gba'
+  '/gbaemu-icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -53,6 +51,7 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (/\.(?:gb|gbc|gba)$/i.test(url.pathname)) return;
 
   event.respondWith(
     caches.match(request).then((cached) => {
