@@ -80,6 +80,174 @@
       color: var(--text-muted);
     }
 
+    .cloud-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .cloud-sync-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 8px;
+      background: var(--bg);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .cloud-sync-dot {
+      width: 7px;
+      height: 7px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #71717a;
+    }
+
+    .cloud-sync-indicator.syncing .cloud-sync-dot {
+      background: #f59e0b;
+      box-shadow: 0 0 0 0 rgb(245 158 11 / 70%);
+      animation: cloud-sync-pulse 1.2s infinite;
+    }
+
+    .cloud-sync-indicator.saved .cloud-sync-dot {
+      background: #22c55e;
+    }
+
+    .cloud-sync-indicator.error .cloud-sync-dot,
+    .cloud-sync-indicator.offline .cloud-sync-dot {
+      background: #ef4444;
+    }
+
+    @keyframes cloud-sync-pulse {
+      70% { box-shadow: 0 0 0 6px rgb(245 158 11 / 0%); }
+      100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0%); }
+    }
+
+    .game-library {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .game-card {
+      min-width: 0;
+      padding: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      text-align: left;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .game-card:hover {
+      background: var(--bg);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+    }
+
+    .game-card:focus-visible {
+      outline: 2px solid #c4b5fd;
+      outline-offset: 2px;
+    }
+
+    .game-card-art {
+      min-height: 112px;
+      padding: 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .game-card-art::before,
+    .game-card-art::after {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      border-radius: 50%;
+    }
+
+    .game-card-art::before {
+      width: 120px;
+      height: 120px;
+      right: -18px;
+      bottom: -48px;
+      border: 18px solid rgb(255 255 255 / 18%);
+    }
+
+    .game-card-art::after {
+      width: 58px;
+      height: 58px;
+      right: 13px;
+      bottom: 8px;
+      background: rgb(255 255 255 / 12%);
+    }
+
+    .game-card-art.pokemon {
+      background: linear-gradient(135deg, #7c2d12, #ea580c 55%, #fbbf24);
+    }
+
+    .game-card-art.minishcap {
+      background: linear-gradient(135deg, #14532d, #16a34a 55%, #a3e635);
+    }
+
+    .game-card-system {
+      padding: 4px 7px;
+      border: 1px solid rgb(255 255 255 / 45%);
+      border-radius: 4px;
+      background: rgb(0 0 0 / 18%);
+      font-size: 0.65rem;
+      letter-spacing: 0.08em;
+    }
+
+    .game-card-emblem {
+      align-self: flex-end;
+      color: rgb(255 255 255 / 82%);
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .game-card-info {
+      display: grid;
+      gap: 4px;
+      padding: 10px 12px;
+    }
+
+    .game-card-title {
+      font-size: 0.95rem;
+    }
+
+    .game-card-detail {
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 400;
+    }
+
+    @media (max-width: 420px) {
+      .game-library {
+        grid-template-columns: 1fr;
+      }
+
+      .game-card-art {
+        min-height: 92px;
+      }
+    }
+
     .row {
       display: flex;
       flex-wrap: wrap;
@@ -228,8 +396,35 @@
       padding: 8px 12px;
       min-height: 36px;
       display: flex;
-      align-items: center;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
       word-break: break-word;
+    }
+
+    #rom-load-progress {
+      height: 6px;
+      overflow: hidden;
+      background: var(--bg);
+      border-radius: 999px;
+    }
+
+    #rom-load-progress-fill {
+      width: 0;
+      height: 100%;
+      background: var(--accent);
+      border-radius: inherit;
+      transition: width 0.15s ease;
+    }
+
+    #rom-load-progress.indeterminate #rom-load-progress-fill {
+      width: 35%;
+      animation: rom-load-progress-indeterminate 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes rom-load-progress-indeterminate {
+      from { transform: translateX(0); }
+      to { transform: translateX(185%); }
     }
 
     .save-dates {
@@ -744,8 +939,6 @@
       <div class="row">
         <label class="file-label" for="rom-input">Load ROM (.gb/.gbc/.gba)</label>
         <input type="file" id="rom-input" accept=".gb,.gbc,.gba" />
-        <button id="btn-load-pokemon">Load pokemon</button>
-        <button id="btn-load-minishcap">Load minishcap</button>
         <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
         <button id="btn-install-app" class="secondary" hidden>Install App</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
@@ -754,9 +947,35 @@
       </div>
     </div>
 
+    <section class="panel" aria-labelledby="game-library-title">
+      <h2 class="panel-title" id="game-library-title">Game Library</h2>
+      <div class="game-library">
+        <button class="game-card" id="btn-load-pokemon" aria-label="Play Pokemon">
+          <span class="game-card-art pokemon" aria-hidden="true">
+            <span class="game-card-system">GAME BOY ADVANCE</span>
+            <span class="game-card-emblem">P</span>
+          </span>
+          <span class="game-card-info">
+            <span class="game-card-title">Pokemon</span>
+            <span class="game-card-detail">Role-playing / GBA</span>
+          </span>
+        </button>
+        <button class="game-card" id="btn-load-minishcap" aria-label="Play The Minish Cap">
+          <span class="game-card-art minishcap" aria-hidden="true">
+            <span class="game-card-system">GAME BOY ADVANCE</span>
+            <span class="game-card-emblem">MC</span>
+          </span>
+          <span class="game-card-info">
+            <span class="game-card-title">The Minish Cap</span>
+            <span class="game-card-detail">Adventure / GBA</span>
+          </span>
+        </button>
+      </div>
+    </section>
+
     <!-- Bounded Emulator Display -->
     <div id="screen-container">
-      <div id="placeholder-text">Load a ROM file or click a preset game button to start</div>
+      <div id="placeholder-text">Choose a game from your library or load a ROM file to start</div>
     </div>
 
     <!-- Inline Touch Gamepad (Hidden by default) -->
@@ -789,11 +1008,22 @@
     </div>
 
     <!-- Status Bar -->
-    <div id="status-bar">Ready.</div>
+    <div id="status-bar" role="status" aria-live="polite">
+      <span id="status-text">Ready.</span>
+      <div id="rom-load-progress" role="progressbar" aria-label="ROM loading progress" aria-valuemin="0" aria-valuemax="100" hidden>
+        <div id="rom-load-progress-fill"></div>
+      </div>
+    </div>
 
     <!-- Cloud Save / Load (Cloudflare Worker -> Cloudinary + JSONBin, per game) -->
     <div class="panel">
-      <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
+      <div class="cloud-panel-header">
+        <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
+        <div class="cloud-sync-indicator" id="cloud-sync-indicator" role="status" aria-live="polite" title="Cloud status">
+          <span class="cloud-sync-dot" aria-hidden="true"></span>
+          <span id="cloud-sync-label">Ready</span>
+        </div>
+      </div>
       <div class="save-dates">
         <span>peeko latest: <strong id="peeko-date">Loading...</strong></span>
         <span>peeki latest: <strong id="peeki-date">Loading...</strong></span>
@@ -934,7 +1164,7 @@
   </div>
 
   <script type="module">
-    import { Nostalgist } from 'https://esm.run/nostalgist';
+    import { Nostalgist } from 'https://cdn.jsdelivr.net/npm/nostalgist/+esm';
 
     // Replace with your deployed Cloudflare Worker URL (no trailing slash)
     const WORKER_URL = 'https://gba.peeko171.workers.dev';
@@ -958,7 +1188,9 @@
 
     const screenContainer = document.getElementById('screen-container');
     const placeholderText = document.getElementById('placeholder-text');
-    const statusBar = document.getElementById('status-bar');
+    const statusText = document.getElementById('status-text');
+    const romLoadProgress = document.getElementById('rom-load-progress');
+    const romLoadProgressFill = document.getElementById('rom-load-progress-fill');
 
     const romInput = document.getElementById('rom-input');
     const btnLoadPokemon = document.getElementById('btn-load-pokemon');
@@ -993,6 +1225,8 @@
     const controllerStatus = document.getElementById('controller-status');
 
     const cloudPanelTitle = document.getElementById('cloud-panel-title');
+    const cloudSyncIndicator = document.getElementById('cloud-sync-indicator');
+    const cloudSyncLabel = document.getElementById('cloud-sync-label');
     const btnSavePeeko = document.getElementById('btn-save-peeko');
     const btnSavePeeki = document.getElementById('btn-save-peeki');
     const btnToggleAutosave = document.getElementById('btn-toggle-autosave');
@@ -1095,7 +1329,25 @@
     });
 
     function setStatus(msg) {
-      statusBar.textContent = msg;
+      statusText.textContent = msg;
+      romLoadProgress.hidden = true;
+      romLoadProgress.classList.remove('indeterminate');
+      romLoadProgress.removeAttribute('aria-valuenow');
+    }
+
+    function showRomLoadingProgress(message, loaded = null, total = null) {
+      statusText.textContent = message;
+      romLoadProgress.hidden = false;
+      const hasTotal = Number.isFinite(total) && total > 0;
+      romLoadProgress.classList.toggle('indeterminate', !hasTotal);
+      if (hasTotal) {
+        const percent = Math.min(100, (loaded / total) * 100);
+        romLoadProgressFill.style.width = `${percent}%`;
+        romLoadProgress.setAttribute('aria-valuenow', String(Math.floor(percent)));
+      } else {
+        romLoadProgressFill.style.width = '';
+        romLoadProgress.removeAttribute('aria-valuenow');
+      }
     }
 
     function setControlsEnabled(enabled) {
@@ -1118,6 +1370,21 @@
     function updateCloudPanelHeader() {
       cloudPanelTitle.textContent = `Cloud Save States (${getGameKey()})`;
     }
+
+    function setCloudSyncState(state, label) {
+      cloudSyncIndicator.classList.remove('syncing', 'saved', 'error', 'offline');
+      if (state !== 'idle') cloudSyncIndicator.classList.add(state);
+      cloudSyncLabel.textContent = label;
+      cloudSyncIndicator.title = label;
+    }
+
+    window.addEventListener('offline', () => {
+      setCloudSyncState('offline', 'Offline');
+    });
+
+    window.addEventListener('online', () => {
+      refreshSaveDates();
+    });
 
     function formatDate(isoStr) {
       if (!isoStr) return 'None';
@@ -1165,9 +1432,37 @@
         if (romSource instanceof Blob) {
           currentRomBlob = romSource;
         } else {
-          const res = await fetch(romSource);
+          let res;
+          try {
+            const fetchUrl = new URL(romSource, window.location.href);
+            fetchUrl.searchParams.set('_gbaemu', String(Date.now()));
+            res = await fetch(fetchUrl, { cache: 'no-store' });
+          } catch (err) {
+            throw new Error(`Could not fetch ${romFileName}: ${err.message || 'network request failed'}`);
+          }
           if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${romFileName}`);
-          currentRomBlob = await res.blob();
+          const total = Number(res.headers.get('content-length'));
+          if (!res.body) {
+            currentRomBlob = await res.blob();
+          } else {
+            const reader = res.body.getReader();
+            const chunks = [];
+            let loaded = 0;
+            showRomLoadingProgress(`Downloading ${romFileName}...`, loaded, total);
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              loaded += value.byteLength;
+              const progressText = Number.isFinite(total) && total > 0
+                ? `Downloading ${romFileName} (${(loaded / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB)`
+                : `Downloading ${romFileName} (${(loaded / 1048576).toFixed(1)} MB)`;
+              showRomLoadingProgress(progressText, loaded, total);
+            }
+            currentRomBlob = new Blob(chunks, {
+              type: res.headers.get('content-type') || 'application/octet-stream'
+            });
+          }
         }
         currentRomName = romFileName;
         updateCloudPanelHeader();
@@ -1187,7 +1482,12 @@
           launchOpts.sram = new File([sramBlob], currentRomName.replace(/\.[^.]+$/, '.sav'));
         }
 
-        emulator = await Nostalgist.launch(launchOpts);
+        showRomLoadingProgress(`Starting ${romFileName}...`);
+        try {
+          emulator = await Nostalgist.launch(launchOpts);
+        } catch (err) {
+          throw new Error(`Emulator/core startup failed: ${err.message || 'unknown launch error'}`);
+        }
         mountCanvasInBox();
         setTimeout(mountCanvasInBox, 150);
         setControlsEnabled(true);
@@ -1914,6 +2214,14 @@
 
     async function refreshSaveDates() {
       updateCloudPanelHeader();
+      if (!navigator.onLine) {
+        setCloudSyncState('offline', 'Offline');
+        peekoDateEl.textContent = 'Unavailable';
+        peekiDateEl.textContent = 'Unavailable';
+        backupHistoryList.innerHTML = '<div class="history-empty">Cloud saves unavailable while offline.</div>';
+        return;
+      }
+      setCloudSyncState('syncing', 'Checking');
       try {
         const gameKey = getGameKey();
         const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}&t=${Date.now()}`);
@@ -1926,11 +2234,13 @@
         updateLatestSummary(peekoDateEl, peekoMeta);
         updateLatestSummary(peekiDateEl, peekiMeta);
         renderBackupHistory(gameRecord);
+        setCloudSyncState('saved', 'Synced');
       } catch (err) {
         console.warn('Could not load cloud saves:', err);
         peekoDateEl.textContent = 'Unavailable';
         peekiDateEl.textContent = 'Unavailable';
         backupHistoryList.innerHTML = '<div class="history-empty">Could not load cloud saves.</div>';
+        setCloudSyncState('error', 'Sync error');
       }
     }
 
@@ -1979,6 +2289,7 @@
       if (!emulator || !autoSaveEnabled || !autoSaveSlot || !autoSavePassword || autoSaveInProgress) return;
       autoSaveInProgress = true;
       const gameKey = getGameKey();
+      setCloudSyncState('syncing', 'Auto-saving');
 
       try {
         const stateResult = await emulator.saveState();
@@ -2008,9 +2319,12 @@
 
         autosaveLastTime.textContent = ` • Last: ${formatDate(data.entry.updatedAt)}`;
         renderBackupHistory(data.gameRecord);
+        setCloudSyncState('saved', 'Synced');
         setStatus(`Auto-saved (${autoSaveSlot}) for ${gameKey} at ${formatDate(data.entry.updatedAt)}.`);
       } catch (err) {
         console.warn('Auto-save failed:', err);
+        setCloudSyncState(navigator.onLine ? 'error' : 'offline',
+          navigator.onLine ? 'Sync error' : 'Offline');
         setStatus(`Auto-save failed: ${err.message}`);
       } finally {
         autoSaveInProgress = false;
@@ -2053,6 +2367,7 @@
       const { password, note } = saveDetails;
 
       try {
+        setCloudSyncState('syncing', 'Uploading');
         setStatus(`Uploading ${gameKey} state for ${slot}...`);
         const stateResult = await emulator.saveState();
         const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
@@ -2080,11 +2395,14 @@
 
         updateLatestSummary(slot === 'peeko' ? peekoDateEl : peekiDateEl, data.entry);
         renderBackupHistory(data.gameRecord);
+        setCloudSyncState('saved', 'Synced');
 
         const noteSuffix = note ? ` ("${note}")` : '';
         setStatus(`Saved (${slot}) for ${gameKey}${noteSuffix} at ${formatDate(data.entry.updatedAt)}.`);
       } catch (err) {
         console.error(err);
+        setCloudSyncState(navigator.onLine ? 'error' : 'offline',
+          navigator.onLine ? 'Sync error' : 'Offline');
         setStatus(`Cloud save (${slot}) failed: ${err.message}`);
       }
     }
@@ -2103,15 +2421,19 @@
         return;
       }
       try {
+        setCloudSyncState('syncing', 'Loading');
         setStatus(`Loading ${gameKey} save: ${label}...`);
         const fileRes = await fetch(`${entry.url}?t=${Date.now()}`);
         if (!fileRes.ok) throw new Error(`Download HTTP ${fileRes.status}`);
         const blob = await fileRes.blob();
 
         await emulator.loadState(blob);
+        setCloudSyncState('saved', 'Synced');
         setStatus(`Loaded ${gameKey} save: ${label}.`);
       } catch (err) {
         console.error(err);
+        setCloudSyncState(navigator.onLine ? 'error' : 'offline',
+          navigator.onLine ? 'Sync error' : 'Offline');
         setStatus(`Cloud load failed: ${err.message}`);
       }
     }
@@ -2138,6 +2460,7 @@
       }
 
       try {
+        setCloudSyncState('syncing', 'Downloading');
         setStatus(`Downloading ${rawInput}...`);
         const resCloudHost = ['res', 'cloudinary', 'com'].join('.');
         const candidateUrls = rawInput.startsWith('http')
@@ -2162,14 +2485,18 @@
 
         if (fileType === 'state') {
           await emulator.loadState(downloadedBlob);
+          setCloudSyncState('saved', 'Synced');
           setStatus(`Loaded state from ${rawInput}.`);
         } else {
           if (!currentRomBlob) throw new Error('Load a ROM before importing a .sav file.');
           await launchRom(currentRomBlob, currentRomName, downloadedBlob);
+          setCloudSyncState('saved', 'Synced');
           setStatus(`Loaded battery save (.sav) from ${rawInput}.`);
         }
       } catch (err) {
         console.error(err);
+        setCloudSyncState(navigator.onLine ? 'error' : 'offline',
+          navigator.onLine ? 'Sync error' : 'Offline');
         setStatus(`Manual load failed: ${err.message}`);
       }
     });
