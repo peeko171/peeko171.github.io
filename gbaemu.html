@@ -523,6 +523,9 @@
     #game-stage:fullscreen,
     #game-stage:-webkit-full-screen {
       box-sizing: border-box;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
       width: 100vw;
       height: 100vh;
       height: 100dvh;
@@ -532,21 +535,19 @@
         env(safe-area-inset-right)
         env(safe-area-inset-bottom)
         env(safe-area-inset-left);
-      justify-content: center;
       background: #000;
       overflow: hidden;
     }
 
     #game-stage:fullscreen #screen-container,
     #game-stage:-webkit-full-screen #screen-container {
-      flex: 1;
       width: 100%;
-      height: auto;
+      height: 100%;
       min-width: 0;
       min-height: 0;
       max-width: 100%;
       max-height: 100%;
-      aspect-ratio: 3 / 2;
+      aspect-ratio: auto;
       border: 0;
       border-radius: 0;
       background: #000;
@@ -563,7 +564,8 @@
     @media (orientation: landscape) {
       #game-stage:fullscreen,
       #game-stage:-webkit-full-screen {
-        flex-direction: row;
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: minmax(0, 1fr);
       }
 
       #game-stage:fullscreen #touch-controls,
