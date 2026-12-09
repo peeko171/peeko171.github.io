@@ -4,12 +4,40 @@
   "short_name": "Web Emulator",
   "description": "Play Game Boy, Game Boy Color, and Game Boy Advance games in your browser.",
   "start_url": "/gbaemu.html",
-  "scope": "/gbaemu.html",
+  "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "theme_color": "#18181b",
   "background_color": "#18181b",
   "categories": ["games"],
+  "shortcuts": [
+    {
+      "name": "Play Pokemon",
+      "short_name": "Pokemon",
+      "description": "Launch Pokemon",
+      "url": "/gbaemu.html?game=pokemon",
+      "icons": [
+        {
+          "src": "/gbaemu-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Play Minish Cap",
+      "short_name": "Minish Cap",
+      "description": "Launch The Legend of Zelda: The Minish Cap",
+      "url": "/gbaemu.html?game=minishcap",
+      "icons": [
+        {
+          "src": "/gbaemu-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ],
   "icons": [
     {
       "src": "/gbaemu-icon-192.png",

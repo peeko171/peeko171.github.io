@@ -489,6 +489,31 @@
       display: flex;
     }
 
+    #update-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10002;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #update-modal-backdrop.open {
+      display: flex;
+    }
+
+    #update-modal-backdrop .modal-box {
+      max-width: 420px;
+    }
+
+    .update-description {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      line-height: 1.45;
+    }
+
     #restore-modal-backdrop .modal-box {
       max-width: 420px;
     }
@@ -763,6 +788,20 @@
     </div>
   </div>
 
+  <!-- PWA Update Prompt -->
+  <div id="update-modal-backdrop">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="update-modal-title">
+      <h2 id="update-modal-title">Emulator update available</h2>
+      <div class="update-description">
+        A new version is ready. Update now to restart the emulator, or continue using this session and update later.
+      </div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="update-later" class="secondary">Later</button>
+        <button id="update-now">Update now</button>
+      </div>
+    </div>
+  </div>
+
   <!-- DolphinBar / Gamepad Mapping Modal -->
   <div id="controller-modal-backdrop">
     <div class="modal-box">
@@ -855,6 +894,59 @@
       deferredInstallPrompt = event;
       btnInstallApp.hidden = false;
     });
+
+    let waitingUpdateWorker = null;
+    let updateReloadStarted = false;
+
+    function showUpdatePrompt(worker) {
+      waitingUpdateWorker = worker;
+      document.getElementById('update-modal-backdrop').classList.add('open');
+      setStatus('An emulator update is available.');
+    }
+
+    if ('serviceWorker' in navigator) {
+      (async () => {
+        try {
+          const registration = await navigator.serviceWorker.register('/gbaemu-sw.js');
+
+          if (registration.waiting) {
+            showUpdatePrompt(registration.waiting);
+          }
+
+          registration.addEventListener('updatefound', () => {
+            const newWorker = registration.installing;
+            if (!newWorker) return;
+            newWorker.addEventListener('statechange', () => {
+              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdatePrompt(newWorker);
+              }
+            });
+          });
+
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (!updateReloadStarted) {
+              updateReloadStarted = true;
+              window.location.reload();
+            }
+          });
+
+          document.getElementById('update-now').addEventListener('click', () => {
+            if (!waitingUpdateWorker) return;
+            waitingUpdateWorker.postMessage({ type: 'SKIP_WAITING' });
+          });
+
+          document.getElementById('update-later').addEventListener('click', () => {
+            document.getElementById('update-modal-backdrop').classList.remove('open');
+            waitingUpdateWorker = null;
+            setStatus('Update postponed. Reload later to apply it.');
+          });
+
+          setInterval(() => registration.update().catch(() => {}), 6 * 60 * 60 * 1000);
+        } catch (err) {
+          console.warn('PWA service worker registration failed:', err);
+        }
+      })();
+    }
 
     btnInstallApp.addEventListener('click', async () => {
       if (!deferredInstallPrompt) return;
@@ -2011,6 +2103,13 @@
         setStatus(`Import .sav failed: ${err.message}`);
       }
     });
+
+    const launchGame = new URLSearchParams(window.location.search).get('game');
+    if (launchGame === 'pokemon') {
+      launchRom('./pokemon.gba', 'pokemon.gba');
+    } else if (launchGame === 'minishcap') {
+      launchRom('./minishcap.gba', 'minishcap.gba');
+    }
   </script>
 </body>
 </html>
