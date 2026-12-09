@@ -408,15 +408,111 @@
       transform: none !important;
     }
 
-    #screen-container:fullscreen,
-    #screen-container:-webkit-full-screen {
-      width: min(100vw, 150vh);
-      height: min(100vh, 66.6667vw);
+    #game-stage {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+
+    #game-stage:fullscreen,
+    #game-stage:-webkit-full-screen {
+      box-sizing: border-box;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
       max-width: none;
-      max-height: none;
+      padding:
+        env(safe-area-inset-top)
+        env(safe-area-inset-right)
+        env(safe-area-inset-bottom)
+        env(safe-area-inset-left);
+      justify-content: center;
+      background: #000;
+      overflow: hidden;
+    }
+
+    #game-stage:fullscreen #screen-container,
+    #game-stage:-webkit-full-screen #screen-container {
+      flex: 1;
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      max-width: none;
+      aspect-ratio: auto;
       border: 0;
       border-radius: 0;
       background: #000;
+    }
+
+    #game-stage:fullscreen #touch-controls,
+    #game-stage:-webkit-full-screen #touch-controls {
+      flex: 0 1 auto;
+      width: min(100%, 720px);
+      max-height: 40vh;
+      overflow: auto;
+    }
+
+    @media (orientation: landscape) {
+      #game-stage:fullscreen,
+      #game-stage:-webkit-full-screen {
+        flex-direction: row;
+      }
+
+      #game-stage:fullscreen #touch-controls,
+      #game-stage:-webkit-full-screen #touch-controls {
+        width: min(340px, 42vw);
+        max-height: none;
+        overflow: visible;
+        padding: 8px;
+        gap: 8px;
+      }
+
+      #game-stage:fullscreen .touch-main,
+      #game-stage:-webkit-full-screen .touch-main {
+        gap: 4px;
+        padding: 0;
+      }
+
+      #game-stage:fullscreen .dpad,
+      #game-stage:-webkit-full-screen .dpad {
+        grid-template-columns: repeat(3, 42px);
+        grid-template-rows: repeat(3, 42px);
+      }
+
+      #game-stage:fullscreen .ab-pad,
+      #game-stage:-webkit-full-screen .ab-pad {
+        gap: 6px;
+      }
+
+      #game-stage:fullscreen .ab-pad button,
+      #game-stage:-webkit-full-screen .ab-pad button {
+        width: 48px;
+        height: 48px;
+      }
+
+      #game-stage:fullscreen .touch-shoulders button,
+      #game-stage:-webkit-full-screen .touch-shoulders button,
+      #game-stage:fullscreen .touch-meta button,
+      #game-stage:-webkit-full-screen .touch-meta button {
+        min-height: 40px;
+        padding: 6px 10px;
+      }
+    }
+
+    #btn-exit-fullscreen {
+      display: none;
+      position: absolute;
+      z-index: 3;
+      top: max(8px, env(safe-area-inset-top));
+      right: max(8px, env(safe-area-inset-right));
+    }
+
+    #game-stage:fullscreen #btn-exit-fullscreen,
+    #game-stage:-webkit-full-screen #btn-exit-fullscreen {
+      display: inline-flex;
     }
 
     #placeholder-text {
@@ -1018,36 +1114,37 @@
     </section>
 
     <!-- Bounded Emulator Display -->
-    <div id="screen-container">
-      <div id="placeholder-text">Choose a game from your library or load a ROM file to start</div>
-    </div>
-
-    <!-- Inline Touch Gamepad (Hidden by default) -->
-    <div id="touch-controls" aria-label="On-screen game controls">
-      <div class="touch-shoulders">
-        <button data-key="a" data-code="KeyA" data-keycode="65">L</button>
-        <button data-key="s" data-code="KeyS" data-keycode="83">R</button>
+    <div id="game-stage">
+      <div id="screen-container">
+        <div id="placeholder-text">Choose a game from your library or load a ROM file to start</div>
       </div>
-      <div class="touch-main">
-        <div class="dpad">
-          <div></div>
-          <button data-key="ArrowUp" data-code="ArrowUp" data-keycode="38">▲</button>
-          <div></div>
-          <button data-key="ArrowLeft" data-code="ArrowLeft" data-keycode="37">◀</button>
-          <div></div>
-          <button data-key="ArrowRight" data-code="ArrowRight" data-keycode="39">▶</button>
-          <div></div>
-          <button data-key="ArrowDown" data-code="ArrowDown" data-keycode="40">▼</button>
-          <div></div>
+      <button id="btn-exit-fullscreen" class="secondary">Exit Fullscreen</button>
+      <div id="touch-controls" aria-label="On-screen game controls">
+        <div class="touch-shoulders">
+          <button data-key="a" data-code="KeyA" data-keycode="65">L</button>
+          <button data-key="s" data-code="KeyS" data-keycode="83">R</button>
         </div>
-        <div class="ab-pad">
-          <button data-key="z" data-code="KeyZ" data-keycode="90">B</button>
-          <button data-key="x" data-code="KeyX" data-keycode="88">A</button>
+        <div class="touch-main">
+          <div class="dpad">
+            <div></div>
+            <button data-key="ArrowUp" data-code="ArrowUp" data-keycode="38">▲</button>
+            <div></div>
+            <button data-key="ArrowLeft" data-code="ArrowLeft" data-keycode="37">◀</button>
+            <div></div>
+            <button data-key="ArrowRight" data-code="ArrowRight" data-keycode="39">▶</button>
+            <div></div>
+            <button data-key="ArrowDown" data-code="ArrowDown" data-keycode="40">▼</button>
+            <div></div>
+          </div>
+          <div class="ab-pad">
+            <button data-key="z" data-code="KeyZ" data-keycode="90">B</button>
+            <button data-key="x" data-code="KeyX" data-keycode="88">A</button>
+          </div>
         </div>
-      </div>
-      <div class="touch-meta">
-        <button data-key="Shift" data-code="ShiftRight" data-keycode="16">SELECT</button>
-        <button data-key="Enter" data-code="Enter" data-keycode="13">START</button>
+        <div class="touch-meta">
+          <button data-key="Shift" data-code="ShiftRight" data-keycode="16">SELECT</button>
+          <button data-key="Enter" data-code="Enter" data-keycode="13">START</button>
+        </div>
       </div>
     </div>
 
@@ -1240,10 +1337,13 @@
     const btnLoadPokemon = document.getElementById('btn-load-pokemon');
     const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
     const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnExitFullscreen = document.getElementById('btn-exit-fullscreen');
+    const gameStage = document.getElementById('game-stage');
     const btnToggleTouch = document.getElementById('btn-toggle-touch');
     const touchControls = document.getElementById('touch-controls');
     const touchControlsPreferenceKey = 'gba-touch-controls-visible';
     const coarsePointer = window.matchMedia('(pointer: coarse)');
+    let touchControlsBeforeFullscreen = null;
 
     function setTouchControlsVisible(visible, persist = true) {
       if (!visible) {
@@ -1377,10 +1477,10 @@
           return;
         }
 
-        if (screenContainer.requestFullscreen) {
-          await screenContainer.requestFullscreen();
-        } else if (screenContainer.webkitRequestFullscreen) {
-          screenContainer.webkitRequestFullscreen();
+        if (gameStage.requestFullscreen) {
+          await gameStage.requestFullscreen();
+        } else if (gameStage.webkitRequestFullscreen) {
+          gameStage.webkitRequestFullscreen();
         } else {
           setStatus('Fullscreen is not supported by this browser.');
         }
@@ -1393,9 +1493,17 @@
       const isFullscreen = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
       btnFullscreen.textContent = isFullscreen ? 'Exit Fullscreen' : 'Fullscreen';
       btnFullscreen.setAttribute('aria-pressed', String(isFullscreen));
+      if (isFullscreen && coarsePointer.matches && touchControlsBeforeFullscreen === null) {
+        touchControlsBeforeFullscreen = touchControls.classList.contains('visible');
+        setTouchControlsVisible(true, false);
+      } else if (!isFullscreen && touchControlsBeforeFullscreen !== null) {
+        setTouchControlsVisible(touchControlsBeforeFullscreen, false);
+        touchControlsBeforeFullscreen = null;
+      }
     }
 
     btnFullscreen.addEventListener('click', toggleFullscreen);
+    btnExitFullscreen.addEventListener('click', toggleFullscreen);
     document.addEventListener('fullscreenchange', updateFullscreenButton);
     document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
 
