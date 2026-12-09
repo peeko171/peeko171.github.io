@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Web GB / GBC / GBA Emulator</title>
+  <meta name="theme-color" content="#18181b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Web Emulator" />
+  <link rel="manifest" href="/gbaemu.webmanifest" />
+  <link rel="apple-touch-icon" href="/gbaemu-icon-192.png" />
   <style>
     :root {
       --bg: #18181b;
@@ -117,6 +122,10 @@
 
     button.auto-active:hover:not(:disabled) {
       background: #15803d;
+    }
+
+    #btn-install-app[hidden] {
+      display: none;
     }
 
     #controller-status {
@@ -615,6 +624,7 @@
         <button id="btn-load-pokemon">Load pokemon</button>
         <button id="btn-load-minishcap">Load minishcap</button>
         <button id="btn-toggle-touch" class="secondary">Toggle Touch Pad</button>
+        <button id="btn-install-app" class="secondary" hidden>Install App</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
         <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
         <span id="controller-status">No controller detected</span>
@@ -814,6 +824,7 @@
     const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
     const btnToggleTouch = document.getElementById('btn-toggle-touch');
     const touchControls = document.getElementById('touch-controls');
+    const btnInstallApp = document.getElementById('btn-install-app');
     const btnController = document.getElementById('btn-controller');
     const controllerStatus = document.getElementById('controller-status');
 
@@ -837,6 +848,27 @@
     const importStateInput = document.getElementById('import-state-input');
     const btnExportSav = document.getElementById('btn-export-sav');
     const importSavInput = document.getElementById('import-sav-input');
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      btnInstallApp.hidden = false;
+    });
+
+    btnInstallApp.addEventListener('click', async () => {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      btnInstallApp.hidden = true;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      btnInstallApp.hidden = true;
+      setStatus('Emulator installed as an app.');
+    });
 
     // Never allow fullscreen
     document.addEventListener('fullscreenchange', () => {
