@@ -409,6 +409,22 @@
       color: #86efac;
     }
 
+    #controller-battery {
+      display: none;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #controller-battery.visible {
+      display: inline;
+    }
+
+    #controller-battery.low {
+      color: #fca5a5;
+    }
+
     button.small-btn {
       padding: 4px 10px;
       font-size: 0.78rem;
@@ -472,6 +488,27 @@
       image-rendering: pixelated;
       margin: 0 !important;
       transform: none !important;
+    }
+
+    #performance-badge {
+      display: none;
+      position: absolute;
+      z-index: 4;
+      top: 8px;
+      left: 8px;
+      padding: 4px 7px;
+      border-radius: 6px;
+      background: rgb(0 0 0 / 62%);
+      color: rgb(255 255 255 / 78%);
+      font-size: 0.68rem;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #game-stage.performance-visible #performance-badge {
+      display: block;
     }
 
     #game-stage {
@@ -1152,12 +1189,14 @@
           <option value="crimson">Crimson</option>
           <option value="monochrome">Monochrome</option>
         </select>
+        <button id="btn-performance" class="secondary" aria-pressed="false">FPS / CPU</button>
         <button id="btn-fullscreen" class="secondary" aria-pressed="false">Fullscreen</button>
         <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
         <button id="btn-install-app" class="secondary" hidden>Install App</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
         <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
         <span id="controller-status">No controller detected</span>
+        <span id="controller-battery" aria-live="polite">Battery unavailable</span>
       </div>
     </div>
 
@@ -1193,6 +1232,7 @@
     <div id="game-stage">
       <div id="screen-container">
         <div id="placeholder-text">Choose a game from your library or load a ROM file to start</div>
+        <div id="performance-badge" title="Estimated frame render load" aria-live="off">-- FPS · -- CPU</div>
       </div>
       <button id="btn-exit-fullscreen" class="secondary">Exit Fullscreen</button>
       <div id="touch-controls" aria-label="On-screen game controls">
@@ -1411,6 +1451,14 @@
 
     const romInput = document.getElementById('rom-input');
     const themeSelect = document.getElementById('theme-select');
+    const btnPerformance = document.getElementById('btn-performance');
+    const performanceBadge = document.getElementById('performance-badge');
+    const performanceStorageKey = 'gba-performance-visible';
+    let performanceVisible = localStorage.getItem(performanceStorageKey) === 'true';
+    let performanceFrameId = null;
+    let performanceLastTime = null;
+    let performanceSamples = [];
+    let performanceUpdateTime = 0;
     const themeStorageKey = 'gba-color-theme';
     const themeColors = {
       default: '#18181b',
@@ -1449,6 +1497,58 @@
     const coarsePointer = window.matchMedia('(pointer: coarse)');
     let touchControlsBeforeFullscreen = null;
 
+    function updatePerformanceLoop(timestamp) {
+      if (!performanceVisible) {
+        performanceFrameId = null;
+        performanceLastTime = null;
+        performanceSamples = [];
+        return;
+      }
+
+      if (performanceLastTime !== null) {
+        const frameTime = timestamp - performanceLastTime;
+        if (frameTime > 0 && frameTime < 250) {
+          performanceSamples.push(frameTime);
+          if (performanceSamples.length > 60) performanceSamples.shift();
+        }
+      }
+      performanceLastTime = timestamp;
+
+      if (timestamp - performanceUpdateTime >= 500) {
+        performanceUpdateTime = timestamp;
+        if (performanceSamples.length) {
+          const averageFrameTime = performanceSamples.reduce((sum, value) => sum + value, 0) / performanceSamples.length;
+          const fps = Math.round(1000 / averageFrameTime);
+          const frameLoad = Math.max(0, Math.min(99, Math.round((averageFrameTime - 16.67) / averageFrameTime * 100)));
+          performanceBadge.textContent = `${fps} FPS · ${frameLoad}% CPU`;
+          performanceBadge.title = 'Estimated frame load';
+        }
+      }
+
+      performanceFrameId = requestAnimationFrame(updatePerformanceLoop);
+    }
+
+    function setPerformanceVisible(visible, persist = true) {
+      performanceVisible = visible;
+      gameStage.classList.toggle('performance-visible', visible);
+      btnPerformance.setAttribute('aria-pressed', String(visible));
+      btnPerformance.textContent = visible ? 'Hide FPS / CPU' : 'FPS / CPU';
+      if (persist) localStorage.setItem(performanceStorageKey, String(visible));
+
+      if (visible && performanceFrameId === null) {
+        performanceLastTime = null;
+        performanceSamples = [];
+        performanceUpdateTime = performanceLastTime === null ? 0 : performanceUpdateTime;
+        performanceFrameId = requestAnimationFrame(updatePerformanceLoop);
+      } else if (!visible && performanceFrameId !== null) {
+        cancelAnimationFrame(performanceFrameId);
+        performanceFrameId = null;
+      }
+    }
+
+    btnPerformance.addEventListener('click', () => setPerformanceVisible(!performanceVisible));
+    setPerformanceVisible(performanceVisible, false);
+
     function setTouchControlsVisible(visible, persist = true) {
       if (!visible) {
         touchControls.querySelectorAll('button.active[data-key]').forEach((btn) => {
@@ -1472,6 +1572,7 @@
     const btnInstallApp = document.getElementById('btn-install-app');
     const btnController = document.getElementById('btn-controller');
     const controllerStatus = document.getElementById('controller-status');
+    const controllerBattery = document.getElementById('controller-battery');
 
     const cloudPanelTitle = document.getElementById('cloud-panel-title');
     const cloudSyncIndicator = document.getElementById('cloud-sync-indicator');
@@ -2078,18 +2179,39 @@
       return /dolphin|mayflash|wiimote|wii remote|rvl-cnt|057e/.test(identity);
     }
 
+    function updateControllerBattery(gamepad) {
+      const battery = gamepad?.battery;
+      const level = battery?.level ?? gamepad?.batteryLevel;
+      if (level == null) {
+        controllerBattery.classList.remove('visible', 'low');
+        controllerBattery.removeAttribute('title');
+        return;
+      }
+
+      const percent = level <= 1
+        ? Math.round(Math.max(0, Math.min(1, level)) * 100)
+        : Math.round(Math.max(0, Math.min(100, level)));
+      const charging = battery?.charging === true || gamepad?.batteryCharging === true;
+      controllerBattery.textContent = charging ? `Battery ${percent}% · Charging` : `Battery ${percent}%`;
+      controllerBattery.title = charging ? 'Controller battery charging' : 'Controller battery level';
+      controllerBattery.classList.add('visible');
+      controllerBattery.classList.toggle('low', percent <= 20 && !charging);
+    }
+
     function scanControllers() {
       const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
       const pad = pads.find(isDolphinBarGamepad) || pads[0];
       if (!pad) {
         controllerStatus.textContent = 'No controller detected';
         controllerStatus.classList.remove('connected');
+        updateControllerBattery(null);
         return null;
       }
       controllerStatus.textContent = isDolphinBarGamepad(pad)
         ? `DolphinBar detected: ${pad.id || 'USB controller'}`
         : `Controller detected: ${pad.id || 'USB controller'}`;
       controllerStatus.classList.add('connected');
+      updateControllerBattery(pad);
       return pad;
     }
 
@@ -2229,6 +2351,9 @@
       const pad = activeControllerIndex !== null
         ? navigator.getGamepads()[activeControllerIndex]
         : null;
+      if (pad) {
+        updateControllerBattery(pad);
+      }
       const mappingModalOpen = document.getElementById('controller-modal-backdrop').classList.contains('open');
       if (activeControllerMapping && pad && !mappingModalOpen) {
         mappingActionNames.forEach((action) => {
@@ -2263,6 +2388,13 @@
       }
       scanControllers();
     });
+    setInterval(() => {
+      const pad = activeControllerIndex !== null
+        ? navigator.getGamepads()[activeControllerIndex]
+        : scanControllers();
+      if (pad) updateControllerBattery(pad);
+      else updateControllerBattery(null);
+    }, 5000);
     requestAnimationFrame(pollGamepad);
 
     // Modal for Manual Save or Auto-Save Unlock
