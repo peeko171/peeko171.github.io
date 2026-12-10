@@ -122,10 +122,72 @@
 
     .container {
       width: 100%;
-      max-width: 720px;
+      max-width: 1180px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+    }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 720px) minmax(300px, 1fr);
+      align-items: start;
+      gap: 12px;
+    }
+
+    .emulator-column,
+    .chat-column {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chat-column {
+      position: sticky;
+      top: 16px;
+    }
+
+    .chat-column .panel {
+      min-height: 420px;
+    }
+
+    .chat-column .rtc-chat {
+      min-height: 360px;
+      max-height: 70vh;
+    }
+
+    .chat-column #rtc-chat-messages {
+      min-height: 270px;
+      max-height: 50vh;
+    }
+
+    @media (max-width: 860px) {
+      .container {
+        max-width: 720px;
+      }
+
+      .main-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .chat-column {
+        position: static;
+      }
+
+      .chat-column .panel {
+        min-height: 0;
+      }
+
+      .chat-column .rtc-chat {
+        min-height: 240px;
+        max-height: 340px;
+      }
+
+      .chat-column #rtc-chat-messages {
+        min-height: 150px;
+        max-height: 220px;
+      }
     }
 
     .panel {
@@ -1143,6 +1205,99 @@
       max-width: 460px;
     }
 
+    #diagnostics-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10003;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #diagnostics-modal-backdrop.open {
+      display: flex;
+    }
+
+    #diagnostics-modal-backdrop .modal-box {
+      max-width: 720px;
+      max-height: min(82vh, 760px);
+      overflow: hidden;
+    }
+
+    .diagnostics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      overflow-y: auto;
+      min-height: 0;
+    }
+
+    .diagnostics-section {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      padding: 10px;
+      min-width: 0;
+    }
+
+    .diagnostics-section h3 {
+      margin-bottom: 7px;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .diagnostics-list {
+      display: grid;
+      gap: 5px;
+    }
+
+    .diagnostics-row {
+      display: grid;
+      grid-template-columns: minmax(82px, 0.38fr) minmax(0, 1fr);
+      gap: 8px;
+      font-size: 0.78rem;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .diagnostics-row span:first-child {
+      color: var(--text-muted);
+    }
+
+    .diagnostics-row strong {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #diagnostics-log {
+      max-height: 132px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.68rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 560px) {
+      #diagnostics-modal-backdrop {
+        padding: 8px;
+      }
+
+      #diagnostics-modal-backdrop .modal-box {
+        max-height: calc(100dvh - 16px);
+      }
+
+      .diagnostics-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
     .mapping-list {
       display: flex;
       flex-direction: column;
@@ -1172,12 +1327,111 @@
     .mapping-row button.recording {
       background: var(--accent);
     }
+
+    .rtc-chat {
+      width: 100%;
+      min-height: 240px;
+      max-height: 340px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rtc-chat-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .rtc-room-code {
+      width: 92px;
+      min-width: 92px;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+    }
+
+    .rtc-username {
+      width: 140px;
+      min-width: 110px;
+    }
+
+    .rtc-chat-status {
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      flex: 1;
+      min-width: 160px;
+    }
+
+    .rtc-chat-status.connected {
+      color: #86efac;
+    }
+
+    #rtc-chat-messages {
+      min-height: 150px;
+      max-height: 220px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    .rtc-chat-empty {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      text-align: center;
+      margin: auto;
+    }
+
+    .rtc-message {
+      max-width: 82%;
+      width: fit-content;
+      border-radius: 8px;
+      padding: 7px 9px;
+      background: var(--surface-hover);
+      font-size: 0.84rem;
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .rtc-message.mine {
+      align-self: flex-end;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .rtc-message-meta {
+      display: block;
+      margin-top: 3px;
+      color: rgb(255 255 255 / 68%);
+      font-size: 0.62rem;
+    }
+
+    .rtc-chat-compose {
+      display: flex;
+      gap: 8px;
+    }
+
+    .rtc-chat-compose input {
+      flex: 1;
+      min-width: 0;
+    }
   </style>
 </head>
 <body>
   <h1>Web GB / GBC / GBA Emulator</h1>
 
   <div class="container">
+    <div class="main-layout">
+      <div class="emulator-column">
     <!-- Top ROM & Touch Controls -->
     <div class="panel">
       <div class="row">
@@ -1199,6 +1453,7 @@
         <button id="btn-install-app" class="secondary" hidden>Install App</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
         <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
+        <button id="btn-diagnostics" class="secondary" aria-haspopup="dialog">Diagnostics</button>
         <span id="controller-status">No controller detected</span>
         <span id="controller-battery" aria-live="polite">Battery unavailable</span>
       </div>
@@ -1335,6 +1590,37 @@
         <input type="file" id="import-sav-input" accept=".sav" />
       </div>
     </div>
+      </div>
+
+      <aside class="chat-column" aria-label="Room chat">
+        <!-- Direct WebRTC Room Chat -->
+        <div class="panel">
+      <div class="panel-title">Room Chat</div>
+      <div class="rtc-chat" id="rtc-chat">
+        <div class="rtc-chat-toolbar">
+          <input id="rtc-username" class="rtc-username" type="text" maxlength="20"
+            autocomplete="nickname" placeholder="Your name" aria-label="Your chat username" />
+          <button id="rtc-create-room" class="secondary">Create Room</button>
+          <input id="rtc-room-code" class="rtc-room-code" maxlength="6" autocomplete="off"
+            spellcheck="false" placeholder="ABC234" aria-label="Six-character room code" />
+          <button id="rtc-join-room" class="secondary">Join Room</button>
+          <button id="rtc-copy-room" class="secondary" hidden>Copy Code</button>
+          <button id="rtc-leave-room" class="secondary" hidden>Leave</button>
+          <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat directly.</span>
+        </div>
+        <div id="rtc-chat-messages" role="log" aria-live="polite">
+          <div class="rtc-chat-empty">No direct chat connected.</div>
+        </div>
+        <form class="rtc-chat-compose" id="rtc-chat-form">
+          <input id="rtc-chat-input" type="text" maxlength="500"
+            placeholder="Type a message..." autocomplete="off" disabled />
+          <button id="rtc-chat-send" type="submit" disabled>Send</button>
+        </form>
+      </div>
+        </div>
+      </aside>
+    </div>
+    </div>
   </div>
 
   <!-- Password & Note Popup Modal -->
@@ -1424,6 +1710,49 @@
     </div>
   </div>
 
+  <!-- Diagnostics Modal -->
+  <div id="diagnostics-modal-backdrop">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="diagnostics-modal-title">
+      <h2 id="diagnostics-modal-title">Diagnostics</h2>
+      <div class="diagnostics-grid" id="diagnostics-grid">
+        <section class="diagnostics-section">
+          <h3>Runtime</h3>
+          <div class="diagnostics-list" id="diagnostics-runtime"></div>
+        </section>
+        <section class="diagnostics-section">
+          <h3>Emulator</h3>
+          <div class="diagnostics-list" id="diagnostics-emulator"></div>
+        </section>
+        <section class="diagnostics-section">
+          <h3>Performance</h3>
+          <div class="diagnostics-list" id="diagnostics-performance"></div>
+        </section>
+        <section class="diagnostics-section">
+          <h3>Graphics &amp; Audio</h3>
+          <div class="diagnostics-list" id="diagnostics-media"></div>
+        </section>
+        <section class="diagnostics-section">
+          <h3>Input &amp; Storage</h3>
+          <div class="diagnostics-list" id="diagnostics-input"></div>
+        </section>
+        <section class="diagnostics-section">
+          <h3>Browser &amp; PWA</h3>
+          <div class="diagnostics-list" id="diagnostics-browser"></div>
+        </section>
+        <section class="diagnostics-section" style="grid-column: 1 / -1;">
+          <h3>Live Log</h3>
+          <div id="diagnostics-log" aria-live="polite"></div>
+        </section>
+      </div>
+      <div class="row" style="justify-content: flex-end;">
+        <button id="diagnostics-rerun" class="secondary">Refresh</button>
+        <button id="diagnostics-export" class="secondary">Export Log</button>
+        <button id="diagnostics-copy" class="secondary">Copy Report</button>
+        <button id="diagnostics-close">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script type="module">
     import { Nostalgist } from 'https://cdn.jsdelivr.net/npm/nostalgist/+esm';
 
@@ -1435,10 +1764,363 @@
       pokemon: new URL('/pokemon.gba', window.location.href).href,
       minishcap: new URL('/minishcap.gba', window.location.href).href
     };
+    const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
+    const RTC_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 
     let emulator = null;
     let currentRomBlob = null;
     let currentRomName = 'pokemon.gba';
+
+    let rtcSocket = null;
+    let rtcPeerConnection = null;
+    let rtcDataChannel = null;
+    let rtcRole = null;
+    let rtcRoomCode = null;
+    let rtcOfferInProgress = false;
+
+    const rtcCreateRoomButton = document.getElementById('rtc-create-room');
+    const rtcJoinRoomButton = document.getElementById('rtc-join-room');
+    const rtcCopyRoomButton = document.getElementById('rtc-copy-room');
+    const rtcLeaveRoomButton = document.getElementById('rtc-leave-room');
+    const rtcRoomCodeInput = document.getElementById('rtc-room-code');
+    const rtcUsernameInput = document.getElementById('rtc-username');
+    const rtcChatStatus = document.getElementById('rtc-chat-status');
+    const rtcChatMessages = document.getElementById('rtc-chat-messages');
+    const rtcChatForm = document.getElementById('rtc-chat-form');
+    const rtcChatInput = document.getElementById('rtc-chat-input');
+    const rtcChatSend = document.getElementById('rtc-chat-send');
+
+    function setRtcStatus(message, connected = false) {
+      rtcChatStatus.textContent = message;
+      rtcChatStatus.classList.toggle('connected', connected);
+    }
+
+    function setRtcComposerEnabled(enabled) {
+      rtcChatInput.disabled = !enabled;
+      rtcChatSend.disabled = !enabled;
+    }
+
+    function clearRtcMessages() {
+      rtcChatMessages.innerHTML = '<div class="rtc-chat-empty">No direct chat connected.</div>';
+    }
+
+    function appendRtcMessage(text, mine = false, timestamp = Date.now(), username = '') {
+      const empty = rtcChatMessages.querySelector('.rtc-chat-empty');
+      if (empty) empty.remove();
+
+      const message = document.createElement('div');
+      message.className = `rtc-message${mine ? ' mine' : ''}`;
+      message.textContent = text;
+
+      const meta = document.createElement('span');
+      meta.className = 'rtc-chat-message-meta rtc-message-meta';
+      const time = new Date(timestamp).toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      meta.textContent = `${username || (mine ? 'You' : 'Peer')} · ${time}`;
+      message.appendChild(meta);
+      rtcChatMessages.appendChild(message);
+      rtcChatMessages.scrollTop = rtcChatMessages.scrollHeight;
+    }
+
+    function isRtcChatOpen() {
+      return rtcDataChannel?.readyState === 'open';
+    }
+
+    function updateRtcRoomButtons(active) {
+      rtcCreateRoomButton.hidden = active;
+      rtcJoinRoomButton.hidden = active;
+      rtcRoomCodeInput.disabled = active;
+      rtcCopyRoomButton.hidden = !active || !rtcRoomCode;
+      rtcLeaveRoomButton.hidden = !active;
+    }
+
+    function closeRtcConnection(reason = 'Chat disconnected.') {
+      if (rtcSocket?.readyState === WebSocket.OPEN) {
+        try {
+          rtcSocket.send(JSON.stringify({ type: 'leave' }));
+        } catch {}
+      }
+
+      rtcSocket?.close();
+      rtcDataChannel?.close();
+      rtcPeerConnection?.close();
+      rtcSocket = null;
+      rtcDataChannel = null;
+      rtcPeerConnection = null;
+      rtcRole = null;
+      rtcRoomCode = null;
+      rtcOfferInProgress = false;
+      rtcRoomCodeInput.value = '';
+      setRtcComposerEnabled(false);
+      updateRtcRoomButtons(false);
+      setRtcStatus(reason);
+    }
+
+    function setupRtcPeerConnection() {
+      rtcPeerConnection = new RTCPeerConnection({
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' }
+        ]
+      });
+
+      rtcPeerConnection.addEventListener('icecandidate', (event) => {
+        if (rtcSocket?.readyState === WebSocket.OPEN) {
+          rtcSocket.send(JSON.stringify({ type: 'ice', candidate: event.candidate }));
+        }
+      });
+
+      rtcPeerConnection.addEventListener('connectionstatechange', () => {
+        if (rtcPeerConnection.connectionState === 'connected') {
+          setRtcStatus('Direct connection established.', true);
+        } else if (rtcPeerConnection.connectionState === 'disconnected') {
+          setRtcStatus('Peer connection interrupted.');
+          setRtcComposerEnabled(false);
+        } else if (rtcPeerConnection.connectionState === 'failed') {
+          setRtcStatus('Direct connection failed.');
+          setRtcComposerEnabled(false);
+        }
+      });
+
+      return rtcPeerConnection;
+    }
+
+    function setupRtcDataChannel(channel) {
+      rtcDataChannel = channel;
+      channel.addEventListener('open', () => {
+        setRtcComposerEnabled(true);
+        setRtcStatus('Direct connection established.', true);
+      });
+      channel.addEventListener('close', () => {
+        setRtcComposerEnabled(false);
+        setRtcStatus('Peer disconnected.');
+      });
+      channel.addEventListener('error', () => {
+        setRtcStatus('Chat connection error.');
+      });
+      channel.addEventListener('message', (event) => {
+        try {
+          const packet = JSON.parse(event.data);
+          if (packet?.type === 'chat' && typeof packet.text === 'string') {
+            const username = typeof packet.username === 'string'
+              ? packet.username.trim().slice(0, 20)
+              : '';
+            appendRtcMessage(packet.text.slice(0, 500), false, packet.timestamp, username);
+          }
+        } catch {}
+      });
+    }
+
+    async function createRtcOffer() {
+      if (rtcRole !== 'host' || rtcOfferInProgress || rtcDataChannel?.readyState === 'open') return;
+      rtcOfferInProgress = true;
+      try {
+        if (!rtcPeerConnection) setupRtcPeerConnection();
+        setupRtcDataChannel(rtcPeerConnection.createDataChannel('gbaemu-chat', {
+          ordered: true
+        }));
+        const offer = await rtcPeerConnection.createOffer();
+        await rtcPeerConnection.setLocalDescription(offer);
+        rtcSocket?.send(JSON.stringify({ type: 'offer', description: rtcPeerConnection.localDescription }));
+        setRtcStatus('Connecting directly...');
+      } catch (err) {
+        setRtcStatus(`Could not create connection: ${err.message}`);
+      } finally {
+        rtcOfferInProgress = false;
+      }
+    }
+
+    async function handleRtcSignaling(data) {
+      if (data.type === 'waiting') {
+        setRtcStatus(`Room ${rtcRoomCode} is waiting for a peer.`);
+        return;
+      }
+      if (data.type === 'joined') {
+        setRtcStatus(`Room ${rtcRoomCode} joined. Connecting...`);
+        return;
+      }
+      if (data.type === 'peer-joined') {
+        await createRtcOffer();
+        return;
+      }
+      if (data.type === 'peer-left') {
+        rtcDataChannel?.close();
+        rtcPeerConnection?.close();
+        rtcDataChannel = null;
+        rtcPeerConnection = null;
+        rtcOfferInProgress = false;
+        setRtcComposerEnabled(false);
+        setRtcStatus('Peer left the room.');
+        return;
+      }
+      if (data.type === 'offer') {
+        try {
+          if (!rtcPeerConnection) setupRtcPeerConnection();
+          rtcPeerConnection.addEventListener('datachannel', (event) => {
+            setupRtcDataChannel(event.channel);
+          });
+          await rtcPeerConnection.setRemoteDescription(data.description);
+          const answer = await rtcPeerConnection.createAnswer();
+          await rtcPeerConnection.setLocalDescription(answer);
+          rtcSocket?.send(JSON.stringify({ type: 'answer', description: rtcPeerConnection.localDescription }));
+        } catch (err) {
+          setRtcStatus(`Could not accept connection: ${err.message}`);
+        }
+        return;
+      }
+      if (data.type === 'answer') {
+        try {
+          await rtcPeerConnection?.setRemoteDescription(data.description);
+        } catch (err) {
+          setRtcStatus(`Could not finish connection: ${err.message}`);
+        }
+        return;
+      }
+      if (data.type === 'ice') {
+        try {
+          if (data.candidate) await rtcPeerConnection?.addIceCandidate(data.candidate);
+        } catch (err) {
+          console.warn('RTC ICE candidate failed:', err);
+        }
+        return;
+      }
+      if (data.type === 'error') {
+        setRtcStatus(data.error || 'RTC signaling error.');
+      }
+    }
+
+    function openRtcSignaling(code, role) {
+      closeRtcSignalingSocket();
+      rtcRoomCode = code;
+      rtcRole = role;
+      rtcSocket = new WebSocket(
+        `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=${role}`
+      );
+      rtcSocket.addEventListener('open', () => {
+        clearRtcMessages();
+        updateRtcRoomButtons(true);
+        rtcRoomCodeInput.value = code;
+        setRtcStatus(role === 'host' ? 'Room created. Waiting for a peer...' : 'Joining room...');
+      });
+      rtcSocket.addEventListener('message', (event) => {
+        try {
+          handleRtcSignaling(JSON.parse(event.data));
+        } catch {}
+      });
+      rtcSocket.addEventListener('close', (event) => {
+        if (rtcRoomCode) {
+          rtcDataChannel?.close();
+          rtcPeerConnection?.close();
+          rtcDataChannel = null;
+          rtcPeerConnection = null;
+          setRtcComposerEnabled(false);
+          setRtcStatus(event.reason || 'Room connection closed.');
+        }
+      });
+      rtcSocket.addEventListener('error', () => {
+        setRtcStatus('Could not connect to room signaling.');
+      });
+    }
+
+    function closeRtcSignalingSocket() {
+      if (rtcSocket) {
+        try {
+          rtcSocket.close();
+        } catch {}
+      }
+    }
+
+    rtcCreateRoomButton.addEventListener('click', async () => {
+      if (!getRtcUsername()) return;
+      rtcCreateRoomButton.disabled = true;
+      setRtcStatus('Creating room...');
+      try {
+        const response = await fetch(`${RTC_WORKER_URL}/api/rooms`, { method: 'POST' });
+        const data = await response.json();
+        if (!response.ok || !RTC_CODE_PATTERN.test(data.code)) {
+          throw new Error(data.error || 'Could not create room');
+        }
+        openRtcSignaling(data.code, 'host');
+      } catch (err) {
+        setRtcStatus(`Could not create room: ${err.message}`);
+      } finally {
+        rtcCreateRoomButton.disabled = false;
+      }
+    });
+
+    rtcJoinRoomButton.addEventListener('click', () => {
+      if (!getRtcUsername()) return;
+      const code = rtcRoomCodeInput.value.trim().toUpperCase();
+      if (!RTC_CODE_PATTERN.test(code)) {
+        setRtcStatus('Enter a valid six-character room code.');
+        rtcRoomCodeInput.focus();
+        return;
+      }
+      openRtcSignaling(code, 'join');
+    });
+
+    rtcRoomCodeInput.addEventListener('input', () => {
+      rtcRoomCodeInput.value = rtcRoomCodeInput.value
+        .toUpperCase()
+        .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
+        .slice(0, 6);
+    });
+
+    rtcRoomCodeInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') rtcJoinRoomButton.click();
+    });
+
+    function getRtcUsername() {
+      const username = rtcUsernameInput.value.trim().slice(0, 20);
+      if (!username) {
+        setRtcStatus('Choose a username before creating or joining a room.');
+        rtcUsernameInput.focus();
+        return null;
+      }
+      rtcUsernameInput.value = username;
+      localStorage.setItem('gbaemu-chat-username', username);
+      return username;
+    }
+
+    rtcUsernameInput.value = localStorage.getItem('gbaemu-chat-username') || '';
+    rtcUsernameInput.addEventListener('change', () => {
+      const username = rtcUsernameInput.value.trim().slice(0, 20);
+      rtcUsernameInput.value = username;
+      if (username) localStorage.setItem('gbaemu-chat-username', username);
+    });
+
+    rtcCopyRoomButton.addEventListener('click', async () => {
+      if (!rtcRoomCode) return;
+      try {
+        await navigator.clipboard.writeText(rtcRoomCode);
+        setRtcStatus(`Room code ${rtcRoomCode} copied.`);
+      } catch {
+        rtcRoomCodeInput.select();
+        setRtcStatus(`Room code: ${rtcRoomCode}`);
+      }
+    });
+
+    rtcLeaveRoomButton.addEventListener('click', () => {
+      closeRtcConnection('Room left.');
+      clearRtcMessages();
+    });
+
+    rtcChatForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = rtcChatInput.value.trim();
+      if (!text || !isRtcChatOpen()) return;
+      const username = getRtcUsername();
+      if (!username) return;
+      const packet = { type: 'chat', username, text, timestamp: Date.now() };
+      rtcDataChannel.send(JSON.stringify(packet));
+      appendRtcMessage(text, true, packet.timestamp, username);
+      rtcChatInput.value = '';
+      rtcChatInput.focus();
+    });
+
+    window.addEventListener('beforeunload', () => closeRtcConnection());
 
     // Auto-Save session state (kept strictly in memory for active tab only)
     let autoSaveEnabled = false;
@@ -1463,6 +2145,22 @@
     let performanceLastTime = null;
     let performanceSamples = [];
     let performanceUpdateTime = 0;
+    let diagnosticFps = null;
+    let diagnosticFrameLoad = null;
+    let diagnosticAverageFrameTime = null;
+    let diagnosticDroppedFrames = 0;
+    const diagnosticsLogEntries = [];
+
+    function addDiagnosticsLog(message) {
+      const timestamp = new Date().toISOString();
+      diagnosticsLogEntries.push(`[${timestamp}] ${String(message)}`);
+      if (diagnosticsLogEntries.length > 200) diagnosticsLogEntries.shift();
+      const logElement = document.getElementById('diagnostics-log');
+      if (logElement) {
+        logElement.textContent = diagnosticsLogEntries.join('\n');
+        logElement.scrollTop = logElement.scrollHeight;
+      }
+    }
     const themeStorageKey = 'gba-color-theme';
     const themeColors = {
       default: '#18181b',
@@ -1514,6 +2212,7 @@
         if (frameTime > 0 && frameTime < 250) {
           performanceSamples.push(frameTime);
           if (performanceSamples.length > 60) performanceSamples.shift();
+          if (frameTime > 25) diagnosticDroppedFrames++;
         }
       }
       performanceLastTime = timestamp;
@@ -1524,6 +2223,9 @@
           const averageFrameTime = performanceSamples.reduce((sum, value) => sum + value, 0) / performanceSamples.length;
           const fps = Math.round(1000 / averageFrameTime);
           const frameLoad = Math.max(0, Math.min(99, Math.round((averageFrameTime - 16.67) / averageFrameTime * 100)));
+          diagnosticFps = fps;
+          diagnosticAverageFrameTime = averageFrameTime;
+          diagnosticFrameLoad = frameLoad;
           performanceBadge.textContent = `${fps} FPS · ${frameLoad}% CPU`;
           performanceBadge.title = 'Estimated frame load';
         }
@@ -1721,6 +2423,7 @@
       romLoadProgress.hidden = true;
       romLoadProgress.classList.remove('indeterminate');
       romLoadProgress.removeAttribute('aria-valuenow');
+      addDiagnosticsLog(msg);
     }
 
     function showRomLoadingProgress(message, loaded = null, total = null) {
@@ -1736,7 +2439,192 @@
         romLoadProgressFill.style.width = '';
         romLoadProgress.removeAttribute('aria-valuenow');
       }
+      addDiagnosticsLog(message);
     }
+
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown';
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1073741824) return `${(bytes / 1048576).toFixed(1)} MB`;
+      return `${(bytes / 1073741824).toFixed(2)} GB`;
+    }
+
+    function yesNo(value) {
+      return value ? 'Yes' : 'No';
+    }
+
+    function setDiagnosticRows(containerId, rows) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.replaceChildren();
+      rows.forEach(([label, value]) => {
+        const row = document.createElement('div');
+        row.className = 'diagnostics-row';
+        const labelElement = document.createElement('span');
+        const valueElement = document.createElement('strong');
+        labelElement.textContent = label;
+        valueElement.textContent = value;
+        row.append(labelElement, valueElement);
+        container.appendChild(row);
+      });
+    }
+
+    async function getDiagnosticStorageInfo() {
+      if (!navigator.storage?.estimate) return 'Unavailable';
+      try {
+        const estimate = await navigator.storage.estimate();
+        return `${formatBytes(estimate.usage)} used / ${formatBytes(estimate.quota)} available`;
+      } catch (err) {
+        return 'Unavailable';
+      }
+    }
+
+    async function collectDiagnosticReport() {
+      const canvas = screenContainer.querySelector('canvas');
+      const canvasRect = canvas?.getBoundingClientRect();
+      const gamepads = navigator.getGamepads?.() ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const storageInfo = await getDiagnosticStorageInfo();
+      let serviceWorkerState = 'Unavailable';
+      if ('serviceWorker' in navigator) {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration();
+          serviceWorkerState = registration?.active?.state
+            || (registration?.waiting ? 'Update waiting' : 'Registered');
+        } catch (err) {
+          serviceWorkerState = 'Unavailable';
+        }
+      }
+
+      const platform = currentRomName.toLowerCase().endsWith('.gba')
+        ? 'Game Boy Advance'
+        : currentRomName.toLowerCase().endsWith('.gbc')
+          ? 'Game Boy Color'
+          : currentRomName.toLowerCase().endsWith('.gb')
+            ? 'Game Boy'
+            : 'Unknown';
+
+      const report = [
+        ['Browser', navigator.userAgent],
+        ['Platform', navigator.platform || 'Unknown'],
+        ['Language', navigator.language || 'Unknown'],
+        ['Viewport', `${window.innerWidth} x ${window.innerHeight}`],
+        ['Pixel ratio', String(window.devicePixelRatio || 1)],
+        ['Orientation', window.screen?.orientation?.type || 'Unknown'],
+        ['Online', yesNo(navigator.onLine)]
+      ];
+
+      const emulatorRows = [
+        ['Core', 'mGBA via Nostalgist'],
+        ['ROM', currentRomName],
+        ['System', platform],
+        ['ROM size', currentRomBlob ? formatBytes(currentRomBlob.size) : 'No ROM loaded'],
+        ['Running', yesNo(Boolean(emulator))]
+      ];
+
+      const performanceRows = [
+        ['FPS', diagnosticFps ? `${diagnosticFps} FPS` : 'Unavailable'],
+        ['Frame time', diagnosticAverageFrameTime ? `${diagnosticAverageFrameTime.toFixed(1)} ms` : 'Unavailable'],
+        ['Frame load', diagnosticFrameLoad !== null ? `${diagnosticFrameLoad}%` : 'Unavailable'],
+        ['Dropped frames', String(diagnosticDroppedFrames)]
+      ];
+
+      const mediaRows = [
+        ['Canvas', canvasRect ? `${Math.round(canvasRect.width)} x ${Math.round(canvasRect.height)}` : 'Unavailable'],
+        ['Canvas backing', canvas ? `${canvas.width} x ${canvas.height}` : 'Unavailable'],
+        ['Fullscreen', yesNo(Boolean(document.fullscreenElement || document.webkitFullscreenElement))],
+        ['Touch pad', yesNo(touchControls.classList.contains('visible'))],
+        ['Performance badge', yesNo(performanceVisible)]
+      ];
+
+      const inputRows = [
+        ['Controllers', String(gamepads.length)],
+        ['Active controller', activeControllerIndex !== null ? `Index ${activeControllerIndex}` : 'None'],
+        ['Mapped input', yesNo(Boolean(activeControllerMapping))],
+        ['Storage', storageInfo],
+        ['Auto-save', autoSaveEnabled ? `On (${autoSaveSlot})` : 'Off']
+      ];
+
+      const browserRows = [
+        ['WebAssembly', yesNo(typeof WebAssembly !== 'undefined')],
+        ['IndexedDB', yesNo('indexedDB' in window)],
+        ['Gamepad API', yesNo('getGamepads' in navigator)],
+        ['Fullscreen API', yesNo(Boolean(document.fullscreenEnabled))],
+        ['Wake Lock', yesNo('wakeLock' in navigator)],
+        ['Web Audio', yesNo('AudioContext' in window || 'webkitAudioContext' in window)],
+        ['Service worker', serviceWorkerState],
+        ['PWA mode', yesNo(matchMedia('(display-mode: standalone)').matches)]
+      ];
+
+      setDiagnosticRows('diagnostics-runtime', report);
+      setDiagnosticRows('diagnostics-emulator', emulatorRows);
+      setDiagnosticRows('diagnostics-performance', performanceRows);
+      setDiagnosticRows('diagnostics-media', mediaRows);
+      setDiagnosticRows('diagnostics-input', inputRows);
+      setDiagnosticRows('diagnostics-browser', browserRows);
+
+      const allRows = [...report, ...emulatorRows, ...performanceRows, ...mediaRows, ...inputRows, ...browserRows];
+      return [
+        'GBA Emulator Diagnostics',
+        `Generated: ${new Date().toISOString()}`,
+        '',
+        ...allRows.map(([label, value]) => `${label}: ${value}`),
+        '',
+        'Log:',
+        diagnosticsLogEntries.join('\n')
+      ].join('\n');
+    }
+
+    async function openDiagnosticsModal() {
+      document.getElementById('diagnostics-modal-backdrop').classList.add('open');
+      await collectDiagnosticReport();
+      addDiagnosticsLog('Diagnostics refreshed.');
+      await collectDiagnosticReport();
+    }
+
+    document.getElementById('btn-diagnostics').addEventListener('click', openDiagnosticsModal);
+    document.getElementById('diagnostics-close').addEventListener('click', () => {
+      document.getElementById('diagnostics-modal-backdrop').classList.remove('open');
+    });
+    document.getElementById('diagnostics-rerun').addEventListener('click', openDiagnosticsModal);
+
+    document.getElementById('diagnostics-copy').addEventListener('click', async () => {
+      const report = await collectDiagnosticReport();
+      try {
+        await navigator.clipboard.writeText(report);
+        addDiagnosticsLog('Diagnostics report copied.');
+        document.getElementById('diagnostics-copy').textContent = 'Copied';
+        setTimeout(() => {
+          document.getElementById('diagnostics-copy').textContent = 'Copy Report';
+        }, 1200);
+      } catch (err) {
+        setStatus(`Could not copy diagnostics: ${err.message}`);
+      }
+    });
+
+    document.getElementById('diagnostics-export').addEventListener('click', async () => {
+      const report = await collectDiagnosticReport();
+      const blob = new Blob([report], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `gbaemu-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      addDiagnosticsLog('Diagnostics report exported.');
+    });
+
+    document.getElementById('diagnostics-modal-backdrop').addEventListener('click', (event) => {
+      if (event.target === event.currentTarget) {
+        event.currentTarget.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.getElementById('diagnostics-modal-backdrop').classList.contains('open')) {
+        document.getElementById('diagnostics-modal-backdrop').classList.remove('open');
+      }
+    });
 
     function setControlsEnabled(enabled) {
       btnSavePeeko.disabled = !enabled;
