@@ -162,6 +162,12 @@
       max-height: 50vh;
     }
 
+    .mobile-tools-button,
+    .mobile-sheet,
+    .mobile-sheet-backdrop {
+      display: none;
+    }
+
     @media (max-width: 860px) {
       .container {
         max-width: 720px;
@@ -187,6 +193,160 @@
       .chat-column #rtc-chat-messages {
         min-height: 150px;
         max-height: 220px;
+      }
+
+      body.mobile-sheet-open {
+        overflow: hidden;
+      }
+
+      body {
+        padding-bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
+      }
+
+      .mobile-sheet-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        background: rgb(0 0 0 / 0.52);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 180ms ease;
+      }
+
+      .mobile-sheet {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1101;
+        height: min(78dvh, 680px);
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-bottom: 0;
+        border-radius: 16px 16px 0 0;
+        flex-direction: column;
+        transform: translateY(102%);
+        transition: transform 220ms cubic-bezier(.2,.8,.2,1);
+        padding-bottom: env(safe-area-inset-bottom);
+        touch-action: pan-y;
+      }
+
+      body.mobile-sheet-open .mobile-sheet-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      body.mobile-sheet-open .mobile-sheet {
+        transform: translateY(0);
+      }
+
+      .mobile-sheet-grabber {
+        width: 44px;
+        height: 5px;
+        margin: 8px auto 4px;
+        border-radius: 999px;
+        background: var(--text-muted);
+        opacity: 0.75;
+      }
+
+      .mobile-sheet-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        min-height: 44px;
+        padding: 4px 12px 8px;
+      }
+
+      .mobile-sheet-header strong {
+        font-size: 0.95rem;
+      }
+
+      .mobile-sheet-close {
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: 999px;
+        border: 0;
+        background: var(--surface);
+        color: var(--text);
+      }
+
+      .mobile-sheet-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        padding: 0 12px 10px;
+      }
+
+      .mobile-sheet-tab {
+        min-height: 44px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text-muted);
+        font-weight: 700;
+      }
+
+      .mobile-sheet-tab.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+
+      .mobile-sheet-content {
+        min-height: 0;
+        flex: 1;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 0 12px 12px;
+      }
+
+      .mobile-sheet-pane {
+        display: none;
+      }
+
+      .mobile-sheet-pane.active {
+        display: block;
+      }
+
+      .mobile-sheet-pane > .panel {
+        border: 0;
+        border-radius: 12px;
+      }
+
+      .mobile-sheet-pane .chat-column {
+        width: 100%;
+      }
+
+      .mobile-sheet-pane .chat-column .panel {
+        min-height: 0;
+        height: 100%;
+      }
+
+      .mobile-tools-button {
+        display: inline-flex;
+        position: fixed;
+        left: 50%;
+        bottom: calc(max(12px, env(safe-area-inset-bottom)) + 4px);
+        z-index: 1099;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transform: translateX(-50%);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--text);
+        padding: 0 18px;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+        font-weight: 700;
+      }
+
+      body.mobile-sheet-open .mobile-tools-button {
+        opacity: 0;
+        pointer-events: none;
       }
     }
 
@@ -1532,7 +1692,7 @@
     </div>
 
     <!-- Cloud Save / Load (Cloudflare Worker -> Cloudinary + JSONBin, per game) -->
-    <div class="panel">
+    <div class="panel" id="cloud-save-panel">
       <div class="cloud-panel-header">
         <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
         <div class="cloud-sync-indicator" id="cloud-sync-indicator" role="status" aria-live="polite" title="Cloud status">
@@ -1578,7 +1738,7 @@
     </div>
 
     <!-- Local Save State & Battery Save -->
-    <div class="panel">
+    <div class="panel" id="local-save-panel">
       <div class="panel-title">Local Saves</div>
       <div class="row">
         <button id="btn-export-state" class="secondary" disabled>Export State (.state)</button>
@@ -1592,7 +1752,7 @@
     </div>
       </div>
 
-      <aside class="chat-column" aria-label="Room chat">
+      <aside class="chat-column" id="chat-column" aria-label="Room chat">
         <!-- Direct WebRTC Room Chat -->
         <div class="panel">
       <div class="panel-title">Room Chat</div>
@@ -1622,6 +1782,38 @@
     </div>
     </div>
   </div>
+
+  <button id="btn-mobile-tools" class="mobile-tools-button" type="button"
+    aria-controls="mobile-tools-sheet" aria-expanded="false">
+    <span aria-hidden="true">☰</span>
+    Saves &amp; Chat
+  </button>
+  <div id="mobile-tools-backdrop" class="mobile-sheet-backdrop" aria-hidden="true"></div>
+  <section id="mobile-tools-sheet" class="mobile-sheet" role="dialog"
+    aria-modal="true" aria-label="Saves and chat" aria-hidden="true">
+    <div class="mobile-sheet-grabber" aria-hidden="true"></div>
+    <div class="mobile-sheet-header">
+      <strong>Saves &amp; Chat</strong>
+      <button id="btn-mobile-sheet-close" class="mobile-sheet-close" type="button"
+        aria-label="Close saves and chat">×</button>
+    </div>
+    <div class="mobile-sheet-tabs" role="tablist" aria-label="Tools">
+      <button id="mobile-tab-cloud" class="mobile-sheet-tab active" type="button"
+        role="tab" aria-selected="true" aria-controls="mobile-pane-cloud">Cloud</button>
+      <button id="mobile-tab-local" class="mobile-sheet-tab" type="button"
+        role="tab" aria-selected="false" aria-controls="mobile-pane-local">Local</button>
+      <button id="mobile-tab-chat" class="mobile-sheet-tab" type="button"
+        role="tab" aria-selected="false" aria-controls="mobile-pane-chat">Chat</button>
+    </div>
+    <div class="mobile-sheet-content">
+      <div id="mobile-pane-cloud" class="mobile-sheet-pane active" role="tabpanel"
+        aria-labelledby="mobile-tab-cloud"></div>
+      <div id="mobile-pane-local" class="mobile-sheet-pane" role="tabpanel"
+        aria-labelledby="mobile-tab-local"></div>
+      <div id="mobile-pane-chat" class="mobile-sheet-pane" role="tabpanel"
+        aria-labelledby="mobile-tab-chat"></div>
+    </div>
+  </section>
 
   <!-- Password & Note Popup Modal -->
   <div id="pwd-modal-backdrop">
@@ -2198,6 +2390,141 @@
     const touchControlsPreferenceKey = 'gba-touch-controls-visible';
     const coarsePointer = window.matchMedia('(pointer: coarse)');
     let touchControlsBeforeFullscreen = null;
+
+    const mobileSheetMedia = window.matchMedia('(max-width: 860px)');
+    const mobileToolsButton = document.getElementById('btn-mobile-tools');
+    const mobileToolsSheet = document.getElementById('mobile-tools-sheet');
+    const mobileToolsBackdrop = document.getElementById('mobile-tools-backdrop');
+    const mobileSheetClose = document.getElementById('btn-mobile-sheet-close');
+    const cloudSavePanel = document.getElementById('cloud-save-panel');
+    const localSavePanel = document.getElementById('local-save-panel');
+    const chatColumn = document.getElementById('chat-column');
+    const emulatorColumn = document.querySelector('.emulator-column');
+    const mainLayout = document.querySelector('.main-layout');
+    const mobileSheetPanes = {
+      cloud: document.getElementById('mobile-pane-cloud'),
+      local: document.getElementById('mobile-pane-local'),
+      chat: document.getElementById('mobile-pane-chat')
+    };
+    const mobileSheetTabs = {
+      cloud: document.getElementById('mobile-tab-cloud'),
+      local: document.getElementById('mobile-tab-local'),
+      chat: document.getElementById('mobile-tab-chat')
+    };
+
+    const cloudSaveOriginalParent = cloudSavePanel.parentElement;
+    const cloudSaveOriginalNext = cloudSavePanel.nextElementSibling;
+    const localSaveOriginalParent = localSavePanel.parentElement;
+    const localSaveOriginalNext = localSavePanel.nextElementSibling;
+    const chatOriginalParent = chatColumn.parentElement;
+    const chatOriginalNext = chatColumn.nextElementSibling;
+    let activeMobileSheetTab = 'cloud';
+    let sheetDragStartY = null;
+    let sheetDragOffset = 0;
+
+    function restoreBeforeReference(element, parent, nextElement) {
+      if (nextElement && nextElement.parentElement === parent) {
+        parent.insertBefore(element, nextElement);
+      } else {
+        parent.appendChild(element);
+      }
+    }
+
+    function setMobileSheetTab(name, focusTab = false) {
+      activeMobileSheetTab = name;
+      Object.keys(mobileSheetPanes).forEach((key) => {
+        const selected = key === name;
+        mobileSheetPanes[key].classList.toggle('active', selected);
+        mobileSheetTabs[key].classList.toggle('active', selected);
+        mobileSheetTabs[key].setAttribute('aria-selected', String(selected));
+      });
+      if (focusTab) mobileSheetTabs[name].focus();
+    }
+
+    function openMobileSheet(tabName = activeMobileSheetTab) {
+      if (!mobileSheetMedia.matches) return;
+      setMobileSheetTab(tabName);
+      document.body.classList.add('mobile-sheet-open');
+      mobileToolsButton.setAttribute('aria-expanded', 'true');
+      mobileToolsSheet.setAttribute('aria-hidden', 'false');
+      mobileToolsBackdrop.setAttribute('aria-hidden', 'false');
+      mobileSheetClose.focus();
+    }
+
+    function closeMobileSheet({ restoreFocus = true } = {}) {
+      document.body.classList.remove('mobile-sheet-open');
+      mobileToolsButton.setAttribute('aria-expanded', 'false');
+      mobileToolsSheet.setAttribute('aria-hidden', 'true');
+      mobileToolsBackdrop.setAttribute('aria-hidden', 'true');
+      mobileToolsSheet.style.transform = '';
+      sheetDragStartY = null;
+      sheetDragOffset = 0;
+      if (restoreFocus) mobileToolsButton.focus();
+    }
+
+    function syncMobileSheetLayout() {
+      if (mobileSheetMedia.matches) {
+        mobileSheetPanes.cloud.appendChild(cloudSavePanel);
+        mobileSheetPanes.local.appendChild(localSavePanel);
+        mobileSheetPanes.chat.appendChild(chatColumn);
+      } else {
+        closeMobileSheet({ restoreFocus: false });
+        restoreBeforeReference(cloudSavePanel, cloudSaveOriginalParent, cloudSaveOriginalNext);
+        restoreBeforeReference(localSavePanel, localSaveOriginalParent, localSaveOriginalNext);
+        restoreBeforeReference(chatColumn, chatOriginalParent, chatOriginalNext);
+      }
+    }
+
+    Object.keys(mobileSheetTabs).forEach((name) => {
+      mobileSheetTabs[name].addEventListener('click', () => setMobileSheetTab(name));
+    });
+    mobileToolsButton.addEventListener('click', () => openMobileSheet());
+    mobileSheetClose.addEventListener('click', () => closeMobileSheet());
+    mobileToolsBackdrop.addEventListener('click', () => closeMobileSheet());
+
+    mobileToolsSheet.addEventListener('pointerdown', (event) => {
+      if (!event.target.closest('.mobile-sheet-header, .mobile-sheet-grabber')) return;
+      sheetDragStartY = event.clientY;
+      sheetDragOffset = 0;
+      mobileToolsSheet.setPointerCapture?.(event.pointerId);
+    });
+    mobileToolsSheet.addEventListener('pointermove', (event) => {
+      if (sheetDragStartY === null) return;
+      sheetDragOffset = Math.max(0, event.clientY - sheetDragStartY);
+      mobileToolsSheet.style.transform = `translateY(${sheetDragOffset}px)`;
+    });
+    mobileToolsSheet.addEventListener('pointerup', () => {
+      if (sheetDragStartY === null) return;
+      if (sheetDragOffset > 64) {
+        closeMobileSheet();
+      } else {
+        mobileToolsSheet.style.transform = '';
+      }
+      sheetDragStartY = null;
+      sheetDragOffset = 0;
+    });
+    mobileToolsSheet.addEventListener('pointercancel', () => {
+      sheetDragStartY = null;
+      sheetDragOffset = 0;
+      mobileToolsSheet.style.transform = '';
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.body.classList.contains('mobile-sheet-open')) {
+        closeMobileSheet();
+      }
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        if (!document.body.classList.contains('mobile-sheet-open') || event.target.closest('.mobile-sheet-tabs') === null) return;
+        const names = Object.keys(mobileSheetTabs);
+        const index = names.indexOf(activeMobileSheetTab);
+        const direction = event.key === 'ArrowRight' ? 1 : -1;
+        setMobileSheetTab(names[(index + direction + names.length) % names.length], true);
+        event.preventDefault();
+      }
+    });
+
+    mobileSheetMedia.addEventListener?.('change', syncMobileSheetLayout);
+    syncMobileSheetLayout();
 
     function updatePerformanceLoop(timestamp) {
       if (!performanceVisible) {
