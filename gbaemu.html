@@ -1530,6 +1530,22 @@
       color: #86efac;
     }
 
+    .rtc-idle-countdown {
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .rtc-idle-countdown[hidden] {
+      display: none;
+    }
+
+    .rtc-idle-countdown.warning {
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
     #rtc-chat-messages {
       min-height: 150px;
       max-height: 220px;
@@ -1766,6 +1782,7 @@
           <button id="rtc-join-room" class="secondary">Join Room</button>
           <button id="rtc-copy-room" class="secondary" hidden>Copy Code</button>
           <button id="rtc-leave-room" class="secondary" hidden>Leave</button>
+          <span id="rtc-idle-countdown" class="rtc-idle-countdown" role="timer" aria-live="off" hidden></span>
           <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat directly.</span>
         </div>
         <div id="rtc-chat-messages" role="log" aria-live="polite">
@@ -1973,6 +1990,49 @@
     // Cloudflare worker is only used for the initial connection.
     let rtcSignalingHandedOff = false;
     const RTC_HANDOFF_DELAY_MS = 2000;
+    // A room closes itself after this long with no chat activity (also covers a
+    // room that was created but never joined).
+    const RTC_IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    let rtcIdleTimerId = null;
+    let rtcIdleTickId = null;
+    let rtcIdleDeadline = 0;
+
+    function renderRtcIdleCountdown() {
+      const remaining = Math.max(0, rtcIdleDeadline - Date.now());
+      const totalSeconds = Math.ceil(remaining / 1000);
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = String(totalSeconds % 60).padStart(2, '0');
+      rtcIdleCountdown.textContent = `Idle close in ${minutes}:${seconds}`;
+      rtcIdleCountdown.classList.toggle('warning', remaining <= 60 * 1000);
+    }
+
+    function clearRtcIdleTimer() {
+      if (rtcIdleTimerId !== null) {
+        clearTimeout(rtcIdleTimerId);
+        rtcIdleTimerId = null;
+      }
+      if (rtcIdleTickId !== null) {
+        clearInterval(rtcIdleTickId);
+        rtcIdleTickId = null;
+      }
+      rtcIdleCountdown.hidden = true;
+      rtcIdleCountdown.classList.remove('warning');
+    }
+
+    function resetRtcIdleTimer() {
+      clearRtcIdleTimer();
+      if (!rtcRoomCode) return;
+      rtcIdleDeadline = Date.now() + RTC_IDLE_TIMEOUT_MS;
+      rtcIdleCountdown.hidden = false;
+      renderRtcIdleCountdown();
+      rtcIdleTickId = setInterval(renderRtcIdleCountdown, 1000);
+      rtcIdleTimerId = setTimeout(() => {
+        rtcIdleTimerId = null;
+        closeRtcConnection(
+          `Room closed after ${Math.round(RTC_IDLE_TIMEOUT_MS / 60000)} minutes of inactivity.`
+        );
+      }, RTC_IDLE_TIMEOUT_MS);
+    }
 
     const rtcCreateRoomButton = document.getElementById('rtc-create-room');
     const rtcJoinRoomButton = document.getElementById('rtc-join-room');
@@ -1985,6 +2045,7 @@
     const rtcChatForm = document.getElementById('rtc-chat-form');
     const rtcChatInput = document.getElementById('rtc-chat-input');
     const rtcChatSend = document.getElementById('rtc-chat-send');
+    const rtcIdleCountdown = document.getElementById('rtc-idle-countdown');
 
     function setRtcStatus(message, connected = false) {
       rtcChatStatus.textContent = message;
@@ -2045,6 +2106,7 @@
     }
 
     function closeRtcConnection(reason = 'Chat disconnected.') {
+      clearRtcIdleTimer();
       if (rtcSocket?.readyState === WebSocket.OPEN) {
         try {
           rtcSocket.send(JSON.stringify({ type: 'leave' }));
@@ -2133,6 +2195,7 @@
               ? packet.username.trim().slice(0, 20)
               : '';
             appendRtcMessage(packet.text.slice(0, 500), false, packet.timestamp, username);
+            resetRtcIdleTimer();
           }
         } catch {}
       });
@@ -2224,6 +2287,7 @@
       rtcRoomCode = code;
       rtcRole = role;
       rtcSignalingHandedOff = false;
+      resetRtcIdleTimer();
       const socket = new WebSocket(
         `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=${role}`
       );
@@ -2350,6 +2414,7 @@
       const packet = { type: 'chat', username, text, timestamp: Date.now() };
       rtcDataChannel.send(JSON.stringify(packet));
       appendRtcMessage(text, true, packet.timestamp, username);
+      resetRtcIdleTimer();
       rtcChatInput.value = '';
       rtcChatInput.focus();
     });
