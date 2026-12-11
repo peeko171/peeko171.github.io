@@ -1,8 +1,0 @@
-{
-  "name": "@emulators/ffi",
-  "version": "0.0.0",
-  "private": true,
-  "scripts": {
-    "build": "cargo build --release"
-  }
-}

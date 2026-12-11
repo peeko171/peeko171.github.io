@@ -1784,6 +1784,7 @@
           <button id="rtc-leave-room" class="secondary" hidden>Leave</button>
           <span id="rtc-idle-countdown" class="rtc-idle-countdown" role="timer" aria-live="off" hidden></span>
           <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat directly.</span>
+          <span id="rtc-link-status" class="rtc-chat-status">Link cable: load the same GBA ROM on both sides.</span>
         </div>
         <div id="rtc-chat-messages" role="log" aria-live="polite">
           <div class="rtc-chat-empty">No direct chat connected.</div>
@@ -1996,6 +1997,21 @@
     let rtcIdleTimerId = null;
     let rtcIdleTickId = null;
     let rtcIdleDeadline = 0;
+    let rtcPeerRomId = null;
+    let rustGbaKeyBits = 0;
+    const rustGbaPressedCodes = new Set();
+    let rustGbaFrameRequest = null;
+    let rustGbaAudioContext = null;
+    let rustGbaAudioGain = null;
+    let rustGbaNextAudioTime = 0;
+    let rustGbaRomId = null;
+    let rustGbaSaveKey = null;
+    let rustGbaFramesSinceSave = 0;
+    let rtcLinkActive = false;
+    let rtcLinkRequestId = 0;
+    let rtcLinkLastAppliedId = 0;
+    let rustGbaModulePromise = null;
+    const rtcLinkPending = new Map();
 
     function renderRtcIdleCountdown() {
       const remaining = Math.max(0, rtcIdleDeadline - Date.now());
@@ -2046,6 +2062,7 @@
     const rtcChatInput = document.getElementById('rtc-chat-input');
     const rtcChatSend = document.getElementById('rtc-chat-send');
     const rtcIdleCountdown = document.getElementById('rtc-idle-countdown');
+    const rtcLinkStatus = document.getElementById('rtc-link-status');
 
     function setRtcStatus(message, connected = false) {
       rtcChatStatus.textContent = message;
@@ -2085,6 +2102,137 @@
       return rtcDataChannel?.readyState === 'open';
     }
 
+    function setRtcLinkStatus(message, connected = false) {
+      rtcLinkStatus.textContent = message;
+      rtcLinkStatus.classList.toggle('connected', connected);
+    }
+
+    function isRustGbaRuntime(runtime = emulator) {
+      return runtime?.backend === 'rust-gba';
+    }
+
+    function clearRtcLinkRequests(runtime = null) {
+      for (const [id, pending] of rtcLinkPending) {
+        if (runtime === null || runtime === pending.runtime) {
+          finishRtcLinkTransfer(id, 0xFFFF, true);
+        }
+      }
+    }
+
+    function updateRtcLink() {
+      const localReady = isRustGbaRuntime() && rustGbaRomId;
+      const remoteReady = rtcPeerRomId;
+      const channelOpen = isRtcChatOpen();
+      const matchingRoms = Boolean(localReady && remoteReady && localReady === remoteReady);
+      const shouldConnect = channelOpen && matchingRoms && (rtcRole === 'host' || rtcRole === 'join');
+
+      if (isRustGbaRuntime()) {
+        emulator.core.sio_set_link(shouldConnect, rtcRole === 'host');
+      }
+      if (rtcLinkActive !== shouldConnect) {
+        rtcLinkActive = shouldConnect;
+        if (!shouldConnect) clearRtcLinkRequests();
+      }
+
+      if (shouldConnect) {
+        setRtcLinkStatus('Link cable connected · GBA Multi-play', true);
+      } else if (channelOpen && localReady && remoteReady && !matchingRoms) {
+        setRtcLinkStatus('Link cable unavailable · ROMs do not match');
+      } else if (channelOpen && localReady) {
+        setRtcLinkStatus('Link cable waiting · peer must load the same GBA ROM');
+      } else if (localReady) {
+        setRtcLinkStatus('Link cable ready · create or join a six-character room');
+      } else {
+        setRtcLinkStatus('Link cable: load the same GBA ROM on both sides.');
+      }
+    }
+
+    function sendRtcDataPacket(packet) {
+      if (!isRtcChatOpen()) return false;
+      try {
+        rtcDataChannel.send(JSON.stringify(packet));
+        return true;
+      } catch (error) {
+        console.warn('RTC data channel send failed:', error);
+        return false;
+      }
+    }
+
+    function announceRtcGbaReady() {
+      sendRtcDataPacket({
+        type: 'gba-link-ready',
+        version: 1,
+        rom: isRustGbaRuntime() ? rustGbaRomId : null
+      });
+    }
+
+    function finishRtcLinkTransfer(id, remoteData, error = false) {
+      const pending = rtcLinkPending.get(id);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      rtcLinkPending.delete(id);
+      if (emulator !== pending.runtime || !isRustGbaRuntime(pending.runtime)) return;
+
+      const slots = [pending.localData & 0xFFFF, remoteData & 0xFFFF, 0xFFFF, 0xFFFF];
+      pending.runtime.core.sio_deliver_multiplay(...slots, error);
+      sendRtcDataPacket({ type: 'gba-link-result', id, slots, error });
+    }
+
+    function requestRtcLinkTransfer(localData) {
+      if (!rtcLinkActive || rtcRole !== 'host' || !isRustGbaRuntime()) return false;
+      const id = ++rtcLinkRequestId;
+      const runtime = emulator;
+      const timer = setTimeout(() => finishRtcLinkTransfer(id, 0xFFFF, true), 1500);
+      rtcLinkPending.set(id, { runtime, localData, timer });
+      if (!sendRtcDataPacket({ type: 'gba-link-request', id })) {
+        finishRtcLinkTransfer(id, 0xFFFF, true);
+      }
+      return true;
+    }
+
+    function handleRtcGbaPacket(packet) {
+      if (packet.type === 'gba-link-ready') {
+        rtcPeerRomId = packet.version === 1 && typeof packet.rom === 'string'
+          ? packet.rom
+          : null;
+        updateRtcLink();
+        return true;
+      }
+      if (packet.type === 'gba-link-request') {
+        if (
+          rtcRole !== 'join' || !rtcLinkActive || !isRustGbaRuntime() ||
+          !Number.isSafeInteger(packet.id) || packet.id < 1
+        ) return true;
+        sendRtcDataPacket({
+          type: 'gba-link-response',
+          id: packet.id,
+          data: emulator.core.sio_peek_mlt_send() & 0xFFFF
+        });
+        return true;
+      }
+      if (packet.type === 'gba-link-response') {
+        if (
+          rtcRole !== 'host' || !Number.isSafeInteger(packet.id) ||
+          !Number.isInteger(packet.data) || packet.data < 0 || packet.data > 0xFFFF
+        ) return true;
+        finishRtcLinkTransfer(packet.id, packet.data);
+        return true;
+      }
+      if (packet.type === 'gba-link-result') {
+        if (
+          rtcRole !== 'join' || !rtcLinkActive || !isRustGbaRuntime() ||
+          !Number.isSafeInteger(packet.id) || packet.id <= rtcLinkLastAppliedId ||
+          !Array.isArray(packet.slots) || packet.slots.length !== 4 ||
+          !packet.slots.every((value) => Number.isInteger(value) && value >= 0 && value <= 0xFFFF) ||
+          typeof packet.error !== 'boolean'
+        ) return true;
+        rtcLinkLastAppliedId = packet.id;
+        emulator.core.sio_apply_remote_multiplay(...packet.slots, packet.error);
+        return true;
+      }
+      return false;
+    }
+
     function updateRtcRoomButtons(active) {
       rtcCreateRoomButton.hidden = active;
       rtcJoinRoomButton.hidden = active;
@@ -2107,6 +2255,8 @@
 
     function closeRtcConnection(reason = 'Chat disconnected.') {
       clearRtcIdleTimer();
+      rtcPeerRomId = null;
+      updateRtcLink();
       if (rtcSocket?.readyState === WebSocket.OPEN) {
         try {
           rtcSocket.send(JSON.stringify({ type: 'leave' }));
@@ -2151,12 +2301,19 @@
       rtcPeerConnection.addEventListener('connectionstatechange', () => {
         if (rtcPeerConnection.connectionState === 'connected') {
           setRtcStatus('Direct connection established.', true);
+          setRtcComposerEnabled(isRtcChatOpen());
+          announceRtcGbaReady();
+          updateRtcLink();
         } else if (rtcPeerConnection.connectionState === 'disconnected') {
           setRtcStatus('Peer connection interrupted.');
           setRtcComposerEnabled(false);
+          rtcPeerRomId = null;
+          updateRtcLink();
         } else if (rtcPeerConnection.connectionState === 'failed') {
           setRtcStatus('Direct connection failed.');
           setRtcComposerEnabled(false);
+          rtcPeerRomId = null;
+          updateRtcLink();
         }
       });
 
@@ -2168,6 +2325,8 @@
       const onOpen = () => {
         setRtcComposerEnabled(true);
         setRtcStatus('Direct connection established.', true);
+        announceRtcGbaReady();
+        updateRtcLink();
         releaseRtcSignaling();
       };
       channel.addEventListener('open', onOpen);
@@ -2175,18 +2334,24 @@
       channel.addEventListener('close', () => {
         if (rtcDataChannel !== channel) return;
         setRtcComposerEnabled(false);
+        rtcPeerRomId = null;
+        updateRtcLink();
         setRtcStatus(rtcSignalingHandedOff
           ? 'Peer disconnected. Leave and create a new room to reconnect.'
           : 'Peer disconnected.');
       });
       channel.addEventListener('error', () => {
         setRtcStatus('Chat connection error.');
+        updateRtcLink();
       });
       channel.addEventListener('message', (event) => {
         try {
           const packet = JSON.parse(event.data);
+          if (handleRtcGbaPacket(packet)) return;
           if (packet?.type === 'bye') {
             setRtcComposerEnabled(false);
+            rtcPeerRomId = null;
+            updateRtcLink();
             setRtcStatus('Peer left the room. Leave and create a new room to reconnect.');
             return;
           }
@@ -2241,6 +2406,8 @@
         rtcPeerConnection?.close();
         rtcDataChannel = null;
         rtcPeerConnection = null;
+        rtcPeerRomId = null;
+        updateRtcLink();
         rtcOfferInProgress = false;
         setRtcComposerEnabled(false);
         setRtcStatus('Peer left the room.');
@@ -2286,6 +2453,10 @@
       closeRtcSignalingSocket();
       rtcRoomCode = code;
       rtcRole = role;
+      rtcPeerRomId = null;
+      rtcLinkRequestId = 0;
+      rtcLinkLastAppliedId = 0;
+      updateRtcLink();
       rtcSignalingHandedOff = false;
       resetRtcIdleTimer();
       const socket = new WebSocket(
@@ -2419,7 +2590,10 @@
       rtcChatInput.focus();
     });
 
-    window.addEventListener('beforeunload', () => closeRtcConnection());
+    window.addEventListener('beforeunload', () => {
+      if (isRustGbaRuntime()) persistRustBattery(emulator);
+      closeRtcConnection();
+    });
 
     // Auto-Save session state (kept strictly in memory for active tab only)
     let autoSaveEnabled = false;
@@ -2949,7 +3123,7 @@
       ];
 
       const emulatorRows = [
-        ['Core', 'mGBA via Nostalgist'],
+        ['Core', isRustGbaRuntime() ? 'Rust/WASM GBA core' : 'mGBA via Nostalgist'],
         ['ROM', currentRomName],
         ['System', platform],
         ['ROM size', currentRomBlob ? formatBytes(currentRomBlob.size) : 'No ROM loaded'],
@@ -3074,7 +3248,8 @@
 
     function getGameKey(romName = currentRomName) {
       const base = romName.replace(/\.[^.]+$/, '').trim().toLowerCase();
-      return base.replace(/[^a-z0-9_-]/g, '_') || 'default';
+      const key = base.replace(/[^a-z0-9_-]/g, '_') || 'default';
+      return /\.gba$/i.test(romName) ? `${key}_rust` : key;
     }
 
     function updateCloudPanelHeader() {
@@ -3086,6 +3261,209 @@
       if (state !== 'idle') cloudSyncIndicator.classList.add(state);
       cloudSyncLabel.textContent = label;
       cloudSyncIndicator.title = label;
+    }
+
+    function encodeBytesBase64(bytes) {
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      return btoa(binary);
+    }
+
+    function decodeBytesBase64(value) {
+      const binary = atob(value);
+      return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    }
+
+    async function fingerprintRom(bytes) {
+      if (globalThis.crypto?.subtle) {
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        return `sha256:${Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+      }
+      let first = 0x811C9DC5;
+      let second = 0x9E3779B9;
+      for (const byte of bytes) {
+        first = Math.imul(first ^ byte, 0x01000193);
+        second = Math.imul(second ^ byte, 0x85EBCA6B);
+      }
+      return `fallback:${bytes.length}:${(first >>> 0).toString(16)}:${(second >>> 0).toString(16)}`;
+    }
+
+    function persistRustBattery(runtime) {
+      if (!runtime?.core?.save_dirty()) return;
+      const data = runtime.core.save_ram();
+      try {
+        if (data.length) localStorage.setItem(runtime.saveKey, encodeBytesBase64(data));
+        runtime.core.clear_save_dirty();
+      } catch (error) {
+        console.error('Could not persist GBA battery save:', error);
+        setStatus(`Could not persist battery save: ${error.message || 'storage unavailable'}`);
+      }
+    }
+
+    function pumpRustAudio(runtime) {
+      const samples = runtime.core.drain_audio();
+      if (!runtime.audioContext || runtime.audioContext.state === 'closed' || samples.length < 2) return;
+      const frameCount = samples.length >> 1;
+      const buffer = runtime.audioContext.createBuffer(2, frameCount, 32768);
+      const left = buffer.getChannelData(0);
+      const right = buffer.getChannelData(1);
+      for (let i = 0; i < frameCount; i++) {
+        left[i] = samples[i * 2];
+        right[i] = samples[i * 2 + 1];
+      }
+      const source = runtime.audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(runtime.gain);
+      const now = runtime.audioContext.currentTime;
+      if (runtime.nextAudioTime < now) runtime.nextAudioTime = now + 0.02;
+      source.start(runtime.nextAudioTime);
+      runtime.nextAudioTime += buffer.duration;
+    }
+
+    function drawRustFrame(runtime) {
+      runtime.core.set_keys(rustGbaKeyBits);
+      let frameDone = false;
+      for (let slices = 0; slices < 8; slices++) {
+        const result = runtime.core.run_slice(65536);
+        const outgoing = runtime.core.sio_take_outgoing();
+        if (outgoing >= 0 && !requestRtcLinkTransfer(outgoing)) {
+          runtime.core.sio_deliver_multiplay(outgoing, 0xFFFF, 0xFFFF, 0xFFFF, true);
+        }
+        if (result !== 0) {
+          frameDone = result === 1;
+          break;
+        }
+      }
+      const pixels = runtime.core.framebuffer();
+      runtime.image.data.set(pixels);
+      runtime.context.putImageData(runtime.image, 0, 0);
+      if (frameDone) {
+        pumpRustAudio(runtime);
+        if (++runtime.framesSinceSave >= 60) {
+          runtime.framesSinceSave = 0;
+          persistRustBattery(runtime);
+        }
+      }
+    }
+
+    function scheduleRustFrame(runtime) {
+      if (emulator !== runtime) return;
+      try {
+        drawRustFrame(runtime);
+      } catch (error) {
+        console.error('Rust GBA frame failed:', error);
+        setStatus(`GBA core stopped: ${error.message || 'unknown runtime error'}`);
+        return;
+      }
+      rustGbaFrameRequest = requestAnimationFrame(() => scheduleRustFrame(runtime));
+    }
+
+    async function createRustGbaRuntime(romBlob, romName, sramBlob) {
+      if (!rustGbaModulePromise) {
+        rustGbaModulePromise = import('./packages/gba/pkg/gba_core.js').then(async (module) => {
+          await module.default();
+          return module;
+        }).catch((error) => {
+          rustGbaModulePromise = null;
+          throw error;
+        });
+      }
+      const { WasmGba } = await rustGbaModulePromise;
+
+      const romBytes = new Uint8Array(await romBlob.arrayBuffer());
+      const core = new WasmGba();
+      core.load_rom(romBytes);
+      const saveKey = `gba-rust-sav:${romName}:${romBytes.length}`;
+      if (sramBlob) {
+        core.load_save_ram(new Uint8Array(await sramBlob.arrayBuffer()));
+        try {
+          localStorage.setItem(saveKey, encodeBytesBase64(core.save_ram()));
+        } catch (error) {
+          console.error('Could not store imported GBA battery save:', error);
+          setStatus(`Imported battery save could not be stored: ${error.message}`);
+        }
+      } else {
+        const saved = localStorage.getItem(saveKey);
+        if (saved) {
+          try {
+            core.load_save_ram(decodeBytesBase64(saved));
+          } catch (error) {
+            console.warn('Could not load stored GBA battery save:', error);
+            setStatus(`Stored battery save could not be loaded: ${error.message}`);
+          }
+        }
+      }
+      core.clear_save_dirty();
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 240;
+      canvas.height = 160;
+      canvas.style.imageRendering = 'pixelated';
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Could not create the GBA canvas context.');
+
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      let audioContext = null;
+      let gain = null;
+      if (AudioContext) {
+        audioContext = new AudioContext();
+        gain = audioContext.createGain();
+        gain.connect(audioContext.destination);
+        audioContext.resume().catch((error) => {
+          console.warn('GBA audio could not start:', error);
+        });
+      }
+
+      const runtime = {
+        backend: 'rust-gba',
+        core,
+        canvas,
+        context,
+        image: context.createImageData(240, 160),
+        saveKey,
+        romId: await fingerprintRom(romBytes),
+        audioContext,
+        gain,
+        nextAudioTime: audioContext?.currentTime || 0,
+        framesSinceSave: 0,
+        getCanvas() {
+          return canvas;
+        },
+        async exit() {
+          if (rustGbaFrameRequest !== null) {
+            cancelAnimationFrame(rustGbaFrameRequest);
+            rustGbaFrameRequest = null;
+          }
+          persistRustBattery(runtime);
+          rustGbaKeyBits = 0;
+          rustGbaPressedCodes.clear();
+          core.sio_set_link(false, false);
+          core.free();
+          if (audioContext && audioContext.state !== 'closed') await audioContext.close();
+          canvas.remove();
+        },
+        async saveState() {
+          return { state: new Blob([core.save_state()], { type: 'application/octet-stream' }) };
+        },
+        async loadState(blob) {
+          const valid = core.load_state(new Uint8Array(await blob.arrayBuffer()));
+          if (!valid) throw new Error('Save state is incompatible with the Rust GBA core.');
+        },
+        async saveSRAM() {
+          return new Blob([core.save_ram()], { type: 'application/octet-stream' });
+        }
+      };
+      return runtime;
+    }
+
+    function startRustGbaRuntime(runtime) {
+      rustGbaRomId = runtime.romId;
+      runtime.core.set_keys(rustGbaKeyBits);
+      announceRtcGbaReady();
+      updateRtcLink();
+      scheduleRustFrame(runtime);
     }
 
     window.addEventListener('offline', () => {
@@ -3134,8 +3512,14 @@
       try {
         setStatus(`Loading ${romFileName}...`);
         if (emulator) {
+          if (isRustGbaRuntime()) {
+            rustGbaRomId = null;
+            emulator.core.sio_set_link(false, false);
+            announceRtcGbaReady();
+          }
           await emulator.exit({ removeCanvas: true });
           emulator = null;
+          updateRtcLink();
         }
         screenContainer.querySelectorAll('canvas').forEach(c => c.remove());
 
@@ -3178,25 +3562,29 @@
         updateCloudPanelHeader();
         refreshSaveDates();
 
-        const launchOpts = {
-          core: 'mgba',
-          rom: new File([currentRomBlob], currentRomName),
-          retroarchConfig: {
-            input_player1_l: 'a',
-            input_player1_r: 's',
-            input_player1_y: 'nul',
-            input_player1_x: 'nul'
-          }
-        };
-        if (sramBlob) {
-          launchOpts.sram = new File([sramBlob], currentRomName.replace(/\.[^.]+$/, '.sav'));
-        }
-
         showRomLoadingProgress(`Starting ${romFileName}...`);
-        try {
-          emulator = await Nostalgist.launch(launchOpts);
-        } catch (err) {
-          throw new Error(`Emulator/core startup failed: ${err.message || 'unknown launch error'}`);
+        if (/\.gba$/i.test(currentRomName)) {
+          emulator = await createRustGbaRuntime(currentRomBlob, currentRomName, sramBlob);
+          startRustGbaRuntime(emulator);
+        } else {
+          const launchOpts = {
+            core: 'mgba',
+            rom: new File([currentRomBlob], currentRomName),
+            retroarchConfig: {
+              input_player1_l: 'a',
+              input_player1_r: 's',
+              input_player1_y: 'nul',
+              input_player1_x: 'nul'
+            }
+          };
+          if (sramBlob) {
+            launchOpts.sram = new File([sramBlob], currentRomName.replace(/\.[^.]+$/, '.sav'));
+          }
+          try {
+            emulator = await Nostalgist.launch(launchOpts);
+          } catch (err) {
+            throw new Error(`Emulator/core startup failed: ${err.message || 'unknown launch error'}`);
+          }
         }
         mountCanvasInBox();
         setTimeout(mountCanvasInBox, 150);
@@ -3298,6 +3686,31 @@
       Start: { key: 'Enter', code: 'Enter', keyCode: 13 }
     };
     const mappingActionNames = ['Up', 'Down', 'Left', 'Right', 'A', 'B', 'L', 'R', 'Select', 'Start'];
+    const rustGbaActionBits = {
+      A: 1 << 0, B: 1 << 1, Select: 1 << 2, Start: 1 << 3,
+      Right: 1 << 4, Left: 1 << 5, Up: 1 << 6, Down: 1 << 7,
+      R: 1 << 8, L: 1 << 9
+    };
+    const rustGbaCodeActions = new Map(
+      Object.entries(emulatorKeyMap).map(([action, key]) => [key.code, action])
+    );
+    function updateRustGbaInput(event) {
+      if (!isRustGbaRuntime() || (event.isTrusted && isEditableTarget(event.target))) return;
+      const action = rustGbaCodeActions.get(event.code);
+      if (!action) return;
+      const bit = rustGbaActionBits[action];
+      if (event.type === 'keydown') {
+        rustGbaPressedCodes.add(event.code);
+        rustGbaKeyBits |= bit;
+      } else {
+        rustGbaPressedCodes.delete(event.code);
+        if (![...rustGbaPressedCodes].some((code) => rustGbaCodeActions.get(code) === action)) {
+          rustGbaKeyBits &= ~bit;
+        }
+      }
+    }
+    document.addEventListener('keydown', updateRustGbaInput);
+    document.addEventListener('keyup', updateRustGbaInput);
     const defaultKeyboardMapping = Object.fromEntries(
       mappingActionNames.map((action) => [action, emulatorKeyMap[action].code])
     );
