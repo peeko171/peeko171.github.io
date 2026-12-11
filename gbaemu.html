@@ -1969,6 +1969,10 @@
     let rtcRole = null;
     let rtcRoomCode = null;
     let rtcOfferInProgress = false;
+    // Once the direct data channel is open, the signaling socket is closed so the
+    // Cloudflare worker is only used for the initial connection.
+    let rtcSignalingHandedOff = false;
+    const RTC_HANDOFF_DELAY_MS = 2000;
 
     const rtcCreateRoomButton = document.getElementById('rtc-create-room');
     const rtcJoinRoomButton = document.getElementById('rtc-join-room');
@@ -2028,10 +2032,27 @@
       rtcLeaveRoomButton.hidden = !active;
     }
 
+    function releaseRtcSignaling() {
+      const socket = rtcSocket;
+      if (rtcSignalingHandedOff || !socket) return;
+      rtcSignalingHandedOff = true;
+      // Short delay so the other side's data channel can finish opening too.
+      setTimeout(() => {
+        try {
+          socket.close(1000, 'handoff');
+        } catch {}
+      }, RTC_HANDOFF_DELAY_MS);
+    }
+
     function closeRtcConnection(reason = 'Chat disconnected.') {
       if (rtcSocket?.readyState === WebSocket.OPEN) {
         try {
           rtcSocket.send(JSON.stringify({ type: 'leave' }));
+        } catch {}
+      }
+      if (rtcDataChannel?.readyState === 'open') {
+        try {
+          rtcDataChannel.send(JSON.stringify({ type: 'bye' }));
         } catch {}
       }
 
@@ -2044,6 +2065,7 @@
       rtcRole = null;
       rtcRoomCode = null;
       rtcOfferInProgress = false;
+      rtcSignalingHandedOff = false;
       rtcRoomCodeInput.value = '';
       setRtcComposerEnabled(false);
       updateRtcRoomButtons(false);
@@ -2081,13 +2103,19 @@
 
     function setupRtcDataChannel(channel) {
       rtcDataChannel = channel;
-      channel.addEventListener('open', () => {
+      const onOpen = () => {
         setRtcComposerEnabled(true);
         setRtcStatus('Direct connection established.', true);
-      });
+        releaseRtcSignaling();
+      };
+      channel.addEventListener('open', onOpen);
+      if (channel.readyState === 'open') onOpen();
       channel.addEventListener('close', () => {
+        if (rtcDataChannel !== channel) return;
         setRtcComposerEnabled(false);
-        setRtcStatus('Peer disconnected.');
+        setRtcStatus(rtcSignalingHandedOff
+          ? 'Peer disconnected. Leave and create a new room to reconnect.'
+          : 'Peer disconnected.');
       });
       channel.addEventListener('error', () => {
         setRtcStatus('Chat connection error.');
@@ -2095,6 +2123,11 @@
       channel.addEventListener('message', (event) => {
         try {
           const packet = JSON.parse(event.data);
+          if (packet?.type === 'bye') {
+            setRtcComposerEnabled(false);
+            setRtcStatus('Peer left the room. Leave and create a new room to reconnect.');
+            return;
+          }
           if (packet?.type === 'chat' && typeof packet.text === 'string') {
             const username = typeof packet.username === 'string'
               ? packet.username.trim().slice(0, 20)
@@ -2138,6 +2171,9 @@
         return;
       }
       if (data.type === 'peer-left') {
+        // After the direct connection is up, the peer closing its signaling
+        // socket is expected and must not tear down the chat.
+        if (rtcSignalingHandedOff || rtcDataChannel?.readyState === 'open') return;
         rtcDataChannel?.close();
         rtcPeerConnection?.close();
         rtcDataChannel = null;
@@ -2187,21 +2223,26 @@
       closeRtcSignalingSocket();
       rtcRoomCode = code;
       rtcRole = role;
-      rtcSocket = new WebSocket(
+      rtcSignalingHandedOff = false;
+      const socket = new WebSocket(
         `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=${role}`
       );
-      rtcSocket.addEventListener('open', () => {
+      rtcSocket = socket;
+      socket.addEventListener('open', () => {
         clearRtcMessages();
         updateRtcRoomButtons(true);
         rtcRoomCodeInput.value = code;
         setRtcStatus(role === 'host' ? 'Room created. Waiting for a peer...' : 'Joining room...');
       });
-      rtcSocket.addEventListener('message', (event) => {
+      socket.addEventListener('message', (event) => {
         try {
           handleRtcSignaling(JSON.parse(event.data));
         } catch {}
       });
-      rtcSocket.addEventListener('close', (event) => {
+      socket.addEventListener('close', (event) => {
+        if (rtcSocket !== socket) return; // stale socket from an earlier room
+        rtcSocket = null;
+        if (rtcSignalingHandedOff) return; // expected: chat now runs peer-to-peer
         if (rtcRoomCode) {
           rtcDataChannel?.close();
           rtcPeerConnection?.close();
@@ -2211,7 +2252,8 @@
           setRtcStatus(event.reason || 'Room connection closed.');
         }
       });
-      rtcSocket.addEventListener('error', () => {
+      socket.addEventListener('error', () => {
+        if (rtcSignalingHandedOff) return;
         setRtcStatus('Could not connect to room signaling.');
       });
     }
