@@ -2284,12 +2284,39 @@
       setRtcStatus(reason);
     }
 
+    // TURN-only: credentials are minted by the RTC worker (/api/turn).
+    let rtcIceServers = null;
+    let rtcIceReady = Promise.resolve();
+
+    function loadRtcIceServers() {
+      rtcIceServers = null;
+      rtcIceReady = fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' })
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then((d) => {
+          const list = Array.isArray(d.iceServers) ? d.iceServers : [d.iceServers];
+          // Keep only turn:/turns: URLs; STUN is useless with relay-only.
+          const turn = list.filter(Boolean).map((s) => ({
+            ...s,
+            urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
+          })).filter((s) => s.urls.length);
+          if (!turn.length) throw new Error('No TURN servers returned');
+          rtcIceServers = turn;
+        })
+        .catch((e) => {
+          console.warn('TURN fetch failed:', e);
+          setRtcStatus(`TURN unavailable: ${e.message}`);
+        });
+      return rtcIceReady;
+    }
+
     function setupRtcPeerConnection() {
+      // TURN relay only: never connect peer-to-peer directly.
       rtcPeerConnection = new RTCPeerConnection({
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun.cloudflare.com:3478' }
-        ]
+        iceServers: rtcIceServers,
+        iceTransportPolicy: 'relay'
       });
 
       rtcPeerConnection.addEventListener('icecandidate', (event) => {
@@ -2370,6 +2397,8 @@
       if (rtcRole !== 'host' || rtcOfferInProgress || rtcDataChannel?.readyState === 'open') return;
       rtcOfferInProgress = true;
       try {
+        await rtcIceReady;
+        if (!rtcIceServers) return;
         if (!rtcPeerConnection) setupRtcPeerConnection();
         setupRtcDataChannel(rtcPeerConnection.createDataChannel('gbaemu-chat', {
           ordered: true
@@ -2415,6 +2444,8 @@
       }
       if (data.type === 'offer') {
         try {
+          await rtcIceReady;
+          if (!rtcIceServers) return;
           if (!rtcPeerConnection) setupRtcPeerConnection();
           rtcPeerConnection.addEventListener('datachannel', (event) => {
             setupRtcDataChannel(event.channel);
@@ -2450,6 +2481,7 @@
     }
 
     function openRtcSignaling(code, role) {
+      loadRtcIceServers();
       closeRtcSignalingSocket();
       rtcRoomCode = code;
       rtcRole = role;
