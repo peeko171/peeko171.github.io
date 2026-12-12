@@ -2035,6 +2035,10 @@
           <div class="diagnostics-list" id="diagnostics-browser"></div>
         </section>
         <section class="diagnostics-section" style="grid-column: 1 / -1;">
+          <h3>Connections &amp; Services</h3>
+          <div class="diagnostics-list" id="diagnostics-services"></div>
+        </section>
+        <section class="diagnostics-section" style="grid-column: 1 / -1;">
           <h3>Live Log</h3>
           <div id="diagnostics-log" aria-live="polite"></div>
         </section>
@@ -2157,6 +2161,7 @@
     function setRtcStatus(message, connected = false) {
       rtcChatStatus.textContent = message;
       rtcChatStatus.classList.toggle('connected', connected);
+      addDiagnosticsLog(`RTC chat: ${message}`);
     }
 
     function setRtcComposerEnabled(enabled) {
@@ -2478,6 +2483,7 @@
     // TURN-only: credentials are minted by the RTC worker (/api/turn).
     let rtcIceServers = null;
     let rtcIceReady = Promise.resolve();
+    let rtcLastRoute = 'Not connected';
 
     function loadRtcIceServers() {
       rtcIceServers = null;
@@ -2498,6 +2504,7 @@
         })
         .catch((e) => {
           console.warn('TURN fetch failed:', e);
+          addDiagnosticsLog(`ERROR: TURN credential request failed: ${e.message}`);
           setRtcStatus(`TURN unavailable: ${e.message}`);
         });
       return rtcIceReady;
@@ -2525,6 +2532,7 @@
         if (local?.candidateType) route = local.candidateType;
       } catch {}
       if (pc !== rtcPeerConnection || !isRtcChatOpen()) return;
+      rtcLastRoute = route === 'relay' ? 'TURN relay' : route === 'unknown' ? 'Unknown route' : `${route} (direct)`;
       const label = route === 'relay'
         ? 'Connected via TURN relay.'
         : route === 'unknown'
@@ -2967,6 +2975,19 @@
         logElement.scrollTop = logElement.scrollHeight;
       }
     }
+
+    // Capture runtime failures so they appear in Diagnostics even when the page
+    // remains usable and the browser console is inaccessible (for example, on mobile).
+    window.addEventListener('error', (event) => {
+      const detail = event.message || event.error?.message || 'Unknown script/resource error';
+      addDiagnosticsLog(`ERROR: ${detail}${event.filename ? ` (${event.filename.split('/').pop()}:${event.lineno || 0})` : ''}`);
+    });
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event.reason;
+      addDiagnosticsLog(`UNHANDLED PROMISE: ${reason?.message || String(reason || 'Unknown rejection')}`);
+    });
+    window.addEventListener('online', () => addDiagnosticsLog('Network: browser is online.'));
+    window.addEventListener('offline', () => addDiagnosticsLog('ERROR: browser went offline.'));
     const themeStorageKey = 'gba-color-theme';
     const themeColors = {
       default: '#18181b',
@@ -3421,11 +3442,34 @@
       }
     }
 
+    async function checkDiagnosticEndpoint(url, options = {}) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 7000);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal, cache: 'no-store' });
+        let data = null;
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) data = await response.json();
+        if (!response.ok) throw new Error(`HTTP ${response.status}${data?.error ? `: ${data.error}` : ''}`);
+        return { ok: true, status: `Online (HTTP ${response.status})`, data };
+      } catch (error) {
+        const message = error.name === 'AbortError' ? 'Timed out after 7 seconds' : (error.message || 'Network request failed');
+        return { ok: false, status: `ERROR: ${message}`, data: null };
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
     async function collectDiagnosticReport() {
       const canvas = screenContainer.querySelector('canvas');
       const canvasRect = canvas?.getBoundingClientRect();
       const gamepads = navigator.getGamepads?.() ? [...navigator.getGamepads()].filter(Boolean) : [];
       const storageInfo = await getDiagnosticStorageInfo();
+      const [rtcHealth, turnHealth, cloudHealth] = await Promise.all([
+        checkDiagnosticEndpoint(`${RTC_WORKER_URL}/health`),
+        checkDiagnosticEndpoint(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' }),
+        checkDiagnosticEndpoint(`${WORKER_URL}/saves?game=diagnostics&t=${Date.now()}`)
+      ]);
       let serviceWorkerState = 'Unavailable';
       if ('serviceWorker' in navigator) {
         try {
@@ -3497,14 +3541,41 @@
         ['PWA mode', yesNo(matchMedia('(display-mode: standalone)').matches)]
       ];
 
+      const chatState = rtcDataChannel?.readyState || 'Not connected';
+      const rtcPeerState = rtcPeerConnection?.connectionState || 'Not connected';
+      const signalingState = rtcSocket ? ({0:'Connecting',1:'Open',2:'Closing',3:'Closed'}[rtcSocket.readyState] || 'Unknown') : 'Not connected';
+      const spectatorHostState = spectatorHostSocket ? ({0:'Connecting',1:'Open',2:'Closing',3:'Closed'}[spectatorHostSocket.readyState] || 'Unknown') : 'Not active';
+      const spectatorViewerState = spectatorViewerSocket ? ({0:'Connecting',1:'Open',2:'Closing',3:'Closed'}[spectatorViewerSocket.readyState] || 'Unknown') : 'Not watching';
+      const rtcFeatures = rtcHealth.data?.features || {};
+      const servicesRows = [
+        ['Page origin', window.location.origin],
+        ['RTC signaling worker', rtcHealth.status],
+        ['RTC Worker service', rtcHealth.data?.service || 'No health details'],
+        ['TURN provider', rtcHealth.data?.turnProvider || 'Unknown'],
+        ['TURN credentials configured', rtcHealth.data ? yesNo(rtcHealth.data.turnConfigured) : 'Not checked'],
+        ['TURNix credential API', turnHealth.status],
+        ['Room signaling endpoint', rtcFeatures.roomSignaling === true ? 'Available' : rtcFeatures.roomSignaling === false ? 'Not available' : 'Unknown'],
+        ['Spectator signaling endpoint', rtcFeatures.spectatorSignaling === true ? 'Available' : rtcFeatures.spectatorSignaling === false ? 'NOT IMPLEMENTED on this Worker' : 'Unknown'],
+        ['Cloud save worker', cloudHealth.status],
+        ['RTC signaling WebSocket', signalingState],
+        ['RTC peer connection', rtcPeerState],
+        ['RTC chat data channel', chatState],
+        ['RTC selected route', rtcLastRoute],
+        ['Spectator host signaling', spectatorHostState],
+        ['Spectator viewer signaling', spectatorViewerState],
+        ['Spectator viewer peer', spectatorViewerPeer?.connectionState || 'Not connected'],
+        ['Spectator transport', 'Direct WebRTC (STUN only; no TURN relay)']
+      ];
+
       setDiagnosticRows('diagnostics-runtime', report);
       setDiagnosticRows('diagnostics-emulator', emulatorRows);
       setDiagnosticRows('diagnostics-performance', performanceRows);
       setDiagnosticRows('diagnostics-media', mediaRows);
       setDiagnosticRows('diagnostics-input', inputRows);
       setDiagnosticRows('diagnostics-browser', browserRows);
+      setDiagnosticRows('diagnostics-services', servicesRows);
 
-      const allRows = [...report, ...emulatorRows, ...performanceRows, ...mediaRows, ...inputRows, ...browserRows];
+      const allRows = [...report, ...emulatorRows, ...performanceRows, ...mediaRows, ...inputRows, ...browserRows, ...servicesRows];
       return [
         'GBA Emulator Diagnostics',
         `Generated: ${new Date().toISOString()}`,
@@ -3594,6 +3665,7 @@
       if (state !== 'idle') cloudSyncIndicator.classList.add(state);
       cloudSyncLabel.textContent = label;
       cloudSyncIndicator.title = label;
+      if (state === 'error' || state === 'offline') addDiagnosticsLog(`Cloud saves ${state}: ${label}`);
     }
 
     function encodeBytesBase64(bytes) {
@@ -4724,6 +4796,7 @@
         setCloudSyncState('saved', 'Synced');
       } catch (err) {
         console.warn('Could not load cloud saves:', err);
+        addDiagnosticsLog(`ERROR: Cloud save worker request failed: ${err.message}`);
         peekoDateEl.textContent = 'Unavailable';
         peekiDateEl.textContent = 'Unavailable';
         backupHistoryList.innerHTML = '<div class="history-empty">Could not load cloud saves.</div>';
@@ -4810,6 +4883,7 @@
         setStatus(`Auto-saved (${autoSaveSlot}) for ${gameKey} at ${formatDate(data.entry.updatedAt)}.`);
       } catch (err) {
         console.warn('Auto-save failed:', err);
+        addDiagnosticsLog(`ERROR: Auto-save failed: ${err.message}`);
         setCloudSyncState(navigator.onLine ? 'error' : 'offline',
           navigator.onLine ? 'Sync error' : 'Offline');
         setStatus(`Auto-save failed: ${err.message}`);
@@ -5095,10 +5169,12 @@
 
     function setSpectatorHostStatus(message) {
       spectatorHostStatus.textContent = message;
+      addDiagnosticsLog(`Spectator host: ${message}`);
     }
 
     function setSpectatorViewerStatus(message) {
       spectatorViewerStatus.textContent = message;
+      addDiagnosticsLog(`Spectator viewer: ${message}`);
     }
 
     function createSpectatorPeer() {
