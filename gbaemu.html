@@ -1783,7 +1783,7 @@
           <button id="rtc-copy-room" class="secondary" hidden>Copy Code</button>
           <button id="rtc-leave-room" class="secondary" hidden>Leave</button>
           <span id="rtc-idle-countdown" class="rtc-idle-countdown" role="timer" aria-live="off" hidden></span>
-          <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat directly.</span>
+          <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat via relay.</span>
           <span id="rtc-link-status" class="rtc-chat-status">Link cable: load the same GBA ROM on both sides.</span>
         </div>
         <div id="rtc-chat-messages" role="log" aria-live="polite">
@@ -2312,6 +2312,37 @@
       return rtcIceReady;
     }
 
+    // Reports how the peers are really connected (relay vs direct) from ICE stats.
+    async function reportRtcRoute() {
+      const pc = rtcPeerConnection;
+      if (!pc) return;
+      let route = 'unknown';
+      try {
+        const stats = await pc.getStats();
+        let pair = null;
+        stats.forEach((r) => {
+          if (r.type === 'transport' && r.selectedCandidatePairId) {
+            pair = stats.get(r.selectedCandidatePairId);
+          }
+        });
+        if (!pair) {
+          stats.forEach((r) => {
+            if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) pair = r;
+          });
+        }
+        const local = pair && stats.get(pair.localCandidateId);
+        if (local?.candidateType) route = local.candidateType;
+      } catch {}
+      if (pc !== rtcPeerConnection || !isRtcChatOpen()) return;
+      const label = route === 'relay'
+        ? 'Connected via TURN relay.'
+        : route === 'unknown'
+          ? 'Connected (route unknown).'
+          : `Connected (${route}, not relayed).`;
+      setRtcStatus(label, true);
+      addDiagnosticsLog(`RTC route: ${route}`);
+    }
+
     function setupRtcPeerConnection() {
       // TURN relay only: never connect peer-to-peer directly.
       rtcPeerConnection = new RTCPeerConnection({
@@ -2327,7 +2358,8 @@
 
       rtcPeerConnection.addEventListener('connectionstatechange', () => {
         if (rtcPeerConnection.connectionState === 'connected') {
-          setRtcStatus('Direct connection established.', true);
+          setRtcStatus('Connected.', true);
+          reportRtcRoute();
           setRtcComposerEnabled(isRtcChatOpen());
           announceRtcGbaReady();
           updateRtcLink();
@@ -2337,7 +2369,7 @@
           rtcPeerRomId = null;
           updateRtcLink();
         } else if (rtcPeerConnection.connectionState === 'failed') {
-          setRtcStatus('Direct connection failed.');
+          setRtcStatus('Connection failed (TURN relay unreachable?).');
           setRtcComposerEnabled(false);
           rtcPeerRomId = null;
           updateRtcLink();
@@ -2351,7 +2383,8 @@
       rtcDataChannel = channel;
       const onOpen = () => {
         setRtcComposerEnabled(true);
-        setRtcStatus('Direct connection established.', true);
+        setRtcStatus('Connected.', true);
+        reportRtcRoute();
         announceRtcGbaReady();
         updateRtcLink();
         releaseRtcSignaling();
@@ -2406,7 +2439,7 @@
         const offer = await rtcPeerConnection.createOffer();
         await rtcPeerConnection.setLocalDescription(offer);
         rtcSocket?.send(JSON.stringify({ type: 'offer', description: rtcPeerConnection.localDescription }));
-        setRtcStatus('Connecting directly...');
+        setRtcStatus('Connecting via relay...');
       } catch (err) {
         setRtcStatus(`Could not create connection: ${err.message}`);
       } finally {
