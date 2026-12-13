@@ -5,13 +5,13 @@
 //   GET  /api/rooms/:code?role=host|join  (WebSocket) signaling
 //   POST /api/turn             -> { iceServers }      TURN credentials
 //
-// Secrets: TURN_USER, TURN_PASS, optional TURN_HOST (ExpressTURN)
+// Secret: TURNIX_API_TOKEN (Turnix API token)
 // Durable Object binding name: ROOMS (class Room)
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 const ROOM_IDLE_MS = 30 * 60 * 1000;
-const TURN_TTL_SECONDS = 86400;
+const TURNIX_TTL_SECONDS = 3600;
 
 // Add your site origin here to lock CORS down, e.g. "https://yourdomain.com".
 // "*" allows any origin.
@@ -49,32 +49,39 @@ const corsHeaders = {
                                                       return null;
                                                       }
 
-                                                      async function turnCredentials(env) {
-                                                        // ExpressTURN free plan (static credentials kept on the Worker, not in the page).
-                                                          // Variables/secrets:
-                                                            //   TURN_USER  username from the ExpressTURN dashboard
-                                                              //   TURN_PASS  password from the ExpressTURN dashboard
-                                                                //   TURN_HOST  (optional) server hostname shown in the dashboard,
-                                                                  //              default "relay1.expressturn.com"
-                                                                    if (!env.TURN_USER || !env.TURN_PASS) {
-                                                                        return json({ error: "TURN is not configured" }, 500);
-                                                                          }
-                                                                            const host = (env.TURN_HOST || "relay1.expressturn.com").trim();
-                                                                              return json({
-                                                                                  iceServers: [
-                                                                                        {
-                                                                                                urls: [
-                                                                                                          `turn:${host}:3478?transport=udp`,
-                                                                                                                    `turn:${host}:3478?transport=tcp`
-                                                                                                                            ],
-                                                                                                                                    username: env.TURN_USER,
-                                                                                                                                            credential: env.TURN_PASS
-                                                                                                                                                  }
-                                                                                                                                                      ]
-                                                                                                                                                        });
-                                                                                                                                                        }
+                                                      async function turnCredentials(env, request) {
+  if (!env.TURNIX_API_TOKEN) {
+    return json({ error: "TURN is not configured" }, 500);
+  }
 
-                                                                                                                                                        var worker_default = {
+  const headers = {
+    "Authorization": `Bearer ${env.TURNIX_API_TOKEN}`,
+    "Content-Type": "application/json"
+  };
+
+  const clientIp = request.headers.get("CF-Connecting-IP");
+  if (clientIp) headers["X-TURN-CLIENT-IP"] = clientIp;
+
+  const response = await fetch("https://turnix.io/api/v1/credentials/ice", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ ttl: TURNIX_TTL_SECONDS })
+  });
+
+  if (!response.ok) {
+    return json({ error: "Could not get TURN credentials" }, 502);
+  }
+
+  const data = await response.json();
+  if (!Array.isArray(data.iceServers) || data.iceServers.length === 0) {
+    return json({ error: "Could not get TURN credentials" }, 502);
+  }
+
+  // Keep the existing /api/turn response shape unchanged.
+  return json({ iceServers: data.iceServers });
+}
+
+var worker_default = {
                                                                                                                                                           async fetch(request, env) {
                                                                                                                                                               const url = new URL(request.url);
 
@@ -82,9 +89,20 @@ const corsHeaders = {
                                                                                                                                                                         return new Response(null, { status: 204, headers: corsHeaders });
                                                                                                                                                                             }
 
+                                                                                                                                                                  if ((url.pathname === "/health" || url.pathname === "/") && request.method === "GET") {
+                                                                                                                                                                        return json({
+                                                                                                                                                                          ok: true,
+                                                                                                                                                                          service: "GBA Emulator RTC Worker",
+                                                                                                                                                                          turnProvider: "Turnix",
+                                                                                                                                                                          turnConfigured: Boolean(env.TURNIX_API_TOKEN),
+                                                                                                                                                                          features: { roomSignaling: true, turnCredentials: true, spectatorSignaling: false },
+                                                                                                                                                                          timestamp: new Date().toISOString()
+                                                                                                                                                                        });
+                                                                                                                                                                            }
+
                                                                                                                                                                                 if (url.pathname === "/api/turn" && request.method === "POST") {
                                                                                                                                                                                       try {
-                                                                                                                                                                                              return await turnCredentials(env);
+                                                                                                                                                                                              return await turnCredentials(env, request);
                                                                                                                                                                                                     } catch (err) {
                                                                                                                                                                                                             return json({ error: "Could not get TURN credentials" }, 502);
                                                                                                                                                                                                                   }
