@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gbaemu-v5';
+const CACHE_NAME = 'gbaemu-v6';
 const APP_SHELL = [
   '/gbaemu.html',
   '/gbaemu-control.html',
