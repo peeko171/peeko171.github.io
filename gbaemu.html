@@ -4186,10 +4186,10 @@
  }
 
  function getGameKey(romName = currentRomName) {
- const base = romName.replace(/\\.[^.]+$/, '').trim().toLowerCase();
- const key = base.replace(/[^a-z0-9_-]/g, '_') || 'default';
- return /\\.gba$/i.test(romName) ? `${key}_rust` : key;
- }
+  const base = romName.replace(/\.[^.]+$/, '').trim().toLowerCase();
+  const key = base.replace(/[^a-z0-9_-]/g, '_') || 'default';
+  return /\.gba$/i.test(romName) ? `${key}_RUST` : key;
+}
 
  function updateCloudPanelHeader() {
  cloudPanelTitle.textContent = `Cloud Save States (${getGameKey()})`;
