@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Remote GBA Controller</title>
+  <meta name="theme-color" content="#18181b" />
+  <style>
+    :root {
+      --bg: #18181b;
+      --surface: #27272a;
+      --surface-hover: #3f3f46;
+      --border: #3f3f46;
+      --text: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --accent: #7c3aed;
+      --accent-hover: #6d28d9;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding:
+        max(14px, env(safe-area-inset-top))
+        max(14px, env(safe-area-inset-right))
+        max(14px, env(safe-area-inset-bottom))
+        max(14px, env(safe-area-inset-left));
+      gap: 12px;
+      overscroll-behavior: none;
+    }
+
+    header {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .pill.connected {
+      border-color: #22c55e;
+      color: #86efac;
+    }
+
+    .pill.active {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .panel-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input[type="text"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    #username-input {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    #room-code-input {
+      width: 108px;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-weight: 800;
+    }
+
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s ease, transform 0.06s ease, opacity 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.secondary {
+      background: #3f3f46;
+    }
+
+    button.secondary:hover:not(:disabled) {
+      background: #52525b;
+    }
+
+    button.danger {
+      background: var(--danger);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+
+    button.small-btn {
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+
+    .status-text {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .status-text.ok {
+      color: #86efac;
+    }
+
+    .status-text.warn {
+      color: #fca5a5;
+    }
+
+    /* Controller Pad */
+    .controller-deck {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .controller-deck.locked {
+      opacity: 0.55;
+    }
+
+    .shoulders {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .shoulders button {
+      flex: 1;
+      max-width: 140px;
+      min-height: 44px;
+      background: #3f3f46;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 800;
+    }
+
+    .main-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 4px 2px;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 56px);
+      grid-template-rows: repeat(3, 56px);
+      gap: 4px;
+    }
+
+    .dpad button {
+      background: #3f3f46;
+      border-radius: 10px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      padding: 0;
+      touch-action: none;
+    }
+
+    .dpad-center {
+      background: #2e2e33;
+      border-radius: 8px;
+    }
+
+    .ab-cluster {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      transform: rotate(-12deg);
+      padding-right: 4px;
+    }
+
+    .ab-cluster button {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: #3f3f46;
+      font-size: 1.2rem;
+      font-weight: 800;
+      padding: 0;
+      touch-action: none;
+      box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.35);
+    }
+
+    .meta-cluster {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+    }
+
+    .meta-cluster button {
+      background: #3f3f46;
+      min-width: 96px;
+      min-height: 42px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      touch-action: none;
+    }
+
+    .controller-deck button.pressed {
+      background: var(--accent) !important;
+      color: #fff !important;
+      transform: scale(0.94);
+    }
+
+    .footer-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .kbd-hint {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    kbd {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--text);
+    }
+
+    @media (max-width: 420px) {
+      .dpad {
+        grid-template-columns: repeat(3, 50px);
+        grid-template-rows: repeat(3, 50px);
+      }
+      .ab-cluster button {
+        width: 60px;
+        height: 60px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Remote GBA Controller</h1>
+    <span id="control-pill" class="pill">Disconnected</span>
+  </header>
+
+  <section class="panel" aria-label="Room Connection">
+    <div class="panel-title">1. Connect to Host Room</div>
+    <div class="row">
+      <input id="username-input" type="text" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
+      <input id="room-code-input" type="text" maxlength="6" placeholder="ABC234" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
+      <button id="join-btn" type="button">Join Room</button>
+      <button id="leave-btn" class="secondary" type="button" hidden>Leave</button>
+    </div>
+    <div id="status-line" class="status-text">
+      Enter the 6-character Room Chat code from the host emulator and click <strong>Join Room</strong>.
+    </div>
+    <div class="footer-bar">
+      <span id="gamepad-status">No USB/Bluetooth gamepad</span>
+      <div class="row">
+        <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls to Host</button>
+        <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping Host</button>
+      </div>
+    </div>
+  </section>
+
+  <main id="controller-deck" class="controller-deck locked" aria-label="Remote Gamepad">
+    <div class="shoulders">
+      <button type="button" data-action="L">L</button>
+      <button type="button" data-action="R">R</button>
+    </div>
+
+    <div class="main-controls">
+      <div class="dpad" aria-label="Directional Pad">
+        <div></div>
+        <button type="button" data-action="Up" aria-label="Up">▲</button>
+        <div></div>
+        <button type="button" data-action="Left" aria-label="Left">◀</button>
+        <div class="dpad-center" aria-hidden="true"></div>
+        <button type="button" data-action="Right" aria-label="Right">▶</button>
+        <div></div>
+        <button type="button" data-action="Down" aria-label="Down">▼</button>
+        <div></div>
+      </div>
+
+      <div class="ab-cluster" aria-label="Action Buttons">
+        <button type="button" data-action="B">B</button>
+        <button type="button" data-action="A">A</button>
+      </div>
+    </div>
+
+    <div class="meta-cluster">
+      <button type="button" data-action="Select">SELECT</button>
+      <button type="button" data-action="Start">START</button>
+    </div>
+
+    <div class="kbd-hint">
+      Keyboard: <kbd>Arrows</kbd> D-Pad · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>A</kbd> L · <kbd>S</kbd> R · <kbd>Enter</kbd> Start · <kbd>Shift</kbd> Select. Standard USB/Bluetooth gamepads also work automatically.
+    </div>
+  </main>
+
+  <script>
+    const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
+    const RTC_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+
+    const ACTION_BITS = {
+      A: 1 << 0,
+      B: 1 << 1,
+      Select: 1 << 2,
+      Start: 1 << 3,
+      Right: 1 << 4,
+      Left: 1 << 5,
+      Up: 1 << 6,
+      Down: 1 << 7,
+      R: 1 << 8,
+      L: 1 << 9
+    };
+
+    const KEY_TO_ACTION = {
+      ArrowUp: 'Up',
+      ArrowDown: 'Down',
+      ArrowLeft: 'Left',
+      ArrowRight: 'Right',
+      KeyX: 'A',
+      KeyZ: 'B',
+      KeyA: 'L',
+      KeyS: 'R',
+      ShiftLeft: 'Select',
+      ShiftRight: 'Select',
+      Enter: 'Start'
+    };
+
+    const usernameInput = document.getElementById('username-input');
+    const roomCodeInput = document.getElementById('room-code-input');
+    const joinBtn = document.getElementById('join-btn');
+    const leaveBtn = document.getElementById('leave-btn');
+    const statusLine = document.getElementById('status-line');
+    const controlPill = document.getElementById('control-pill');
+    const controllerDeck = document.getElementById('controller-deck');
+    const returnControlsBtn = document.getElementById('return-controls-btn');
+    const pingBtn = document.getElementById('ping-btn');
+    const gamepadStatus = document.getElementById('gamepad-status');
+
+    usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
+
+    const queryRoom = new URLSearchParams(window.location.search).get('room');
+    if (queryRoom) {
+      roomCodeInput.value = queryRoom.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
+    }
+
+    let socket = null;
+    let peerConnection = null;
+    let dataChannel = null;
+    let iceServers = null;
+    let signalingHandedOff = false;
+    let controlGranted = false;
+    let pingSentAt = 0;
+
+    const touchActions = new Set();
+    const keyboardActions = new Set();
+    const gamepadActions = new Set();
+    let lastSentBits = -1;
+
+    function setStatus(html, tone = '') {
+      statusLine.innerHTML = html;
+      statusLine.className = `status-text${tone ? ' ' + tone : ''}`;
+    }
+
+    function updateControlState() {
+      const open = dataChannel?.readyState === 'open';
+      pingBtn.disabled = !open;
+      returnControlsBtn.hidden = !(open && controlGranted);
+
+      if (!open) {
+        controlPill.textContent = 'Disconnected';
+        controlPill.className = 'pill';
+        controllerDeck.classList.add('locked');
+        return;
+      }
+
+      if (controlGranted) {
+        controlPill.textContent = 'Controlling Host';
+        controlPill.className = 'pill active';
+        controllerDeck.classList.remove('locked');
+      } else {
+        controlPill.textContent = 'Connected · Waiting';
+        controlPill.className = 'pill connected';
+        controllerDeck.classList.add('locked');
+      }
+    }
+
+    function sendPacket(packet) {
+      if (dataChannel?.readyState !== 'open') return false;
+      try {
+        dataChannel.send(JSON.stringify(packet));
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function syncButtonHighlights(activeSet) {
+      controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
+        btn.classList.toggle('pressed', activeSet.has(btn.dataset.action));
+      });
+    }
+
+    function flushInputs(force = false) {
+      const combined = new Set([...touchActions, ...keyboardActions, ...gamepadActions]);
+      syncButtonHighlights(combined);
+
+      let bits = 0;
+      for (const action of combined) {
+        bits |= ACTION_BITS[action] || 0;
+      }
+
+      if (dataChannel?.readyState === 'open' && (force || bits !== lastSentBits)) {
+        lastSentBits = bits;
+        sendPacket({ type: 'hotseat-input', bits });
+      }
+    }
+
+    function releaseAllInputs() {
+      touchActions.clear();
+      keyboardActions.clear();
+      gamepadActions.clear();
+      flushInputs(true);
+    }
+
+    // Touch / Pointer buttons
+    controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
+      const action = btn.dataset.action;
+      const press = (e) => {
+        e.preventDefault();
+        if (e.pointerId !== undefined) btn.setPointerCapture?.(e.pointerId);
+        if (!touchActions.has(action)) {
+          touchActions.add(action);
+          if (navigator.vibrate) navigator.vibrate(8);
+          flushInputs();
+        }
+      };
+      const release = (e) => {
+        e.preventDefault();
+        if (touchActions.delete(action)) {
+          flushInputs();
+        }
+      };
+      btn.addEventListener('pointerdown', press, { passive: false });
+      btn.addEventListener('pointerup', release, { passive: false });
+      btn.addEventListener('pointercancel', release, { passive: false });
+    });
+
+    // Keyboard controls
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement === usernameInput || document.activeElement === roomCodeInput) return;
+      const action = KEY_TO_ACTION[e.code];
+      if (!action) return;
+      e.preventDefault();
+      if (!e.repeat && !keyboardActions.has(action)) {
+        keyboardActions.add(action);
+        flushInputs();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const action = KEY_TO_ACTION[e.code];
+      if (!action) return;
+      if (keyboardActions.delete(action)) {
+        flushInputs();
+      }
+    });
+
+    window.addEventListener('blur', releaseAllInputs);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) releaseAllInputs();
+    });
+
+    // Standard Gamepad API polling (Xbox / PlayStation / Switch / USB controllers)
+    function pollStandardGamepads() {
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+      const pad = pads[0];
+      const nextActions = new Set();
+
+      if (pad) {
+        gamepadStatus.textContent = `Gamepad: ${pad.id.slice(0, 36)}`;
+        const b = pad.buttons;
+        const ax0 = pad.axes[0] || 0;
+        const ax1 = pad.axes[1] || 0;
+
+        if (b[0]?.pressed) nextActions.add('B'); // South -> B
+        if (b[1]?.pressed) nextActions.add('A'); // East -> A
+        if (b[2]?.pressed) nextActions.add('B'); // West -> B alt
+        if (b[3]?.pressed) nextActions.add('A'); // North -> A alt
+        if (b[4]?.pressed) nextActions.add('L');
+        if (b[5]?.pressed) nextActions.add('R');
+        if (b[8]?.pressed) nextActions.add('Select');
+        if (b[9]?.pressed) nextActions.add('Start');
+        if (b[12]?.pressed || ax1 < -0.45) nextActions.add('Up');
+        if (b[13]?.pressed || ax1 > 0.45) nextActions.add('Down');
+        if (b[14]?.pressed || ax0 < -0.45) nextActions.add('Left');
+        if (b[15]?.pressed || ax0 > 0.45) nextActions.add('Right');
+      } else {
+        gamepadStatus.textContent = 'No USB/Bluetooth gamepad';
+      }
+
+      let changed = nextActions.size !== gamepadActions.size;
+      if (!changed) {
+        for (const a of nextActions) {
+          if (!gamepadActions.has(a)) { changed = true; break; }
+        }
+      }
+      if (changed) {
+        gamepadActions.clear();
+        for (const a of nextActions) gamepadActions.add(a);
+        flushInputs();
+      }
+
+      requestAnimationFrame(pollStandardGamepads);
+    }
+    requestAnimationFrame(pollStandardGamepads);
+
+    // WebRTC Room Connection (compatible with gbaemu-hotseat.html Room Chat)
+    async function fetchTurnServers() {
+      const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
+      if (!res.ok) throw new Error(`TURN HTTP ${res.status}`);
+      const data = await res.json();
+      const list = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+      const turn = list.filter(Boolean).map((s) => ({
+        ...s,
+        urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
+      })).filter((s) => s.urls.length);
+      if (!turn.length) throw new Error('No TURN servers returned');
+      iceServers = turn;
+    }
+
+    function setupDataChannel(channel) {
+      dataChannel = channel;
+      const onOpen = () => {
+        controlGranted = false;
+        lastSentBits = -1;
+        updateControlState();
+        setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong> (or press buttons now if already active).', 'ok');
+        sendPacket({
+          type: 'gba-link-ready',
+          version: 1,
+          rom: null
+        });
+        if (!signalingHandedOff && socket) {
+          signalingHandedOff = true;
+          setTimeout(() => { try { socket?.close(1000, 'handoff'); } catch {} }, 2000);
+        }
+      };
+
+      channel.addEventListener('open', onOpen);
+      if (channel.readyState === 'open') onOpen();
+
+      channel.addEventListener('close', () => {
+        if (dataChannel !== channel) return;
+        controlGranted = false;
+        releaseAllInputs();
+        updateControlState();
+        setStatus('Disconnected from host.', 'warn');
+      });
+
+      channel.addEventListener('message', (event) => {
+        try {
+          const packet = JSON.parse(event.data);
+          if (packet?.type === 'hotseat-grant') {
+            controlGranted = true;
+            lastSentBits = -1;
+            flushInputs(true);
+            updateControlState();
+            const hostName = typeof packet.username === 'string' && packet.username.trim()
+              ? packet.username.trim()
+              : 'Host';
+            setStatus(`<strong>${hostName}</strong> handed controls to you! Your inputs now drive their emulator.`, 'ok');
+          } else if (packet?.type === 'hotseat-revoke') {
+            controlGranted = false;
+            releaseAllInputs();
+            updateControlState();
+            setStatus('Host took back game controls.');
+          } else if (packet?.type === 'ping') {
+            sendPacket({ type: 'pong', sentAt: Number(packet.sentAt) || 0 });
+          } else if (packet?.type === 'pong' && pingSentAt) {
+            const ms = Math.max(0, Date.now() - pingSentAt);
+            pingSentAt = 0;
+            setStatus(`Host latency: <strong>${ms} ms</strong>`, 'ok');
+          } else if (packet?.type === 'bye') {
+            controlGranted = false;
+            releaseAllInputs();
+            updateControlState();
+            setStatus('Host left the room.', 'warn');
+          }
+        } catch {}
+      });
+    }
+
+    function cleanupConnection(message = 'Disconnected.') {
+      releaseAllInputs();
+      controlGranted = false;
+      if (socket?.readyState === WebSocket.OPEN) {
+        try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+      }
+      if (dataChannel?.readyState === 'open') {
+        try { dataChannel.send(JSON.stringify({ type: 'bye' })); } catch {}
+      }
+      try { socket?.close(); } catch {}
+      try { dataChannel?.close(); } catch {}
+      try { peerConnection?.close(); } catch {}
+      socket = null;
+      dataChannel = null;
+      peerConnection = null;
+      signalingHandedOff = false;
+      joinBtn.hidden = false;
+      joinBtn.disabled = false;
+      leaveBtn.hidden = true;
+      roomCodeInput.disabled = false;
+      updateControlState();
+      setStatus(message);
+    }
+
+    async function joinRoom() {
+      const name = usernameInput.value.trim().slice(0, 20) || 'Player 2';
+      usernameInput.value = name;
+      localStorage.setItem('gbaemu-remote-username', name);
+
+      const code = roomCodeInput.value.trim().toUpperCase();
+      if (!RTC_CODE_PATTERN.test(code)) {
+        setStatus('Enter a valid 6-character room code from the host.', 'warn');
+        roomCodeInput.focus();
+        return;
+      }
+
+      joinBtn.disabled = true;
+      setStatus(`Connecting to room <strong>${code}</strong>...`);
+
+      try {
+        await fetchTurnServers();
+      } catch (err) {
+        joinBtn.disabled = false;
+        setStatus(`Could not reach relay service: ${err.message}`, 'warn');
+        return;
+      }
+
+      signalingHandedOff = false;
+      const ws = new WebSocket(`${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=join`);
+      socket = ws;
+
+      ws.addEventListener('open', () => {
+        joinBtn.hidden = true;
+        leaveBtn.hidden = false;
+        roomCodeInput.disabled = true;
+        setStatus(`Joined room <strong>${code}</strong>. Handshaking with host...`);
+      });
+
+      ws.addEventListener('message', async (event) => {
+        let data;
+        try { data = JSON.parse(event.data); } catch { return; }
+
+        if (data.type === 'offer') {
+          try {
+            peerConnection = new RTCPeerConnection({
+              iceServers,
+              iceTransportPolicy: 'relay'
+            });
+            peerConnection.addEventListener('icecandidate', (e) => {
+              if (socket?.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({ type: 'ice', candidate: e.candidate }));
+              }
+            });
+            peerConnection.addEventListener('datachannel', (e) => {
+              setupDataChannel(e.channel);
+            });
+            peerConnection.addEventListener('connectionstatechange', () => {
+              if (peerConnection?.connectionState === 'failed' || peerConnection?.connectionState === 'disconnected') {
+                controlGranted = false;
+                updateControlState();
+                setStatus('Peer connection lost.', 'warn');
+              }
+            });
+            await peerConnection.setRemoteDescription(data.description);
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            socket?.send(JSON.stringify({ type: 'answer', description: peerConnection.localDescription }));
+          } catch (err) {
+            setStatus(`WebRTC error: ${err.message}`, 'warn');
+          }
+        } else if (data.type === 'ice' && data.candidate) {
+          try { await peerConnection?.addIceCandidate(data.candidate); } catch {}
+        } else if (data.type === 'error') {
+          cleanupConnection(data.error || 'Room error.');
+        }
+      });
+
+      ws.addEventListener('close', (e) => {
+        if (socket !== ws || signalingHandedOff) return;
+        cleanupConnection(e.reason || 'Room closed.');
+      });
+
+      ws.addEventListener('error', () => {
+        if (!signalingHandedOff) cleanupConnection('Could not connect to room signaling.');
+      });
+    }
+
+    joinBtn.addEventListener('click', joinRoom);
+    leaveBtn.addEventListener('click', () => cleanupConnection('Left room.'));
+
+    roomCodeInput.addEventListener('input', () => {
+      roomCodeInput.value = roomCodeInput.value
+        .toUpperCase()
+        .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
+        .slice(0, 6);
+    });
+    roomCodeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') joinRoom();
+    });
+
+    returnControlsBtn.addEventListener('click', () => {
+      sendPacket({ type: 'hotseat-input', bits: 0 });
+      sendPacket({ type: 'hotseat-yield' });
+      controlGranted = false;
+      releaseAllInputs();
+      updateControlState();
+      setStatus('Returned controls to host.');
+    });
+
+    pingBtn.addEventListener('click', () => {
+      pingSentAt = Date.now();
+      sendPacket({ type: 'ping', sentAt: pingSentAt });
+    });
+
+    window.addEventListener('beforeunload', () => cleanupConnection());
+  </script>
+</body>
+</html>
