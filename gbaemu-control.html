@@ -36,11 +36,11 @@
       align-items: center;
       justify-content: flex-start;
       padding:
-        max(14px, env(safe-area-inset-top))
-        max(14px, env(safe-area-inset-right))
-        max(14px, env(safe-area-inset-bottom))
-        max(14px, env(safe-area-inset-left));
-      gap: 12px;
+        max(12px, env(safe-area-inset-top))
+        max(12px, env(safe-area-inset-right))
+        max(12px, env(safe-area-inset-bottom))
+        max(12px, env(safe-area-inset-left));
+      gap: 10px;
       overscroll-behavior: none;
     }
 
@@ -54,7 +54,7 @@
     }
 
     h1 {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 700;
       letter-spacing: -0.02em;
     }
@@ -90,11 +90,11 @@
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }
 
     .panel-title {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -113,8 +113,8 @@
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 9px 11px;
-      font-size: 0.92rem;
+      padding: 8px 10px;
+      font-size: 0.9rem;
       outline: none;
     }
 
@@ -124,11 +124,11 @@
 
     #username-input {
       flex: 1;
-      min-width: 120px;
+      min-width: 110px;
     }
 
     #room-code-input {
-      width: 108px;
+      width: 104px;
       text-align: center;
       text-transform: uppercase;
       letter-spacing: 0.14em;
@@ -141,8 +141,8 @@
       color: #fff;
       border: none;
       border-radius: 8px;
-      padding: 9px 14px;
-      font-size: 0.9rem;
+      padding: 8px 13px;
+      font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
       transition: background 0.12s ease, transform 0.06s ease, opacity 0.12s ease;
@@ -181,11 +181,11 @@
 
     button.small-btn {
       padding: 6px 10px;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
     }
 
     .status-text {
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       color: var(--text-muted);
       line-height: 1.35;
     }
@@ -198,6 +198,70 @@
       color: #fca5a5;
     }
 
+    /* Live Host Screen Viewport */
+    .screen-wrapper {
+      width: 100%;
+      max-width: 540px;
+      background: #000;
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 3 / 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .screen-wrapper[hidden] {
+      display: none;
+    }
+
+    #remote-screen-video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      image-rendering: pixelated;
+      background: #000;
+      display: block;
+    }
+
+    .screen-placeholder {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      background: radial-gradient(circle at center, #1f1f24 0%, #09090b 100%);
+    }
+
+    .screen-placeholder[hidden] {
+      display: none;
+    }
+
+    .screen-overlay-controls {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      display: flex;
+      gap: 6px;
+      z-index: 2;
+    }
+
+    .screen-overlay-controls button {
+      background: rgb(24 24 27 / 0.78);
+      border: 1px solid rgb(255 255 255 / 0.16);
+      backdrop-filter: blur(4px);
+      padding: 5px 9px;
+      font-size: 0.74rem;
+    }
+
     /* Controller Pad */
     .controller-deck {
       width: 100%;
@@ -205,10 +269,10 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 14px;
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
@@ -228,7 +292,7 @@
     .shoulders button {
       flex: 1;
       max-width: 140px;
-      min-height: 44px;
+      min-height: 42px;
       background: #3f3f46;
       border-radius: 10px;
       font-size: 0.95rem;
@@ -240,13 +304,13 @@
       justify-content: space-between;
       align-items: center;
       gap: 16px;
-      padding: 4px 2px;
+      padding: 2px;
     }
 
     .dpad {
       display: grid;
-      grid-template-columns: repeat(3, 56px);
-      grid-template-rows: repeat(3, 56px);
+      grid-template-columns: repeat(3, 54px);
+      grid-template-rows: repeat(3, 54px);
       gap: 4px;
     }
 
@@ -273,8 +337,8 @@
     }
 
     .ab-cluster button {
-      width: 68px;
-      height: 68px;
+      width: 66px;
+      height: 66px;
       border-radius: 50%;
       background: #3f3f46;
       font-size: 1.2rem;
@@ -287,15 +351,15 @@
     .meta-cluster {
       display: flex;
       justify-content: center;
-      gap: 18px;
+      gap: 16px;
     }
 
     .meta-cluster button {
       background: #3f3f46;
-      min-width: 96px;
-      min-height: 42px;
+      min-width: 94px;
+      min-height: 40px;
       border-radius: 999px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       touch-action: none;
@@ -318,7 +382,7 @@
     }
 
     .kbd-hint {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--text-muted);
       line-height: 1.4;
     }
@@ -335,12 +399,12 @@
 
     @media (max-width: 420px) {
       .dpad {
-        grid-template-columns: repeat(3, 50px);
-        grid-template-rows: repeat(3, 50px);
+        grid-template-columns: repeat(3, 48px);
+        grid-template-rows: repeat(3, 48px);
       }
       .ab-cluster button {
-        width: 60px;
-        height: 60px;
+        width: 58px;
+        height: 58px;
       }
     }
   </style>
@@ -365,9 +429,23 @@
     <div class="footer-bar">
       <span id="gamepad-status">No USB/Bluetooth gamepad</span>
       <div class="row">
-        <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls to Host</button>
-        <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping Host</button>
+        <button id="toggle-screen-btn" class="secondary small-btn" type="button" disabled>Show Screen</button>
+        <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls</button>
+        <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping</button>
       </div>
+    </div>
+  </section>
+
+  <!-- Live Host Screen Display -->
+  <section id="screen-wrapper" class="screen-wrapper" aria-label="Host Emulator Screen" hidden>
+    <video id="remote-screen-video" autoplay playsinline muted></video>
+    <div id="screen-placeholder" class="screen-placeholder">
+      <span>Waiting for host screen stream...</span>
+      <button id="request-screen-btn" class="small-btn" type="button">Request Host Screen</button>
+    </div>
+    <div class="screen-overlay-controls">
+      <button id="screen-fullscreen-btn" type="button">Fullscreen</button>
+      <button id="screen-hide-btn" type="button">Hide</button>
     </div>
   </section>
 
@@ -448,6 +526,15 @@
     const pingBtn = document.getElementById('ping-btn');
     const gamepadStatus = document.getElementById('gamepad-status');
 
+    // Screen elements
+    const toggleScreenBtn = document.getElementById('toggle-screen-btn');
+    const screenWrapper = document.getElementById('screen-wrapper');
+    const remoteScreenVideo = document.getElementById('remote-screen-video');
+    const screenPlaceholder = document.getElementById('screen-placeholder');
+    const requestScreenBtn = document.getElementById('request-screen-btn');
+    const screenFullscreenBtn = document.getElementById('screen-fullscreen-btn');
+    const screenHideBtn = document.getElementById('screen-hide-btn');
+
     usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
 
     const queryRoom = new URLSearchParams(window.location.search).get('room');
@@ -473,9 +560,48 @@
       statusLine.className = `status-text${tone ? ' ' + tone : ''}`;
     }
 
+    function setScreenVisible(visible) {
+      screenWrapper.hidden = !visible;
+      toggleScreenBtn.textContent = visible ? 'Hide Screen' : 'Show Screen';
+      if (visible && !remoteScreenVideo.srcObject && dataChannel?.readyState === 'open') {
+        sendPacket({ type: 'hotseat-screen-request' });
+      }
+    }
+
+    function clearRemoteScreen() {
+      remoteScreenVideo.srcObject = null;
+      screenPlaceholder.hidden = false;
+    }
+
+    toggleScreenBtn.addEventListener('click', () => {
+      setScreenVisible(screenWrapper.hidden);
+    });
+
+    screenHideBtn.addEventListener('click', () => setScreenVisible(false));
+
+    requestScreenBtn.addEventListener('click', () => {
+      if (sendPacket({ type: 'hotseat-screen-request' })) {
+        requestScreenBtn.textContent = 'Requested...';
+        setTimeout(() => { requestScreenBtn.textContent = 'Request Host Screen'; }, 2000);
+      }
+    });
+
+    screenFullscreenBtn.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else if (screenWrapper.requestFullscreen) {
+          await screenWrapper.requestFullscreen();
+        } else if (remoteScreenVideo.webkitEnterFullscreen) {
+          remoteScreenVideo.webkitEnterFullscreen();
+        }
+      } catch {}
+    });
+
     function updateControlState() {
       const open = dataChannel?.readyState === 'open';
       pingBtn.disabled = !open;
+      toggleScreenBtn.disabled = !open;
       returnControlsBtn.hidden = !(open && controlGranted);
 
       if (!open) {
@@ -582,7 +708,7 @@
       if (document.hidden) releaseAllInputs();
     });
 
-    // Standard Gamepad API polling (Xbox / PlayStation / Switch / USB controllers)
+    // Standard Gamepad API polling
     function pollStandardGamepads() {
       const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
       const pad = pads[0];
@@ -594,10 +720,10 @@
         const ax0 = pad.axes[0] || 0;
         const ax1 = pad.axes[1] || 0;
 
-        if (b[0]?.pressed) nextActions.add('B'); // South -> B
-        if (b[1]?.pressed) nextActions.add('A'); // East -> A
-        if (b[2]?.pressed) nextActions.add('B'); // West -> B alt
-        if (b[3]?.pressed) nextActions.add('A'); // North -> A alt
+        if (b[0]?.pressed) nextActions.add('B');
+        if (b[1]?.pressed) nextActions.add('A');
+        if (b[2]?.pressed) nextActions.add('B');
+        if (b[3]?.pressed) nextActions.add('A');
         if (b[4]?.pressed) nextActions.add('L');
         if (b[5]?.pressed) nextActions.add('R');
         if (b[8]?.pressed) nextActions.add('Select');
@@ -626,7 +752,7 @@
     }
     requestAnimationFrame(pollStandardGamepads);
 
-    // WebRTC Room Connection (compatible with gbaemu-hotseat.html Room Chat)
+    // WebRTC Room Connection
     async function fetchTurnServers() {
       const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
       if (!res.ok) throw new Error(`TURN HTTP ${res.status}`);
@@ -646,7 +772,8 @@
         controlGranted = false;
         lastSentBits = -1;
         updateControlState();
-        setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong> (or press buttons now if already active).', 'ok');
+        setScreenVisible(true);
+        setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong>.', 'ok');
         sendPacket({
           type: 'gba-link-ready',
           version: 1,
@@ -665,11 +792,12 @@
         if (dataChannel !== channel) return;
         controlGranted = false;
         releaseAllInputs();
+        clearRemoteScreen();
         updateControlState();
         setStatus('Disconnected from host.', 'warn');
       });
 
-      channel.addEventListener('message', (event) => {
+      channel.addEventListener('message', async (event) => {
         try {
           const packet = JSON.parse(event.data);
           if (packet?.type === 'hotseat-grant') {
@@ -686,6 +814,16 @@
             releaseAllInputs();
             updateControlState();
             setStatus('Host took back game controls.');
+          } else if (packet?.type === 'hotseat-sdp-offer' && packet.description && peerConnection) {
+            await peerConnection.setRemoteDescription(packet.description);
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            sendPacket({
+              type: 'hotseat-sdp-answer',
+              description: peerConnection.localDescription
+            });
+          } else if (packet?.type === 'hotseat-screen-stop') {
+            clearRemoteScreen();
           } else if (packet?.type === 'ping') {
             sendPacket({ type: 'pong', sentAt: Number(packet.sentAt) || 0 });
           } else if (packet?.type === 'pong' && pingSentAt) {
@@ -695,6 +833,7 @@
           } else if (packet?.type === 'bye') {
             controlGranted = false;
             releaseAllInputs();
+            clearRemoteScreen();
             updateControlState();
             setStatus('Host left the room.', 'warn');
           }
@@ -704,6 +843,9 @@
 
     function cleanupConnection(message = 'Disconnected.') {
       releaseAllInputs();
+      clearRemoteScreen();
+      screenWrapper.hidden = true;
+      toggleScreenBtn.textContent = 'Show Screen';
       controlGranted = false;
       if (socket?.readyState === WebSocket.OPEN) {
         try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
@@ -778,9 +920,24 @@
             peerConnection.addEventListener('datachannel', (e) => {
               setupDataChannel(e.channel);
             });
+            peerConnection.addEventListener('track', (e) => {
+              if (e.receiver && 'playoutDelayHint' in e.receiver) {
+                e.receiver.playoutDelayHint = 0.05;
+              }
+              const stream = e.streams?.[0] || new MediaStream([e.track]);
+              remoteScreenVideo.srcObject = stream;
+              screenPlaceholder.hidden = true;
+              screenWrapper.hidden = false;
+              toggleScreenBtn.textContent = 'Hide Screen';
+              remoteScreenVideo.play().catch(() => {});
+
+              e.track.addEventListener('ended', clearRemoteScreen);
+              e.track.addEventListener('mute', clearRemoteScreen);
+            });
             peerConnection.addEventListener('connectionstatechange', () => {
               if (peerConnection?.connectionState === 'failed' || peerConnection?.connectionState === 'disconnected') {
                 controlGranted = false;
+                clearRemoteScreen();
                 updateControlState();
                 setStatus('Peer connection lost.', 'warn');
               }
