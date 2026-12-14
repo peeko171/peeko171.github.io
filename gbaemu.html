@@ -974,6 +974,41 @@
  font-style: italic;
  }
 
+ 
+ .offline-queue-bar {
+ display: flex;
+ flex-direction: column;
+ gap: 6px;
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: 7px;
+ padding: 8px 10px;
+ font-size: 0.82rem;
+ }
+ .offline-queue-header {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+ }
+ .offline-queue-list {
+ display: flex;
+ flex-direction: column;
+ gap: 4px;
+ max-height: 130px;
+ overflow-y: auto;
+ }
+ .offline-queue-item {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+ padding: 5px 8px;
+ border-radius: 6px;
+ background: var(--surface);
+ font-size: 0.78rem;
+ }
+
  .autosave-bar {
  display: flex;
  flex-wrap: wrap;
@@ -1970,6 +2005,18 @@
  <span id="autosave-last-time"></span>
  </div>
  <button id="btn-toggle-autosave" class="secondary small-btn" disabled>Enable Auto-Save</button>
+ </div>
+
+ <!-- Offline Save Queue Bar -->
+ <div class="offline-queue-bar" id="offline-queue-bar" hidden>
+ <div class="offline-queue-header">
+ <span>Offline Save Queue: <strong id="offline-queue-count">0 pending</strong></span>
+ <div class="row" style="gap:6px;">
+ <button id="btn-sync-queue-now" class="small-btn" type="button">Sync Now</button>
+ <button id="btn-clear-queue" class="secondary small-btn" type="button">Clear</button>
+ </div>
+ </div>
+ <div class="offline-queue-list" id="offline-queue-list"></div>
  </div>
 
  <!-- Cloud Backup History List -->
@@ -4440,7 +4487,12 @@
  });
 
  window.addEventListener('online', () => {
+ renderOfflineQueueUI();
+ flushOfflineSaveQueue(false);
  refreshSaveDates();
+ });
+ window.addEventListener('offline', () => {
+ renderOfflineQueueUI();
  });
 
  function formatDate(isoStr) {
@@ -4507,6 +4559,8 @@
  headers: { 'Content-Type': contentType }
  }));
  refreshOfflineCacheStatus();
+ renderOfflineQueueUI();
+ flushOfflineSaveQueue(false);
  } catch (err) {
  console.warn('Cache write failed:', err);
  }
@@ -5435,6 +5489,207 @@
  refreshSaveDates().then(() => setStatus('Cloud saves refreshed.'));
  });
 
+ 
+ // --- IndexedDB Offline Save Queue ---
+ const OFFLINE_QUEUE_DB = 'gbaemu-offline-save-queue';
+ const OFFLINE_QUEUE_STORE = 'pending_saves';
+ const offlineQueueBar = document.getElementById('offline-queue-bar');
+ const offlineQueueCount = document.getElementById('offline-queue-count');
+ const offlineQueueList = document.getElementById('offline-queue-list');
+ const btnSyncQueueNow = document.getElementById('btn-sync-queue-now');
+ const btnClearQueue = document.getElementById('btn-clear-queue');
+ let queueSyncInProgress = false;
+
+ function openOfflineQueueDb() {
+ return new Promise((resolve, reject) => {
+ if (!('indexedDB' in window)) {
+ reject(new Error('IndexedDB unavailable'));
+ return;
+ }
+ const req = indexedDB.open(OFFLINE_QUEUE_DB, 1);
+ req.onupgradeneeded = () => {
+ const db = req.result;
+ if (!db.objectStoreNames.contains(OFFLINE_QUEUE_STORE)) {
+ db.createObjectStore(OFFLINE_QUEUE_STORE, { keyPath: 'id', autoIncrement: true });
+ }
+ };
+ req.onsuccess = () => resolve(req.result);
+ req.onerror = () => reject(req.error || new Error('Could not open offline save queue'));
+ });
+ }
+
+ async function enqueueOfflineSave(item) {
+ const db = await openOfflineQueueDb();
+ return new Promise((resolve, reject) => {
+ const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+ const store = tx.objectStore(OFFLINE_QUEUE_STORE);
+ const addReq = store.add({
+ ...item,
+ queuedAt: new Date().toISOString()
+ });
+ addReq.onsuccess = () => resolve(addReq.result);
+ tx.oncomplete = () => {
+ db.close();
+ renderOfflineQueueUI();
+ };
+ tx.onerror = () => {
+ db.close();
+ reject(tx.error || new Error('Failed to enqueue offline save'));
+ };
+ });
+ }
+
+ async function getAllQueuedSaves() {
+ try {
+ const db = await openOfflineQueueDb();
+ return await new Promise((resolve, reject) => {
+ const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readonly');
+ const req = tx.objectStore(OFFLINE_QUEUE_STORE).getAll();
+ req.onsuccess = () => resolve(req.result || []);
+ tx.oncomplete = () => db.close();
+ tx.onerror = () => {
+ db.close();
+ reject(tx.error);
+ };
+ });
+ } catch {
+ return [];
+ }
+ }
+
+ async function deleteQueuedSave(id) {
+ const db = await openOfflineQueueDb();
+ return new Promise((resolve, reject) => {
+ const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+ tx.objectStore(OFFLINE_QUEUE_STORE).delete(id);
+ tx.oncomplete = () => {
+ db.close();
+ renderOfflineQueueUI();
+ resolve();
+ };
+ tx.onerror = () => {
+ db.close();
+ reject(tx.error);
+ };
+ });
+ }
+
+ async function clearAllQueuedSaves() {
+ const db = await openOfflineQueueDb();
+ return new Promise((resolve, reject) => {
+ const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+ tx.objectStore(OFFLINE_QUEUE_STORE).clear();
+ tx.oncomplete = () => {
+ db.close();
+ renderOfflineQueueUI();
+ resolve();
+ };
+ tx.onerror = () => {
+ db.close();
+ reject(tx.error);
+ };
+ });
+ }
+
+ async function renderOfflineQueueUI() {
+ const items = await getAllQueuedSaves();
+ if (!items.length) {
+ offlineQueueBar.hidden = true;
+ offlineQueueList.innerHTML = '';
+ return;
+ }
+ offlineQueueBar.hidden = false;
+ offlineQueueCount.textContent = `${items.length} pending`;
+ btnSyncQueueNow.disabled = !navigator.onLine || queueSyncInProgress;
+ offlineQueueList.innerHTML = '';
+ items.forEach((item) => {
+ const row = document.createElement('div');
+ row.className = 'offline-queue-item';
+ const info = document.createElement('span');
+ const noteLabel = item.note ? ` · "${item.note}"` : '';
+ info.textContent = `${item.gameKey} (${item.displaySlot})${noteLabel} — ${formatDate(item.queuedAt)}`;
+ const removeBtn = document.createElement('button');
+ removeBtn.type = 'button';
+ removeBtn.className = 'secondary small-btn';
+ removeBtn.textContent = 'Remove';
+ removeBtn.addEventListener('click', () => deleteQueuedSave(item.id));
+ row.append(info, removeBtn);
+ offlineQueueList.appendChild(row);
+ });
+ }
+
+ async function flushOfflineSaveQueue(manualTrigger = false) {
+ if (queueSyncInProgress) return;
+ if (!navigator.onLine) {
+ if (manualTrigger) setStatus('Still offline — queued saves will sync automatically when reconnected.');
+ return;
+ }
+ const items = await getAllQueuedSaves();
+ if (!items.length) {
+ if (manualTrigger) setStatus('Offline save queue is empty.');
+ return;
+ }
+
+ queueSyncInProgress = true;
+ btnSyncQueueNow.disabled = true;
+ setCloudSyncState('syncing', `Syncing (${items.length})`);
+ let syncedCount = 0;
+
+ try {
+ for (const item of items) {
+ const form = new FormData();
+ form.append('slot', item.slot);
+ if (item.auto) form.append('auto', 'true');
+ form.append('password', item.password);
+ form.append('gameKey', item.gameKey);
+ form.append('note', item.note || '');
+ form.append('file', item.blob, item.fileName);
+
+ const res = await fetch(`${WORKER_URL}/save`, {
+ method: 'POST',
+ body: form
+ });
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok) {
+ if (res.status === 401) {
+ await deleteQueuedSave(item.id);
+ addDiagnosticsLog(`Removed queued save (${item.gameKey}/${item.displaySlot}) due to invalid password.`);
+ continue;
+ }
+ throw new Error(data.error || `HTTP ${res.status}`);
+ }
+
+ await deleteQueuedSave(item.id);
+ syncedCount++;
+ if (item.gameKey === getGameKey() && data.gameRecord) {
+ renderBackupHistory(data.gameRecord);
+ if (!item.auto && data.entry) {
+ updateLatestSummary(item.displaySlot === 'peeko' ? peekoDateEl : peekiDateEl, data.entry);
+ }
+ }
+ }
+
+ if (syncedCount > 0) {
+ setCloudSyncState('saved', 'Synced');
+ setStatus(`Synced ${syncedCount} offline save(s) to cloud!`);
+ await refreshSaveDates();
+ }
+ } catch (err) {
+ console.warn('Offline queue sync paused:', err);
+ setCloudSyncState(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Queue retry pending' : 'Offline');
+ setStatus(`Queued save sync paused: ${err.message}`);
+ } finally {
+ queueSyncInProgress = false;
+ renderOfflineQueueUI();
+ }
+ }
+
+ btnSyncQueueNow.addEventListener('click', () => flushOfflineSaveQueue(true));
+ btnClearQueue.addEventListener('click', async () => {
+ await clearAllQueuedSaves();
+ setStatus('Cleared offline save queue.');
+ });
+
  // Auto-Save Control Functions
  function updateAutoSaveUI() {
  if (autoSaveEnabled && autoSaveSlot) {
@@ -5475,10 +5730,16 @@
  autoSaveInProgress = true;
  const gameKey = getGameKey();
  setCloudSyncState('syncing', 'Auto-saving');
+ let stateBlob = null;
+ const fileName = `${gameKey}_${autoSaveSlot}_auto_${Date.now()}.state`;
 
  try {
  const stateResult = await emulator.saveState();
- const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
+ stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
+
+ if (!navigator.onLine) {
+ throw new TypeError('Offline');
+ }
 
  const form = new FormData();
  form.append('slot', `${autoSaveSlot}_auto`);
@@ -5486,7 +5747,7 @@
  form.append('password', autoSavePassword);
  form.append('gameKey', gameKey);
  form.append('note', 'Auto-Save');
- form.append('file', stateBlob, `${gameKey}_${autoSaveSlot}_auto_${Date.now()}.state`);
+ form.append('file', stateBlob, fileName);
 
  const res = await fetch(`${WORKER_URL}/save`, {
  method: 'POST',
@@ -5498,6 +5759,7 @@
  if (res.status === 401) {
  stopAutoSaveLoop();
  autoSavePassword = null;
+ throw new Error(data.error || 'Unauthorized');
  }
  throw new Error(data.error || `HTTP ${res.status}`);
  }
@@ -5509,9 +5771,24 @@
  } catch (err) {
  console.warn('Auto-save failed:', err);
  addDiagnosticsLog(`ERROR: Auto-save failed: ${err.message}`);
+ if (stateBlob && (!navigator.onLine || err instanceof TypeError)) {
+ await enqueueOfflineSave({
+ slot: `${autoSaveSlot}_auto`,
+ displaySlot: autoSaveSlot,
+ auto: true,
+ password: autoSavePassword,
+ gameKey,
+ note: 'Auto-Save',
+ fileName,
+ blob: stateBlob
+ });
+ setCloudSyncState('offline', 'Queued offline');
+ setStatus(`Offline: Auto-save (${autoSaveSlot}) queued for ${gameKey} and will sync when back online.`);
+ } else {
  setCloudSyncState(navigator.onLine ? 'error' : 'offline',
  navigator.onLine ? 'Sync error' : 'Offline');
  setStatus(`Auto-save failed: ${err.message}`);
+ }
  } finally {
  autoSaveInProgress = false;
  }
@@ -5540,7 +5817,7 @@
  runAutoSave();
  });
 
- // Manual Cloud Save via Cloudflare Worker Proxy
+ // Manual Cloud Save via Cloudflare Worker Proxy (with Offline IndexedDB Queue fallback)
  async function cloudSave(slot) {
  if (!emulator) return;
  const saveDetails = await promptSaveDetails(slot, false);
@@ -5551,19 +5828,25 @@
 
  const gameKey = getGameKey();
  const { password, note } = saveDetails;
+ let stateBlob = null;
+ const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
 
  try {
  setCloudSyncState('syncing', 'Uploading');
  setStatus(`Uploading ${gameKey} state for ${slot}...`);
  const stateResult = await emulator.saveState();
- const stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
+ stateBlob = stateResult instanceof Blob ? stateResult : stateResult.state;
+
+ if (!navigator.onLine) {
+ throw new TypeError('Offline');
+ }
 
  const form = new FormData();
  form.append('slot', slot);
  form.append('password', password);
  form.append('gameKey', gameKey);
  form.append('note', note);
- form.append('file', stateBlob, `${gameKey}_${slot}_${Date.now()}.state`);
+ form.append('file', stateBlob, fileName);
 
  const res = await fetch(`${WORKER_URL}/save`, {
  method: 'POST',
@@ -5587,9 +5870,27 @@
  setStatus(`Saved (${slot}) for ${gameKey}${noteSuffix} at ${formatDate(data.entry.updatedAt)}.`);
  } catch (err) {
  console.error(err);
+ if (stateBlob && (!navigator.onLine || err instanceof TypeError)) {
+ autoSaveSlot = slot;
+ autoSavePassword = password;
+ await enqueueOfflineSave({
+ slot,
+ displaySlot: slot,
+ auto: false,
+ password,
+ gameKey,
+ note,
+ fileName,
+ blob: stateBlob
+ });
+ setCloudSyncState('offline', 'Queued offline');
+ const noteSuffix = note ? ` ("${note}")` : '';
+ setStatus(`Offline: Saved (${slot})${noteSuffix} to Offline Queue — will upload automatically when back online.`);
+ } else {
  setCloudSyncState(navigator.onLine ? 'error' : 'offline',
  navigator.onLine ? 'Sync error' : 'Offline');
  setStatus(`Cloud save (${slot}) failed: ${err.message}`);
+ }
  }
  }
 
