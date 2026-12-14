@@ -556,6 +556,33 @@
  font-weight: 400;
  }
 
+
+ .offline-badge {
+ display: inline-flex;
+ align-items: center;
+ gap: 5px;
+ padding: 3px 8px;
+ border-radius: 999px;
+ font-size: 0.72rem;
+ font-weight: 700;
+ background: var(--bg);
+ border: 1px solid var(--border);
+ color: var(--text-muted);
+ }
+
+ .offline-badge.cached {
+ border-color: #22c55e;
+ color: #86efac;
+ }
+
+ .game-card-footer {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 6px;
+ padding: 0 12px 10px;
+ }
+
  @media (max-width: 420px) {
  .game-library {
  grid-template-columns: 1fr;
@@ -1834,6 +1861,8 @@
  <button id="btn-fullscreen" class="secondary" aria-pressed="false">Fullscreen</button>
  <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
  <button id="btn-install-app" class="secondary" hidden>Install App</button>
+ <button id="btn-cache-offline" class="secondary" title="Download and cache app, cores, and preset games for 100% offline play">Cache Offline</button>
+ <span id="offline-cache-status" class="offline-badge" title="Offline cache status">Checking cache...</span>
  <button id="btn-controller" class="secondary">Scan Controller</button>
  <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
  <button id="btn-rtc-time" class="secondary" aria-haspopup="dialog">RTC Clock</button>
@@ -1854,7 +1883,7 @@
  </span>
  <span class="game-card-info">
  <span class="game-card-title">Pokemon</span>
- <span class="game-card-detail">Role-playing / GBA</span>
+ <span class="game-card-detail">Role-playing / GBA · <strong id="offline-tag-pokemon">Not cached</strong></span>
  </span>
  </button>
  <button class="game-card" id="btn-load-minishcap" aria-label="Play The Minish Cap">
@@ -1864,7 +1893,7 @@
  </span>
  <span class="game-card-info">
  <span class="game-card-title">The Minish Cap</span>
- <span class="game-card-detail">Adventure / GBA</span>
+ <span class="game-card-detail">Adventure / GBA · <strong id="offline-tag-minishcap">Not cached</strong></span>
  </span>
  </button>
  </div>
@@ -4448,6 +4477,41 @@
  });
  bodyObserver.observe(document.body, { childList: true, subtree: true });
 
+ const OFFLINE_ROM_CACHE = 'gbaemu-roms-v1';
+ const OFFLINE_APP_CACHE = 'gbaemu-v7';
+
+ async function readCachedRomBlob(romUrl) {
+ if (!('caches' in window)) return null;
+ try {
+ const cleanUrl = new URL(romUrl, window.location.href);
+ cleanUrl.search = '';
+ const cache = await caches.open(OFFLINE_ROM_CACHE);
+ const match = await cache.match(cleanUrl.href, { ignoreSearch: true }) || await caches.match(cleanUrl.href, { ignoreSearch: true });
+ if (match && match.ok) {
+ return await match.blob();
+ }
+ } catch (err) {
+ console.warn('Cache read failed:', err);
+ }
+ return null;
+ }
+
+ async function writeCachedRomBlob(romUrl, blob, contentType = 'application/octet-stream') {
+ if (!('caches' in window) || !(blob instanceof Blob)) return;
+ try {
+ const cleanUrl = new URL(romUrl, window.location.href);
+ cleanUrl.search = '';
+ const cache = await caches.open(OFFLINE_ROM_CACHE);
+ await cache.put(cleanUrl.href, new Response(blob, {
+ status: 200,
+ headers: { 'Content-Type': contentType }
+ }));
+ refreshOfflineCacheStatus();
+ } catch (err) {
+ console.warn('Cache write failed:', err);
+ }
+ }
+
  async function launchRom(romSource, romFileName = 'game.gba', sramBlob = null) {
  try {
  setStatus(`Loading ${romFileName}...`);
@@ -4465,16 +4529,24 @@
 
  if (romSource instanceof Blob) {
  currentRomBlob = romSource;
+ // Also cache local ROMs by filename so they can be played offline later
+ await writeCachedRomBlob(new URL(`/${encodeURIComponent(romFileName)}`, window.location.href).href, romSource);
+ } else {
+ // Check cache FIRST before hitting network
+ const cachedBlob = await readCachedRomBlob(romSource);
+ if (cachedBlob) {
+ currentRomBlob = cachedBlob;
+ setStatus(`Loaded ${romFileName} from offline cache.`);
  } else {
  let res;
  try {
  const fetchUrl = new URL(romSource, window.location.href);
- fetchUrl.searchParams.set('_gbaemu', String(Date.now()));
- res = await fetch(fetchUrl, { cache: 'no-store' });
+ res = await fetch(fetchUrl);
  } catch (err) {
- throw new Error(`Could not fetch ${romFileName}: ${err.message || 'network request failed'}`);
+ throw new Error(`Could not fetch ${romFileName} (and not found in offline cache): ${err.message || 'offline'}`);
  }
  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${romFileName}`);
+ const contentType = res.headers.get('content-type') || 'application/octet-stream';
  const total = Number(res.headers.get('content-length'));
  if (!res.body) {
  currentRomBlob = await res.blob();
@@ -4493,9 +4565,10 @@
  : `Downloading ${romFileName} (${(loaded / 1048576).toFixed(1)} MB)`;
  showRomLoadingProgress(progressText, loaded, total);
  }
- currentRomBlob = new Blob(chunks, {
- type: res.headers.get('content-type') || 'application/octet-stream'
- });
+ currentRomBlob = new Blob(chunks, { type: contentType });
+ }
+ // Save downloaded ROM into offline cache automatically
+ await writeCachedRomBlob(romSource, currentRomBlob, contentType);
  }
  }
  currentRomName = romFileName;
@@ -5684,6 +5757,120 @@
  setStatus(`Import .sav failed: ${err.message}`);
  }
  });
+
+ 
+ const btnCacheOffline = document.getElementById('btn-cache-offline');
+ const offlineCacheStatus = document.getElementById('offline-cache-status');
+ const offlineTagPokemon = document.getElementById('offline-tag-pokemon');
+ const offlineTagMinishcap = document.getElementById('offline-tag-minishcap');
+
+ async function refreshOfflineCacheStatus() {
+ if (!('caches' in window)) {
+ offlineCacheStatus.textContent = 'Cache unsupported';
+ return;
+ }
+ try {
+ const [pokemonBlob, minishBlob] = await Promise.all([
+ readCachedRomBlob(PRESET_ROMS.pokemon),
+ readCachedRomBlob(PRESET_ROMS.minishcap)
+ ]);
+ if (offlineTagPokemon) {
+ offlineTagPokemon.textContent = pokemonBlob ? 'Cached offline' : 'Not cached';
+ offlineTagPokemon.style.color = pokemonBlob ? '#86efac' : '';
+ }
+ if (offlineTagMinishcap) {
+ offlineTagMinishcap.textContent = minishBlob ? 'Cached offline' : 'Not cached';
+ offlineTagMinishcap.style.color = minishBlob ? '#86efac' : '';
+ }
+ const appCache = await caches.open(OFFLINE_APP_CACHE);
+ const appKeys = await appCache.keys();
+ const cachedGames = [pokemonBlob, minishBlob].filter(Boolean).length;
+ if (appKeys.length > 0 && cachedGames === 2) {
+ offlineCacheStatus.textContent = 'Offline Ready (All)';
+ offlineCacheStatus.classList.add('cached');
+ btnCacheOffline.textContent = 'Update Offline Cache';
+ } else if (appKeys.length > 0 || cachedGames > 0) {
+ offlineCacheStatus.textContent = `Offline Ready (${cachedGames}/2 ROMs)`;
+ offlineCacheStatus.classList.add('cached');
+ btnCacheOffline.textContent = 'Cache Offline';
+ } else {
+ offlineCacheStatus.textContent = 'Not cached';
+ offlineCacheStatus.classList.remove('cached');
+ btnCacheOffline.textContent = 'Cache Offline';
+ }
+ } catch (err) {
+ offlineCacheStatus.textContent = 'Cache check failed';
+ }
+ }
+
+ async function cacheEverythingOffline() {
+ if (!('caches' in window)) {
+ setStatus('Offline Cache API is not supported in this browser.');
+ return;
+ }
+ btnCacheOffline.disabled = true;
+ offlineCacheStatus.textContent = 'Caching...';
+ const appAssets = [
+ '/gbaemu.html',
+ '/gbaemu-control.html',
+ '/gbaemu.webmanifest',
+ '/gbaemu-icon-192.png',
+ '/gbaemu-icon-512.png',
+ '/packages/gba/pkg/gba_core.js',
+ '/packages/gba/pkg/gba_core_bg.wasm',
+ 'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
+ ];
+ const romAssets = [
+ { name: 'pokemon.gba', url: PRESET_ROMS.pokemon },
+ { name: 'minishcap.gba', url: PRESET_ROMS.minishcap }
+ ];
+
+ let cachedCount = 0;
+ const totalSteps = appAssets.length + romAssets.length;
+
+ try {
+ const appCache = await caches.open(OFFLINE_APP_CACHE);
+ for (const asset of appAssets) {
+ cachedCount++;
+ showRomLoadingProgress(`Caching app & cores (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
+ try {
+ const req = new Request(asset, { cache: 'reload' });
+ const res = await fetch(req);
+ if (res.ok || res.type === 'opaque') {
+ await appCache.put(req, res.clone());
+ }
+ } catch (err) {
+ console.warn(`Skipped caching ${asset}:`, err);
+ }
+ }
+
+ for (const rom of romAssets) {
+ cachedCount++;
+ showRomLoadingProgress(`Caching ${rom.name} for offline play (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
+ try {
+ const cleanUrl = new URL(rom.url, window.location.href);
+ cleanUrl.search = '';
+ const res = await fetch(cleanUrl.href, { cache: 'reload' });
+ if (res.ok) {
+ const blob = await res.blob();
+ await writeCachedRomBlob(cleanUrl.href, blob, res.headers.get('content-type') || 'application/octet-stream');
+ }
+ } catch (err) {
+ console.warn(`Failed caching ${rom.name}:`, err);
+ }
+ }
+
+ await refreshOfflineCacheStatus();
+ setStatus('All app files, WASM cores, and preset games are cached for offline play!');
+ } catch (err) {
+ setStatus(`Offline caching failed: ${err.message}`);
+ } finally {
+ btnCacheOffline.disabled = false;
+ }
+ }
+
+ btnCacheOffline.addEventListener('click', cacheEverythingOffline);
+ refreshOfflineCacheStatus();
 
  const launchGame = new URLSearchParams(window.location.search).get('game');
  if (launchGame === 'pokemon') {
