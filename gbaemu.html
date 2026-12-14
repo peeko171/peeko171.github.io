@@ -1717,6 +1717,7 @@
       max-height: 360px;
       aspect-ratio: 3 / 2;
       object-fit: contain;
+      image-rendering: pixelated;
       background: #000;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -1926,7 +1927,6 @@
           <div class="rtc-hotseat-actions">
             <button id="rtc-handover-btn" class="secondary small-btn" type="button">Hand Over Controls</button>
             <button id="rtc-takeback-btn" class="danger small-btn" type="button" hidden>Take Back Controls</button>
-            <button id="rtc-yield-btn" class="secondary small-btn" type="button" hidden>Return Controls</button>
           </div>
         </div>
         <div id="rtc-chat-messages" role="log" aria-live="polite">
@@ -1943,6 +1943,11 @@
           <div class="panel-title">Spectator Streaming · Direct P2P</div>
           <div class="row">
             <button id="spectator-start" class="secondary" type="button">Start Spectator Stream</button>
+            <select id="spectator-quality" aria-label="Spectator stream quality">
+              <option value="crisp60" selected>60 FPS · Crisp</option>
+              <option value="smooth30">30 FPS · Balanced</option>
+              <option value="saver15">15 FPS · Data Saver</option>
+            </select>
             <span id="spectator-host-status" class="spectator-status">Not streaming</span>
           </div>
           <div class="row" id="spectator-host-code-row" hidden>
@@ -2189,10 +2194,8 @@
 
     // Hot-Seat / Pass-the-Controller state
     let hotseatDelegatedToPeer = false; // Local host handed control to peer
-    let hotseatControllingPeer = false; // Local user is controlling peer's emulator
     let localActionBits = 0;            // Local virtual gamepad bitmask (all inputs combined)
     let remoteReceivedActionBits = 0;   // Latest bitmask received from peer
-    let lastSentHotseatBits = -1;
 
     function renderRtcIdleCountdown() {
       const remaining = Math.max(0, rtcIdleDeadline - Date.now());
@@ -2249,7 +2252,6 @@
     const rtcHotseatStatus = document.getElementById('rtc-hotseat-status');
     const rtcHandoverBtn = document.getElementById('rtc-handover-btn');
     const rtcTakebackBtn = document.getElementById('rtc-takeback-btn');
-    const rtcYieldBtn = document.getElementById('rtc-yield-btn');
     const hotseatBadge = document.getElementById('hotseat-badge');
 
     function setRtcStatus(message, connected = false) {
@@ -2349,7 +2351,6 @@
 
       if (normalized === '/takeback') {
         if (hotseatDelegatedToPeer) takeBackControlsFromPeer(true);
-        else if (hotseatControllingPeer) yieldControlsToHost(true);
         return true;
       }
 
@@ -2408,44 +2409,25 @@
       const connected = isRtcChatOpen();
       rtcHotseatBar.hidden = !connected;
       if (!connected) {
-        hotseatBadge.classList.remove('visible', 'sending');
+        hotseatBadge.classList.remove('visible');
         return;
       }
 
-      rtcHotseatStatus.classList.remove('active', 'controlling');
-      hotseatBadge.classList.remove('visible', 'sending');
+      rtcHotseatStatus.classList.remove('active');
+      hotseatBadge.classList.remove('visible');
 
-      if (hotseatDelegatedToPeer && hotseatControllingPeer) {
-        rtcHotseatStatus.textContent = 'Hot-Seat: Swapped controls with peer';
+      if (hotseatDelegatedToPeer) {
+        rtcHotseatStatus.textContent = 'Hot-Seat: Remote controller active';
         rtcHotseatStatus.classList.add('active');
         rtcHandoverBtn.hidden = true;
         rtcTakebackBtn.hidden = false;
-        rtcYieldBtn.hidden = false;
         hotseatBadge.textContent = 'P2 Control Active';
         hotseatBadge.classList.add('visible');
-      } else if (hotseatDelegatedToPeer) {
-        rtcHotseatStatus.textContent = 'Hot-Seat: Peer is controlling your game';
-        rtcHotseatStatus.classList.add('active');
-        rtcHandoverBtn.hidden = true;
-        rtcTakebackBtn.hidden = false;
-        rtcYieldBtn.hidden = true;
-        hotseatBadge.textContent = 'P2 Control Active';
-        hotseatBadge.classList.add('visible');
-      } else if (hotseatControllingPeer) {
-        rtcHotseatStatus.textContent = "Hot-Seat: Your inputs control peer's game";
-        rtcHotseatStatus.classList.add('controlling');
-        rtcHandoverBtn.hidden = false;
-        rtcHandoverBtn.disabled = !emulator;
-        rtcTakebackBtn.hidden = true;
-        rtcYieldBtn.hidden = false;
-        hotseatBadge.textContent = 'Controlling Peer';
-        hotseatBadge.classList.add('visible', 'sending');
       } else {
         rtcHotseatStatus.textContent = 'Hot-Seat: Local controls active';
         rtcHandoverBtn.hidden = false;
         rtcHandoverBtn.disabled = !emulator;
         rtcTakebackBtn.hidden = true;
-        rtcYieldBtn.hidden = true;
       }
     }
 
@@ -2477,13 +2459,6 @@
       });
       localActionBits = bits;
 
-      if (hotseatControllingPeer && isRtcChatOpen()) {
-        if (localActionBits !== lastSentHotseatBits) {
-          lastSentHotseatBits = localActionBits;
-          sendRtcControlPacket({ type: 'hotseat-input', bits: localActionBits });
-        }
-      }
-
       if (!hotseatDelegatedToPeer) {
         rustGbaKeyBits = localActionBits;
       }
@@ -2502,8 +2477,8 @@
         type: 'hotseat-grant',
         username: rtcUsernameInput.value.trim().slice(0, 20) || 'Peer'
       });
-      appendRtcMessage('You handed over game controls to your peer.', true, Date.now(), 'Hot-Seat');
-      setStatus('Hot-Seat: Peer now has controller access.');
+      appendRtcMessage('You handed over game controls to the remote controller.', true, Date.now(), 'Hot-Seat');
+      setStatus('Hot-Seat: Remote controller now has access.');
     }
 
     function takeBackControlsFromPeer(notifyPeer = true) {
@@ -2518,25 +2493,10 @@
       setStatus('Hot-Seat: Local controls restored.');
     }
 
-    function yieldControlsToHost(notifyPeer = true) {
-      if (hotseatControllingPeer && isRtcChatOpen() && notifyPeer) {
-        sendRtcControlPacket({ type: 'hotseat-input', bits: 0 });
-        sendRtcControlPacket({ type: 'hotseat-yield' });
-        appendRtcMessage('You returned controls to your peer.', true, Date.now(), 'Hot-Seat');
-      }
-      hotseatControllingPeer = false;
-      lastSentHotseatBits = -1;
-      syncLocalInputState();
-      updateHotseatUI();
-    }
-
     function resetHotseatState() {
       if (hotseatDelegatedToPeer) takeBackControlsFromPeer(false);
-      if (hotseatControllingPeer) yieldControlsToHost(false);
       hotseatDelegatedToPeer = false;
-      hotseatControllingPeer = false;
       remoteReceivedActionBits = 0;
-      lastSentHotseatBits = -1;
       updateHotseatUI();
     }
 
@@ -2547,15 +2507,10 @@
       rustGbaPressedCodes.clear();
       localActionBits = 0;
       if (!hotseatDelegatedToPeer) rustGbaKeyBits = 0;
-      if (hotseatControllingPeer && isRtcChatOpen() && lastSentHotseatBits !== 0) {
-        lastSentHotseatBits = 0;
-        sendRtcControlPacket({ type: 'hotseat-input', bits: 0 });
-      }
     }
 
     rtcHandoverBtn.addEventListener('click', handOverControlsToPeer);
     rtcTakebackBtn.addEventListener('click', () => takeBackControlsFromPeer(true));
-    rtcYieldBtn.addEventListener('click', () => yieldControlsToHost(true));
 
     function setRtcLinkStatus(message, connected = false) {
       rtcLinkStatus.textContent = message;
@@ -2879,28 +2834,7 @@
             }
             return;
           }
-          if (packet?.type === 'hotseat-grant') {
-            hotseatControllingPeer = true;
-            lastSentHotseatBits = -1;
-            syncLocalInputState();
-            updateHotseatUI();
-            const name = typeof packet.username === 'string'
-              ? packet.username.trim().slice(0, 20)
-              : 'Peer';
-            appendRtcMessage(`${name || 'Peer'} handed over game controls to you!`, false, Date.now(), 'Hot-Seat');
-            setStatus("Hot-Seat: Your controller/keyboard now drives peer's game.");
-            resetRtcIdleTimer();
-            return;
-          }
-          if (packet?.type === 'hotseat-revoke') {
-            hotseatControllingPeer = false;
-            lastSentHotseatBits = -1;
-            syncLocalInputState();
-            updateHotseatUI();
-            appendRtcMessage('Peer took back game controls.', false, Date.now(), 'Hot-Seat');
-            setStatus('Hot-Seat: Peer took back controls.');
-            return;
-          }
+
           if (packet?.type === 'hotseat-yield') {
             if (hotseatDelegatedToPeer) {
               takeBackControlsFromPeer(false);
@@ -3826,7 +3760,7 @@
         ['Controllers', String(gamepads.length)],
         ['Active controller', activeControllerIndex !== null ? `Index ${activeControllerIndex}` : 'None'],
         ['Mapped input', yesNo(Boolean(activeControllerMapping))],
-        ['Hot-seat status', hotseatDelegatedToPeer ? 'Delegated to peer' : hotseatControllingPeer ? 'Controlling peer' : 'Local'],
+        ['Hot-seat status', hotseatDelegatedToPeer ? 'Delegated to remote controller' : 'Local'],
         ['Storage', storageInfo],
         ['Auto-save', autoSaveEnabled ? `On (${autoSaveSlot})` : 'Off']
       ];
@@ -5459,6 +5393,7 @@
       { urls: 'stun:stun.l.google.com:19302' }
     ];
     const spectatorStartButton = document.getElementById('spectator-start');
+    const spectatorQualitySelect = document.getElementById('spectator-quality');
     const spectatorStopButton = document.getElementById('spectator-stop');
     const spectatorCopyButton = document.getElementById('spectator-copy-code');
     const spectatorHostCodeRow = document.getElementById('spectator-host-code-row');
@@ -5473,7 +5408,96 @@
     let spectatorHostSocket = null;
     let spectatorHostCodeValue = null;
     let spectatorCaptureStream = null;
+    let spectatorHdCanvas = null;
+    let spectatorHdTimerId = null;
     let spectatorHostPeers = new Map();
+
+    const SPECTATOR_QUALITY_PRESETS = {
+      crisp60: { fps: 60, scale: 3, maxBitrate: 3_500_000, label: '60 FPS · Crisp' },
+      smooth30: { fps: 30, scale: 2, maxBitrate: 1_800_000, label: '30 FPS · Balanced' },
+      saver15: { fps: 15, scale: 1, maxBitrate: 750_000, label: '15 FPS · Data Saver' }
+    };
+
+    function getSpectatorQualityPreset() {
+      return SPECTATOR_QUALITY_PRESETS[spectatorQualitySelect?.value] || SPECTATOR_QUALITY_PRESETS.crisp60;
+    }
+
+    function stopSpectatorCapturePipeline() {
+      if (spectatorHdTimerId !== null) {
+        cancelAnimationFrame(spectatorHdTimerId);
+        spectatorHdTimerId = null;
+      }
+      if (spectatorCaptureStream) {
+        for (const track of spectatorCaptureStream.getTracks()) track.stop();
+        spectatorCaptureStream = null;
+      }
+      spectatorHdCanvas = null;
+    }
+
+    function buildSpectatorCaptureStream(sourceCanvas) {
+      stopSpectatorCapturePipeline();
+      const preset = getSpectatorQualityPreset();
+      const baseW = sourceCanvas.width || 240;
+      const baseH = sourceCanvas.height || 160;
+      const targetW = baseW * preset.scale;
+      const targetH = baseH * preset.scale;
+
+      // Render an integer-scaled nearest-neighbor HD canvas so WebRTC encoders
+      // preserve sharp pixel edges instead of blurring 240x160 macroblocks.
+      const hdCanvas = document.createElement('canvas');
+      hdCanvas.width = targetW;
+      hdCanvas.height = targetH;
+      const hdCtx = hdCanvas.getContext('2d', { alpha: false });
+      hdCtx.imageSmoothingEnabled = false;
+      spectatorHdCanvas = hdCanvas;
+
+      const stream = hdCanvas.captureStream(preset.fps);
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack && 'contentHint' in videoTrack) {
+        videoTrack.contentHint = 'detail';
+      }
+
+      let lastDraw = 0;
+      const frameInterval = 1000 / preset.fps;
+      function blitFrame(now) {
+        if (!spectatorHdCanvas) return;
+        if (now - lastDraw >= frameInterval - 2) {
+          lastDraw = now;
+          if (hdCanvas.width !== (sourceCanvas.width || 240) * preset.scale ||
+              hdCanvas.height !== (sourceCanvas.height || 160) * preset.scale) {
+            hdCanvas.width = (sourceCanvas.width || 240) * preset.scale;
+            hdCanvas.height = (sourceCanvas.height || 160) * preset.scale;
+            hdCtx.imageSmoothingEnabled = false;
+          }
+          hdCtx.drawImage(sourceCanvas, 0, 0, hdCanvas.width, hdCanvas.height);
+        }
+        spectatorHdTimerId = requestAnimationFrame(blitFrame);
+      }
+      spectatorHdTimerId = requestAnimationFrame(blitFrame);
+
+      spectatorCaptureStream = stream;
+      return stream;
+    }
+
+    async function applySpectatorSenderQuality(pc) {
+      const preset = getSpectatorQualityPreset();
+      for (const sender of pc.getSenders()) {
+        if (sender.track?.kind !== 'video') continue;
+        try {
+          const params = sender.getParameters();
+          if (!params.encodings || !params.encodings.length) {
+            params.encodings = [{}];
+          }
+          params.encodings[0].maxBitrate = preset.maxBitrate;
+          params.encodings[0].maxFramerate = preset.fps;
+          params.encodings[0].scaleResolutionDownBy = 1.0;
+          params.degradationPreference = 'maintain-resolution';
+          await sender.setParameters(params);
+        } catch (err) {
+          console.warn('Could not tune spectator sender parameters:', err);
+        }
+      }
+    }
     let spectatorHostKeepaliveId = null;
     let spectatorViewerSocket = null;
     let spectatorViewerPeer = null;
@@ -5520,6 +5544,7 @@
       for (const track of spectatorCaptureStream.getVideoTracks()) {
         pc.addTrack(track, spectatorCaptureStream);
       }
+      applySpectatorSenderQuality(pc);
 
       pc.addEventListener('icecandidate', (event) => {
         if (spectatorHostSocket?.readyState === WebSocket.OPEN) {
@@ -5627,7 +5652,7 @@
         spectatorHostCodeValue = result.code;
         spectatorHostCode.textContent = result.code;
         spectatorHostCodeRow.hidden = false;
-        spectatorCaptureStream = canvas.captureStream(30);
+        buildSpectatorCaptureStream(canvas);
 
         const socket = new WebSocket(
           `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/spectator/rooms/${result.code}?role=host`
@@ -5659,10 +5684,7 @@
           }
           for (const entry of spectatorHostPeers.values()) entry.pc.close();
           spectatorHostPeers.clear();
-          if (spectatorCaptureStream) {
-            for (const track of spectatorCaptureStream.getTracks()) track.stop();
-          }
-          spectatorCaptureStream = null;
+          stopSpectatorCapturePipeline();
           spectatorHostCodeValue = null;
           spectatorHostCodeRow.hidden = true;
           spectatorStartButton.hidden = false;
@@ -5686,10 +5708,7 @@
       }
       for (const entry of spectatorHostPeers.values()) entry.pc.close();
       spectatorHostPeers.clear();
-      if (spectatorCaptureStream) {
-        for (const track of spectatorCaptureStream.getTracks()) track.stop();
-      }
-      spectatorCaptureStream = null;
+      stopSpectatorCapturePipeline();
       spectatorHostSocket = null;
       if (spectatorHostKeepaliveId !== null) {
         clearInterval(spectatorHostKeepaliveId);
@@ -5760,6 +5779,9 @@
       spectatorViewerPeer = pc;
 
       pc.addEventListener('track', (event) => {
+        if (event.receiver && 'playoutDelayHint' in event.receiver) {
+          event.receiver.playoutDelayHint = 0.05;
+        }
         const stream = event.streams?.[0] || new MediaStream([event.track]);
         spectatorVideo.srcObject = stream;
         spectatorVideo.hidden = false;
@@ -5838,6 +5860,24 @@
       spectatorWatchButton.disabled = false;
       if (sendLeave) setSpectatorViewerStatus('Stopped watching.');
     }
+
+    spectatorQualitySelect?.addEventListener('change', async () => {
+      if (!spectatorCaptureStream || !spectatorHostPeers.size) return;
+      const canvas = document.querySelector('#screen-container canvas');
+      if (!canvas) return;
+      const newStream = buildSpectatorCaptureStream(canvas);
+      const newTrack = newStream.getVideoTracks()[0];
+      if (!newTrack) return;
+      for (const entry of spectatorHostPeers.values()) {
+        for (const sender of entry.pc.getSenders()) {
+          if (sender.track?.kind === 'video') {
+            await sender.replaceTrack(newTrack).catch(() => {});
+          }
+        }
+        await applySpectatorSenderQuality(entry.pc);
+      }
+      setSpectatorHostStatus(`Streaming (${getSpectatorQualityPreset().label}) · ${spectatorHostPeers.size} viewer(s)`);
+    });
 
     spectatorStartButton.addEventListener('click', startSpectatorStream);
     spectatorStopButton.addEventListener('click', stopSpectatorStream);
