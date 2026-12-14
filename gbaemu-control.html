@@ -1,1077 +1,1118 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Remote GBA Controller</title>
-  <meta name="theme-color" content="#18181b" />
-  <style>
-    :root {
-      --bg: #18181b;
-      --surface: #27272a;
-      --surface-hover: #3f3f46;
-      --border: #3f3f46;
-      --text: #f4f4f5;
-      --text-muted: #a1a1aa;
-      --accent: #7c3aed;
-      --accent-hover: #6d28d9;
-      --danger: #dc2626;
-      --success: #16a34a;
-    }
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+ <title>Remote GBA Controller</title>
+ <meta name="theme-color" content="#18181b" />
+ <style>
+ :root {
+ --bg: #18181b;
+ --surface: #27272a;
+ --surface-hover: #3f3f46;
+ --border: #3f3f46;
+ --text: #f4f4f5;
+ --text-muted: #a1a1aa;
+ --accent: #7c3aed;
+ --accent-hover: #6d28d9;
+ --danger: #dc2626;
+ --success: #16a34a;
+ }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+ * {
+ box-sizing: border-box;
+ margin: 0;
+ padding: 0;
+ }
 
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      min-height: 100vh;
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      padding:
-        max(12px, env(safe-area-inset-top))
-        max(12px, env(safe-area-inset-right))
-        max(12px, env(safe-area-inset-bottom))
-        max(12px, env(safe-area-inset-left));
-      gap: 10px;
-      overscroll-behavior: none;
-    }
+ body {
+ background: var(--bg);
+ color: var(--text);
+ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+ min-height: 100vh;
+ min-height: 100dvh;
+ display: flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: flex-start;
+ padding:
+ max(12px, env(safe-area-inset-top))
+ max(12px, env(safe-area-inset-right))
+ max(12px, env(safe-area-inset-bottom))
+ max(12px, env(safe-area-inset-left));
+ gap: 10px;
+ overscroll-behavior: none;
+ }
 
-    header {
-      width: 100%;
-      max-width: 540px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
+ header {
+ width: 100%;
+ max-width: 540px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 10px;
+ }
 
-    h1 {
-      font-size: 1.15rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
+ h1 {
+ font-size: 1.15rem;
+ font-weight: 700;
+ letter-spacing: -0.02em;
+ }
 
-    .pill {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
+ .pill {
+ font-size: 0.75rem;
+ font-weight: 700;
+ padding: 4px 10px;
+ border-radius: 999px;
+ background: var(--surface);
+ border: 1px solid var(--border);
+ color: var(--text-muted);
+ white-space: nowrap;
+ }
 
-    .pill.connected {
-      border-color: #22c55e;
-      color: #86efac;
-    }
+ .pill.connected {
+ border-color: #22c55e;
+ color: #86efac;
+ }
 
-    .pill.active {
-      background: var(--success);
-      border-color: var(--success);
-      color: #fff;
-    }
+ .pill.active {
+ background: var(--success);
+ border-color: var(--success);
+ color: #fff;
+ }
 
-    .panel {
-      width: 100%;
-      max-width: 540px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
+ .panel {
+ width: 100%;
+ max-width: 540px;
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: 12px;
+ padding: 12px;
+ display: flex;
+ flex-direction: column;
+ gap: 9px;
+ }
 
-    .panel-title {
-      font-size: 0.76rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-    }
+ .panel-title {
+ font-size: 0.76rem;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.05em;
+ color: var(--text-muted);
+ }
 
-    .row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
+ .row {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px;
+ align-items: center;
+ }
 
-    input[type="text"] {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-size: 0.9rem;
-      outline: none;
-    }
+ input[type="text"] {
+ background: var(--bg);
+ color: var(--text);
+ border: 1px solid var(--border);
+ border-radius: 8px;
+ padding: 8px 10px;
+ font-size: 0.9rem;
+ outline: none;
+ }
 
-    input[type="text"]:focus {
-      border-color: var(--accent);
-    }
+ input[type="text"]:focus {
+ border-color: var(--accent);
+ }
 
-    #username-input {
-      flex: 1;
-      min-width: 110px;
-    }
+ #username-input {
+ flex: 1;
+ min-width: 110px;
+ }
 
-    #room-code-input,
-    #spectator-join-code {
-      width: 104px;
-      text-align: center;
-      text-transform: uppercase;
-      letter-spacing: 0.14em;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-weight: 800;
-    }
+ #room-code-input,
+ #spectator-join-code {
+ width: 104px;
+ text-align: center;
+ text-transform: uppercase;
+ letter-spacing: 0.14em;
+ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+ font-weight: 800;
+ }
 
-    button {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 13px;
-      font-size: 0.88rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.12s ease, transform 0.06s ease, opacity 0.12s ease;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      user-select: none;
-      -webkit-user-select: none;
-    }
+ button {
+ background: var(--accent);
+ color: #fff;
+ border: none;
+ border-radius: 8px;
+ padding: 8px 13px;
+ font-size: 0.88rem;
+ font-weight: 600;
+ cursor: pointer;
+ transition: background 0.12s ease, transform 0.06s ease, opacity 0.12s ease;
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 6px;
+ user-select: none;
+ -webkit-user-select: none;
+ }
 
-    button:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
+ button:hover:not(:disabled) {
+ background: var(--accent-hover);
+ }
 
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+ button:disabled {
+ opacity: 0.45;
+ cursor: not-allowed;
+ }
 
-    button.secondary {
-      background: #3f3f46;
-    }
+ button.secondary {
+ background: #3f3f46;
+ }
 
-    button.secondary:hover:not(:disabled) {
-      background: #52525b;
-    }
+ button.secondary:hover:not(:disabled) {
+ background: #52525b;
+ }
 
-    button.danger {
-      background: var(--danger);
-    }
+ button.danger {
+ background: var(--danger);
+ }
 
-    button.danger:hover:not(:disabled) {
-      background: #b91c1c;
-    }
+ button.danger:hover:not(:disabled) {
+ background: #b91c1c;
+ }
 
-    button.small-btn {
-      padding: 6px 10px;
-      font-size: 0.78rem;
-    }
+ button.small-btn {
+ padding: 6px 10px;
+ font-size: 0.78rem;
+ }
 
-    .status-text {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      line-height: 1.35;
-      overflow-wrap: anywhere;
-    }
+ .status-text {
+ font-size: 0.82rem;
+ color: var(--text-muted);
+ line-height: 1.35;
+ overflow-wrap: anywhere;
+ }
 
-    .status-text.ok {
-      color: #86efac;
-    }
+ .status-text.ok {
+ color: #86efac;
+ }
 
-    .status-text.warn {
-      color: #fca5a5;
-    }
+ .status-text.warn {
+ color: #fca5a5;
+ }
 
-    /* Direct P2P Spectator Stream Viewport (matching host spectator player) */
-    #spectator-video {
-      display: block;
-      width: 100%;
-      max-height: 360px;
-      aspect-ratio: 3 / 2;
-      object-fit: contain;
-      image-rendering: pixelated;
-      background: #000;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-    }
+ /* Direct P2P Spectator Stream Viewport (matching host spectator player) */
+ #spectator-video {
+ display: block;
+ width: 100%;
+ max-height: 360px;
+ aspect-ratio: 3 / 2;
+ object-fit: contain;
+ image-rendering: pixelated;
+ background: #000;
+ border: 1px solid var(--border);
+ border-radius: 8px;
+ }
 
-    #spectator-video[hidden],
-    #spectator-stop-watching[hidden] {
-      display: none;
-    }
+ #spectator-video[hidden],
+ #spectator-stop-watching[hidden] {
+ display: none;
+ }
 
-    /* Controller Pad */
-    .controller-deck {
-      width: 100%;
-      max-width: 540px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-    }
+ /* Controller Pad */
+ .controller-deck {
+ width: 100%;
+ max-width: 540px;
+ background: var(--surface);
+ border: 1px solid var(--border);
+ border-radius: 16px;
+ padding: 14px;
+ display: flex;
+ flex-direction: column;
+ gap: 14px;
+ touch-action: none;
+ user-select: none;
+ -webkit-user-select: none;
+ -webkit-touch-callout: none;
+ }
 
-    .controller-deck.locked {
-      opacity: 0.55;
-    }
+ .controller-deck.locked {
+ opacity: 0.55;
+ }
 
-    .shoulders {
-      display: flex;
-      justify-content: space-between;
-      gap: 16px;
-    }
+ .shoulders {
+ display: flex;
+ justify-content: space-between;
+ gap: 16px;
+ }
 
-    .shoulders button {
-      flex: 1;
-      max-width: 140px;
-      min-height: 42px;
-      background: #3f3f46;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      font-weight: 800;
-    }
+ .shoulders button {
+ flex: 1;
+ max-width: 140px;
+ min-height: 42px;
+ background: #3f3f46;
+ border-radius: 10px;
+ font-size: 0.95rem;
+ font-weight: 800;
+ }
 
-    .main-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 16px;
-      padding: 2px;
-    }
+ .main-controls {
+ display: flex;
+ justify-content: space-between;
+ align-items: center;
+ gap: 16px;
+ padding: 2px;
+ }
 
-    .dpad {
-      display: grid;
-      grid-template-columns: repeat(3, 54px);
-      grid-template-rows: repeat(3, 54px);
-      gap: 4px;
-    }
+ .dpad {
+ display: grid;
+ grid-template-columns: repeat(3, 54px);
+ grid-template-rows: repeat(3, 54px);
+ gap: 4px;
+ }
 
-    .dpad button {
-      background: #3f3f46;
-      border-radius: 10px;
-      font-size: 1.15rem;
-      font-weight: 800;
-      padding: 0;
-      touch-action: none;
-    }
+ .dpad button {
+ background: #3f3f46;
+ border-radius: 10px;
+ font-size: 1.15rem;
+ font-weight: 800;
+ padding: 0;
+ touch-action: none;
+ }
 
-    .dpad-center {
-      background: #2e2e33;
-      border-radius: 8px;
-    }
+ .dpad-center {
+ background: #2e2e33;
+ border-radius: 8px;
+ }
 
-    .ab-cluster {
-      display: flex;
-      gap: 14px;
-      align-items: center;
-      transform: rotate(-12deg);
-      padding-right: 4px;
-    }
+ .ab-cluster {
+ display: flex;
+ gap: 14px;
+ align-items: center;
+ transform: rotate(-12deg);
+ padding-right: 4px;
+ }
 
-    .ab-cluster button {
-      width: 66px;
-      height: 66px;
-      border-radius: 50%;
-      background: #3f3f46;
-      font-size: 1.2rem;
-      font-weight: 800;
-      padding: 0;
-      touch-action: none;
-      box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.35);
-    }
+ .ab-cluster button {
+ width: 66px;
+ height: 66px;
+ border-radius: 50%;
+ background: #3f3f46;
+ font-size: 1.2rem;
+ font-weight: 800;
+ padding: 0;
+ touch-action: none;
+ box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.35);
+ }
 
-    .meta-cluster {
-      display: flex;
-      justify-content: center;
-      gap: 16px;
-    }
+ .meta-cluster {
+ display: flex;
+ justify-content: center;
+ gap: 16px;
+ }
 
-    .meta-cluster button {
-      background: #3f3f46;
-      min-width: 94px;
-      min-height: 40px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      touch-action: none;
-    }
+ .meta-cluster button {
+ background: #3f3f46;
+ min-width: 94px;
+ min-height: 40px;
+ border-radius: 999px;
+ font-size: 0.8rem;
+ font-weight: 700;
+ letter-spacing: 0.04em;
+ touch-action: none;
+ }
 
-    .controller-deck button.pressed {
-      background: var(--accent) !important;
-      color: #fff !important;
-      transform: scale(0.94);
-    }
+ .controller-deck button.pressed {
+ background: var(--accent) !important;
+ color: #fff !important;
+ transform: scale(0.94);
+ }
 
-    .footer-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 0.78rem;
-      color: var(--text-muted);
-    }
+ .footer-bar {
+ display: flex;
+ flex-wrap: wrap;
+ align-items: center;
+ justify-content: space-between;
+ gap: 8px;
+ font-size: 0.78rem;
+ color: var(--text-muted);
+ }
 
-    .kbd-hint {
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
+ .kbd-hint {
+ font-size: 0.75rem;
+ color: var(--text-muted);
+ line-height: 1.4;
+ }
 
-    kbd {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 1px 5px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.72rem;
-      color: var(--text);
-    }
+ kbd {
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: 4px;
+ padding: 1px 5px;
+ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+ font-size: 0.72rem;
+ color: var(--text);
+ }
 
-    @media (max-width: 420px) {
-      .dpad {
-        grid-template-columns: repeat(3, 48px);
-        grid-template-rows: repeat(3, 48px);
-      }
-      .ab-cluster button {
-        width: 58px;
-        height: 58px;
-      }
-    }
-  </style>
+ @media (max-width: 420px) {
+ .dpad {
+ grid-template-columns: repeat(3, 48px);
+ grid-template-rows: repeat(3, 48px);
+ }
+ .ab-cluster button {
+ width: 58px;
+ height: 58px;
+ }
+ }
+ </style>
 </head>
 <body>
-  <header>
-    <h1>Remote GBA Controller</h1>
-    <span id="control-pill" class="pill">Disconnected</span>
-  </header>
-
-  <section class="panel" aria-label="Room Connection">
-    <div class="panel-title">1. Connect to Host Room (Controls)</div>
-    <div class="row">
-      <input id="username-input" type="text" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
-      <input id="room-code-input" type="text" maxlength="6" placeholder="ABC234" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
-      <button id="join-btn" type="button">Join Room</button>
-      <button id="leave-btn" class="secondary" type="button" hidden>Leave</button>
-    </div>
-    <div id="status-line" class="status-text">
-      Enter the 6-character Room Chat code from the host emulator and click <strong>Join Room</strong>.
-    </div>
-    <div class="footer-bar">
-      <span id="gamepad-status">No USB/Bluetooth gamepad</span>
-      <div class="row">
-        <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls</button>
-        <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Direct P2P Spectator Stream (identical pipeline to host spectator stream) -->
-  <section class="panel" aria-label="Spectator Stream">
-    <div class="panel-title">2. Spectator Streaming · Direct P2P</div>
-    <div class="row">
-      <input id="spectator-join-code" type="text" maxlength="6" autocomplete="off"
-        spellcheck="false" placeholder="ABC234" aria-label="Spectator code" />
-      <button id="spectator-watch" class="secondary" type="button">Watch</button>
-      <button id="spectator-stop-watching" class="secondary" type="button" hidden>Stop Watching</button>
-    </div>
-    <video id="spectator-video" playsinline autoplay muted controls hidden></video>
-    <div id="spectator-viewer-status" class="status-text" role="status" aria-live="polite">
-      Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is peer-to-peer (STUN only; TURN relay is disabled).
-    </div>
-  </section>
-
-  <main id="controller-deck" class="controller-deck locked" aria-label="Remote Gamepad">
-    <div class="shoulders">
-      <button type="button" data-action="L">L</button>
-      <button type="button" data-action="R">R</button>
-    </div>
-
-    <div class="main-controls">
-      <div class="dpad" aria-label="Directional Pad">
-        <div></div>
-        <button type="button" data-action="Up" aria-label="Up">▲</button>
-        <div></div>
-        <button type="button" data-action="Left" aria-label="Left">◀</button>
-        <div class="dpad-center" aria-hidden="true"></div>
-        <button type="button" data-action="Right" aria-label="Right">▶</button>
-        <div></div>
-        <button type="button" data-action="Down" aria-label="Down">▼</button>
-        <div></div>
-      </div>
-
-      <div class="ab-cluster" aria-label="Action Buttons">
-        <button type="button" data-action="B">B</button>
-        <button type="button" data-action="A">A</button>
-      </div>
-    </div>
-
-    <div class="meta-cluster">
-      <button type="button" data-action="Select">SELECT</button>
-      <button type="button" data-action="Start">START</button>
-    </div>
-
-    <div class="kbd-hint">
-      Keyboard: <kbd>Arrows</kbd> D-Pad · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>A</kbd> L · <kbd>S</kbd> R · <kbd>Enter</kbd> Start · <kbd>Shift</kbd> Select. Standard USB/Bluetooth gamepads also work automatically.
-    </div>
-  </main>
-
-  <script>
-    const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
-    const RTC_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
-
-    const ACTION_BITS = {
-      A: 1 << 0,
-      B: 1 << 1,
-      Select: 1 << 2,
-      Start: 1 << 3,
-      Right: 1 << 4,
-      Left: 1 << 5,
-      Up: 1 << 6,
-      Down: 1 << 7,
-      R: 1 << 8,
-      L: 1 << 9
-    };
-
-    const KEY_TO_ACTION = {
-      ArrowUp: 'Up',
-      ArrowDown: 'Down',
-      ArrowLeft: 'Left',
-      ArrowRight: 'Right',
-      KeyX: 'A',
-      KeyZ: 'B',
-      KeyA: 'L',
-      KeyS: 'R',
-      ShiftLeft: 'Select',
-      ShiftRight: 'Select',
-      Enter: 'Start'
-    };
-
-    const usernameInput = document.getElementById('username-input');
-    const roomCodeInput = document.getElementById('room-code-input');
-    const joinBtn = document.getElementById('join-btn');
-    const leaveBtn = document.getElementById('leave-btn');
-    const statusLine = document.getElementById('status-line');
-    const controlPill = document.getElementById('control-pill');
-    const controllerDeck = document.getElementById('controller-deck');
-    const returnControlsBtn = document.getElementById('return-controls-btn');
-    const pingBtn = document.getElementById('ping-btn');
-    const gamepadStatus = document.getElementById('gamepad-status');
-
-    usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
-
-    const params = new URLSearchParams(window.location.search);
-    const queryRoom = params.get('room');
-    if (queryRoom) {
-      roomCodeInput.value = queryRoom.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
-    }
-
-    let socket = null;
-    let peerConnection = null;
-    let dataChannel = null;
-    let iceServers = null;
-    let signalingHandedOff = false;
-    let controlGranted = false;
-    let pingSentAt = 0;
-
-    const touchActions = new Set();
-    const keyboardActions = new Set();
-    const gamepadActions = new Set();
-    let lastSentBits = -1;
-
-    function setStatus(html, tone = '') {
-      statusLine.innerHTML = html;
-      statusLine.className = `status-text${tone ? ' ' + tone : ''}`;
-    }
-
-    function updateControlState() {
-      const open = dataChannel?.readyState === 'open';
-      pingBtn.disabled = !open;
-      returnControlsBtn.hidden = !(open && controlGranted);
-
-      if (!open) {
-        controlPill.textContent = 'Disconnected';
-        controlPill.className = 'pill';
-        controllerDeck.classList.add('locked');
-        return;
-      }
-
-      if (controlGranted) {
-        controlPill.textContent = 'Controlling Host';
-        controlPill.className = 'pill active';
-        controllerDeck.classList.remove('locked');
-      } else {
-        controlPill.textContent = 'Connected · Waiting';
-        controlPill.className = 'pill connected';
-        controllerDeck.classList.add('locked');
-      }
-    }
-
-    function sendPacket(packet) {
-      if (dataChannel?.readyState !== 'open') return false;
-      try {
-        dataChannel.send(JSON.stringify(packet));
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    function syncButtonHighlights(activeSet) {
-      controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
-        btn.classList.toggle('pressed', activeSet.has(btn.dataset.action));
-      });
-    }
-
-    function flushInputs(force = false) {
-      const combined = new Set([...touchActions, ...keyboardActions, ...gamepadActions]);
-      syncButtonHighlights(combined);
-
-      let bits = 0;
-      for (const action of combined) {
-        bits |= ACTION_BITS[action] || 0;
-      }
-
-      if (dataChannel?.readyState === 'open' && (force || bits !== lastSentBits)) {
-        lastSentBits = bits;
-        sendPacket({ type: 'hotseat-input', bits });
-      }
-    }
-
-    function releaseAllInputs() {
-      touchActions.clear();
-      keyboardActions.clear();
-      gamepadActions.clear();
-      flushInputs(true);
-    }
-
-    // Touch / Pointer buttons
-    controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
-      const action = btn.dataset.action;
-      const press = (e) => {
-        e.preventDefault();
-        if (e.pointerId !== undefined) btn.setPointerCapture?.(e.pointerId);
-        if (!touchActions.has(action)) {
-          touchActions.add(action);
-          if (navigator.vibrate) navigator.vibrate(8);
-          flushInputs();
-        }
-      };
-      const release = (e) => {
-        e.preventDefault();
-        if (touchActions.delete(action)) {
-          flushInputs();
-        }
-      };
-      btn.addEventListener('pointerdown', press, { passive: false });
-      btn.addEventListener('pointerup', release, { passive: false });
-      btn.addEventListener('pointercancel', release, { passive: false });
-    });
-
-    // Keyboard controls
-    window.addEventListener('keydown', (e) => {
-      if (
-        document.activeElement === usernameInput ||
-        document.activeElement === roomCodeInput ||
-        document.activeElement === spectatorJoinCode
-      ) return;
-      const action = KEY_TO_ACTION[e.code];
-      if (!action) return;
-      e.preventDefault();
-      if (!e.repeat && !keyboardActions.has(action)) {
-        keyboardActions.add(action);
-        flushInputs();
-      }
-    });
-
-    window.addEventListener('keyup', (e) => {
-      const action = KEY_TO_ACTION[e.code];
-      if (!action) return;
-      if (keyboardActions.delete(action)) {
-        flushInputs();
-      }
-    });
-
-    window.addEventListener('blur', releaseAllInputs);
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) releaseAllInputs();
-    });
-
-    // Standard Gamepad API polling
-    function pollStandardGamepads() {
-      const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
-      const pad = pads[0];
-      const nextActions = new Set();
-
-      if (pad) {
-        gamepadStatus.textContent = `Gamepad: ${pad.id.slice(0, 36)}`;
-        const b = pad.buttons;
-        const ax0 = pad.axes[0] || 0;
-        const ax1 = pad.axes[1] || 0;
-
-        if (b[0]?.pressed) nextActions.add('B');
-        if (b[1]?.pressed) nextActions.add('A');
-        if (b[2]?.pressed) nextActions.add('B');
-        if (b[3]?.pressed) nextActions.add('A');
-        if (b[4]?.pressed) nextActions.add('L');
-        if (b[5]?.pressed) nextActions.add('R');
-        if (b[8]?.pressed) nextActions.add('Select');
-        if (b[9]?.pressed) nextActions.add('Start');
-        if (b[12]?.pressed || ax1 < -0.45) nextActions.add('Up');
-        if (b[13]?.pressed || ax1 > 0.45) nextActions.add('Down');
-        if (b[14]?.pressed || ax0 < -0.45) nextActions.add('Left');
-        if (b[15]?.pressed || ax0 > 0.45) nextActions.add('Right');
-      } else {
-        gamepadStatus.textContent = 'No USB/Bluetooth gamepad';
-      }
-
-      let changed = nextActions.size !== gamepadActions.size;
-      if (!changed) {
-        for (const a of nextActions) {
-          if (!gamepadActions.has(a)) { changed = true; break; }
-        }
-      }
-      if (changed) {
-        gamepadActions.clear();
-        for (const a of nextActions) gamepadActions.add(a);
-        flushInputs();
-      }
-
-      requestAnimationFrame(pollStandardGamepads);
-    }
-    requestAnimationFrame(pollStandardGamepads);
-
-    // WebRTC Room Connection (Controls & Hot-Seat Handover)
-    async function fetchTurnServers() {
-      const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
-      if (!res.ok) throw new Error(`TURN HTTP ${res.status}`);
-      const data = await res.json();
-      const list = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
-      const turn = list.filter(Boolean).map((s) => ({
-        ...s,
-        urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
-      })).filter((s) => s.urls.length);
-      if (!turn.length) throw new Error('No TURN servers returned');
-      iceServers = turn;
-    }
-
-    function setupDataChannel(channel) {
-      dataChannel = channel;
-      const onOpen = () => {
-        controlGranted = false;
-        lastSentBits = -1;
-        updateControlState();
-        setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong>.', 'ok');
-        sendPacket({
-          type: 'gba-link-ready',
-          version: 1,
-          rom: null
-        });
-        if (!signalingHandedOff && socket) {
-          signalingHandedOff = true;
-          setTimeout(() => { try { socket?.close(1000, 'handoff'); } catch {} }, 2000);
-        }
-      };
-
-      channel.addEventListener('open', onOpen);
-      if (channel.readyState === 'open') onOpen();
-
-      channel.addEventListener('close', () => {
-        if (dataChannel !== channel) return;
-        controlGranted = false;
-        releaseAllInputs();
-        updateControlState();
-        setStatus('Disconnected from host.', 'warn');
-      });
-
-      channel.addEventListener('message', (event) => {
-        try {
-          const packet = JSON.parse(event.data);
-          if (packet?.type === 'hotseat-grant') {
-            controlGranted = true;
-            lastSentBits = -1;
-            flushInputs(true);
-            updateControlState();
-            const hostName = typeof packet.username === 'string' && packet.username.trim()
-              ? packet.username.trim()
-              : 'Host';
-            setStatus(`<strong>${hostName}</strong> handed controls to you! Your inputs now drive their emulator.`, 'ok');
-          } else if (packet?.type === 'hotseat-revoke') {
-            controlGranted = false;
-            releaseAllInputs();
-            updateControlState();
-            setStatus('Host took back game controls.');
-          } else if (packet?.type === 'ping') {
-            sendPacket({ type: 'pong', sentAt: Number(packet.sentAt) || 0 });
-          } else if (packet?.type === 'pong' && pingSentAt) {
-            const ms = Math.max(0, Date.now() - pingSentAt);
-            pingSentAt = 0;
-            setStatus(`Host latency: <strong>${ms} ms</strong>`, 'ok');
-          } else if (packet?.type === 'bye') {
-            controlGranted = false;
-            releaseAllInputs();
-            updateControlState();
-            setStatus('Host left the room.', 'warn');
-          }
-        } catch {}
-      });
-    }
-
-    function cleanupConnection(message = 'Disconnected.') {
-      releaseAllInputs();
-      controlGranted = false;
-      if (socket?.readyState === WebSocket.OPEN) {
-        try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
-      }
-      if (dataChannel?.readyState === 'open') {
-        try { dataChannel.send(JSON.stringify({ type: 'bye' })); } catch {}
-      }
-      try { socket?.close(); } catch {}
-      try { dataChannel?.close(); } catch {}
-      try { peerConnection?.close(); } catch {}
-      socket = null;
-      dataChannel = null;
-      peerConnection = null;
-      signalingHandedOff = false;
-      joinBtn.hidden = false;
-      joinBtn.disabled = false;
-      leaveBtn.hidden = true;
-      roomCodeInput.disabled = false;
-      updateControlState();
-      setStatus(message);
-    }
-
-    async function joinRoom() {
-      const name = usernameInput.value.trim().slice(0, 20) || 'Player 2';
-      usernameInput.value = name;
-      localStorage.setItem('gbaemu-remote-username', name);
-
-      const code = roomCodeInput.value.trim().toUpperCase();
-      if (!RTC_CODE_PATTERN.test(code)) {
-        setStatus('Enter a valid 6-character room code from the host.', 'warn');
-        roomCodeInput.focus();
-        return;
-      }
-
-      joinBtn.disabled = true;
-      setStatus(`Connecting to room <strong>${code}</strong>...`);
-
-      try {
-        await fetchTurnServers();
-      } catch (err) {
-        joinBtn.disabled = false;
-        setStatus(`Could not reach relay service: ${err.message}`, 'warn');
-        return;
-      }
-
-      signalingHandedOff = false;
-      const ws = new WebSocket(`${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=join`);
-      socket = ws;
-
-      ws.addEventListener('open', () => {
-        joinBtn.hidden = true;
-        leaveBtn.hidden = false;
-        roomCodeInput.disabled = true;
-        setStatus(`Joined room <strong>${code}</strong>. Handshaking with host...`);
-      });
-
-      ws.addEventListener('message', async (event) => {
-        let data;
-        try { data = JSON.parse(event.data); } catch { return; }
-
-        if (data.type === 'offer') {
-          try {
-            peerConnection = new RTCPeerConnection({
-              iceServers,
-              iceTransportPolicy: 'relay'
-            });
-            peerConnection.addEventListener('icecandidate', (e) => {
-              if (socket?.readyState === WebSocket.OPEN) {
-                socket.send(JSON.stringify({ type: 'ice', candidate: e.candidate }));
-              }
-            });
-            peerConnection.addEventListener('datachannel', (e) => {
-              setupDataChannel(e.channel);
-            });
-            peerConnection.addEventListener('connectionstatechange', () => {
-              if (peerConnection?.connectionState === 'failed' || peerConnection?.connectionState === 'disconnected') {
-                controlGranted = false;
-                updateControlState();
-                setStatus('Peer connection lost.', 'warn');
-              }
-            });
-            await peerConnection.setRemoteDescription(data.description);
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            socket?.send(JSON.stringify({ type: 'answer', description: peerConnection.localDescription }));
-          } catch (err) {
-            setStatus(`WebRTC error: ${err.message}`, 'warn');
-          }
-        } else if (data.type === 'ice' && data.candidate) {
-          try { await peerConnection?.addIceCandidate(data.candidate); } catch {}
-        } else if (data.type === 'error') {
-          cleanupConnection(data.error || 'Room error.');
-        }
-      });
-
-      ws.addEventListener('close', (e) => {
-        if (socket !== ws || signalingHandedOff) return;
-        cleanupConnection(e.reason || 'Room closed.');
-      });
-
-      ws.addEventListener('error', () => {
-        if (!signalingHandedOff) cleanupConnection('Could not connect to room signaling.');
-      });
-    }
-
-    joinBtn.addEventListener('click', joinRoom);
-    leaveBtn.addEventListener('click', () => cleanupConnection('Left room.'));
-
-    roomCodeInput.addEventListener('input', () => {
-      roomCodeInput.value = roomCodeInput.value
-        .toUpperCase()
-        .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
-        .slice(0, 6);
-    });
-    roomCodeInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') joinRoom();
-    });
-
-    returnControlsBtn.addEventListener('click', () => {
-      sendPacket({ type: 'hotseat-input', bits: 0 });
-      sendPacket({ type: 'hotseat-yield' });
-      controlGranted = false;
-      releaseAllInputs();
-      updateControlState();
-      setStatus('Returned controls to host.');
-    });
-
-    pingBtn.addEventListener('click', () => {
-      pingSentAt = Date.now();
-      sendPacket({ type: 'ping', sentAt: pingSentAt });
-    });
-
-    // --- Direct P2P Spectator Stream Viewer (same pipeline as gbaemu-hotseat-v2.html) ---
-    const SPECTATOR_STUN_SERVERS = [
-      { urls: 'stun:stun.l.google.com:19302' }
-    ];
-    const spectatorJoinCode = document.getElementById('spectator-join-code');
-    const spectatorWatchButton = document.getElementById('spectator-watch');
-    const spectatorStopWatchingButton = document.getElementById('spectator-stop-watching');
-    const spectatorVideo = document.getElementById('spectator-video');
-    const spectatorViewerStatus = document.getElementById('spectator-viewer-status');
-
-    const queryWatch = params.get('watch') || params.get('spectator');
-    if (queryWatch) {
-      spectatorJoinCode.value = queryWatch.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
-    }
-
-    let spectatorViewerSocket = null;
-    let spectatorViewerPeer = null;
-    let spectatorViewerIceQueue = [];
-
-    function setSpectatorViewerStatus(message, tone = '') {
-      spectatorViewerStatus.textContent = message;
-      spectatorViewerStatus.className = `status-text${tone ? ' ' + tone : ''}`;
-    }
-
-    function createSpectatorPeer() {
-      // No TURN URLs or relay credentials are configured here — direct P2P via STUN only.
-      return new RTCPeerConnection({
-        iceServers: SPECTATOR_STUN_SERVERS,
-        iceTransportPolicy: 'all'
-      });
-    }
-
-    async function flushSpectatorIce(pc, queue) {
-      while (queue.length) {
-        const candidate = queue.shift();
-        try {
-          await pc.addIceCandidate(candidate);
-        } catch (error) {
-          console.warn('Spectator ICE candidate could not be applied:', error);
-        }
-      }
-    }
-
-    async function handleSpectatorViewerMessage(data) {
-      if (data.type === 'offer') {
-        if (!spectatorViewerPeer) spectatorViewerPeer = createSpectatorPeer();
-        try {
-          await spectatorViewerPeer.setRemoteDescription(data.description);
-          await flushSpectatorIce(spectatorViewerPeer, spectatorViewerIceQueue);
-          const answer = await spectatorViewerPeer.createAnswer();
-          await spectatorViewerPeer.setLocalDescription(answer);
-          spectatorViewerSocket?.send(JSON.stringify({
-            type: 'answer',
-            description: spectatorViewerPeer.localDescription
-          }));
-        } catch (error) {
-          setSpectatorViewerStatus(`Could not accept direct stream: ${error.message}`, 'warn');
-        }
-        return;
-      }
-      if (data.type === 'ice') {
-        if (!spectatorViewerPeer || !data.candidate) return;
-        if (spectatorViewerPeer.remoteDescription) {
-          try { await spectatorViewerPeer.addIceCandidate(data.candidate); }
-          catch (error) { console.warn('Viewer ICE failed:', error); }
-        } else {
-          spectatorViewerIceQueue.push(data.candidate);
-        }
-        return;
-      }
-      if (data.type === 'spectator-ended') {
-        setSpectatorViewerStatus('The streamer ended the broadcast.');
-        stopWatchingSpectator(false);
-        return;
-      }
-      if (data.type === 'error') {
-        setSpectatorViewerStatus(data.error || 'Spectator signaling error.', 'warn');
-      }
-    }
-
-    async function watchSpectatorStream() {
-      if (spectatorViewerSocket) {
-        setSpectatorViewerStatus('Already connected to a spectator stream.');
-        return;
-      }
-      const code = spectatorJoinCode.value.trim().toUpperCase();
-      if (!RTC_CODE_PATTERN.test(code)) {
-        setSpectatorViewerStatus('Enter a valid six-character spectator code.', 'warn');
-        spectatorJoinCode.focus();
-        return;
-      }
-
-      spectatorWatchButton.disabled = true;
-      spectatorViewerIceQueue = [];
-      const pc = createSpectatorPeer();
-      spectatorViewerPeer = pc;
-
-      pc.addEventListener('track', (event) => {
-        if (event.receiver && 'playoutDelayHint' in event.receiver) {
-          event.receiver.playoutDelayHint = 0.05;
-        }
-        const stream = event.streams?.[0] || new MediaStream([event.track]);
-        spectatorVideo.srcObject = stream;
-        spectatorVideo.hidden = false;
-        spectatorVideo.play().catch(() => {});
-        setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
-      });
-
-      pc.addEventListener('connectionstatechange', () => {
-        if (pc.connectionState === 'connected') {
-          setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
-        } else if (pc.connectionState === 'failed') {
-          setSpectatorViewerStatus('Direct connection failed. This stream does not use TURN relays.', 'warn');
-        } else if (pc.connectionState === 'disconnected') {
-          setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...', 'warn');
-        }
-      });
-
-      pc.addEventListener('icecandidate', (event) => {
-        if (spectatorViewerSocket?.readyState === WebSocket.OPEN) {
-          spectatorViewerSocket.send(JSON.stringify({
-            type: 'ice',
-            candidate: event.candidate
-          }));
-        }
-      });
-
-      const socket = new WebSocket(
-        `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/spectator/rooms/${code}?role=viewer`
-      );
-      spectatorViewerSocket = socket;
-
-      socket.addEventListener('open', () => {
-        spectatorStopWatchingButton.hidden = false;
-        spectatorWatchButton.disabled = false;
-        setSpectatorViewerStatus('Joined spectator room · establishing direct connection...');
-      });
-
-      socket.addEventListener('message', async (event) => {
-        try { await handleSpectatorViewerMessage(JSON.parse(event.data)); }
-        catch (error) { console.warn('Spectator viewer message error:', error); }
-      });
-
-      socket.addEventListener('close', () => {
-        if (spectatorViewerSocket !== socket) return;
-        spectatorViewerSocket = null;
-        spectatorViewerPeer?.close();
-        spectatorViewerPeer = null;
-        spectatorViewerIceQueue = [];
-        spectatorStopWatchingButton.hidden = true;
-        spectatorWatchButton.disabled = false;
-        spectatorVideo.srcObject = null;
-        spectatorVideo.hidden = true;
-      });
-
-      socket.addEventListener('error', () => {
-        setSpectatorViewerStatus('Could not connect to spectator signaling.', 'warn');
-        spectatorWatchButton.disabled = false;
-      });
-    }
-
-    function stopWatchingSpectator(sendLeave = true) {
-      const socket = spectatorViewerSocket;
-      if (sendLeave && socket?.readyState === WebSocket.OPEN) {
-        try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
-      }
-      spectatorViewerSocket = null;
-      if (socket) {
-        try { socket.close(1000, 'Stopped watching'); } catch {}
-      }
-      spectatorViewerPeer?.close();
-      spectatorViewerPeer = null;
-      spectatorViewerIceQueue = [];
-      spectatorVideo.srcObject = null;
-      spectatorVideo.hidden = true;
-      spectatorStopWatchingButton.hidden = true;
-      spectatorWatchButton.disabled = false;
-      if (sendLeave) setSpectatorViewerStatus('Stopped watching.');
-    }
-
-    spectatorWatchButton.addEventListener('click', watchSpectatorStream);
-    spectatorStopWatchingButton.addEventListener('click', () => stopWatchingSpectator(true));
-    spectatorJoinCode.addEventListener('input', () => {
-      spectatorJoinCode.value = spectatorJoinCode.value
-        .toUpperCase()
-        .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
-        .slice(0, 6);
-    });
-    spectatorJoinCode.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') spectatorWatchButton.click();
-    });
-
-    window.addEventListener('beforeunload', () => {
-      stopWatchingSpectator(true);
-      cleanupConnection();
-    });
-  </script>
+ <header>
+ <h1>Remote GBA Controller</h1>
+ <span id="control-pill" class="pill">Disconnected</span>
+ </header>
+
+ <section class="panel" aria-label="Room Connection">
+ <div class="panel-title">1. Connect to Host Room (Controls)</div>
+ <div class="row">
+ <input id="username-input" type="text" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
+ <input id="room-code-input" type="text" maxlength="6" placeholder="ABC234" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
+ <button id="join-btn" type="button">Join Room</button>
+ <button id="leave-btn" class="secondary" type="button" hidden>Leave</button>
+ </div>
+ <div id="status-line" class="status-text">
+ Enter the 6-character Room Chat code from the host emulator and click <strong>Join Room</strong>.
+ </div>
+ <div class="footer-bar">
+ <span id="gamepad-status">No USB/Bluetooth gamepad</span>
+ <div class="row">
+ <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls</button>
+ <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping</button>
+ </div>
+ </div>
+ </section>
+
+ <!-- Direct P2P Spectator Stream (identical pipeline to host spectator stream) -->
+ <section class="panel" aria-label="Spectator Stream">
+ <div class="panel-title">2. Spectator Streaming · Direct P2P</div>
+ <div class="row">
+ <input id="spectator-join-code" type="text" maxlength="6" autocomplete="off"
+ spellcheck="false" placeholder="ABC234" aria-label="Spectator code" />
+ <button id="spectator-watch" class="secondary" type="button">Watch</button>
+ <button id="spectator-stop-watching" class="secondary" type="button" hidden>Stop Watching</button>
+ </div>
+ <video id="spectator-video" playsinline autoplay muted controls hidden></video>
+ <div id="spectator-viewer-status" class="status-text" role="status" aria-live="polite">
+ Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is peer-to-peer (STUN only; TURN relay is disabled).
+ </div>
+ </section>
+
+ <main id="controller-deck" class="controller-deck locked" aria-label="Remote Gamepad">
+ <div class="shoulders">
+ <button type="button" data-action="L">L</button>
+ <button type="button" data-action="R">R</button>
+ </div>
+
+ <div class="main-controls">
+ <div class="dpad" aria-label="Directional Pad">
+ <div></div>
+ <button type="button" data-action="Up" aria-label="Up">▲</button>
+ <div></div>
+ <button type="button" data-action="Left" aria-label="Left">◀</button>
+ <div class="dpad-center" aria-hidden="true"></div>
+ <button type="button" data-action="Right" aria-label="Right">▶</button>
+ <div></div>
+ <button type="button" data-action="Down" aria-label="Down">▼</button>
+ <div></div>
+ </div>
+
+ <div class="ab-cluster" aria-label="Action Buttons">
+ <button type="button" data-action="B">B</button>
+ <button type="button" data-action="A">A</button>
+ </div>
+ </div>
+
+ <div class="meta-cluster">
+ <button type="button" data-action="Select">SELECT</button>
+ <button type="button" data-action="Start">START</button>
+ </div>
+
+ <div class="kbd-hint">
+ Keyboard: <kbd>Arrows</kbd> D-Pad · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>A</kbd> L · <kbd>S</kbd> R · <kbd>Enter</kbd> Start · <kbd>Shift</kbd> Select. Standard USB/Bluetooth gamepads also work automatically.
+ </div>
+ </main>
+
+ <script>
+ const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
+ const RTC_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+
+ const ACTION_BITS = {
+ A: 1 << 0,
+ B: 1 << 1,
+ Select: 1 << 2,
+ Start: 1 << 3,
+ Right: 1 << 4,
+ Left: 1 << 5,
+ Up: 1 << 6,
+ Down: 1 << 7,
+ R: 1 << 8,
+ L: 1 << 9
+ };
+
+ const KEY_TO_ACTION = {
+ ArrowUp: 'Up',
+ ArrowDown: 'Down',
+ ArrowLeft: 'Left',
+ ArrowRight: 'Right',
+ KeyX: 'A',
+ KeyZ: 'B',
+ KeyA: 'L',
+ KeyS: 'R',
+ ShiftLeft: 'Select',
+ ShiftRight: 'Select',
+ Enter: 'Start'
+ };
+
+ const usernameInput = document.getElementById('username-input');
+ const roomCodeInput = document.getElementById('room-code-input');
+ const joinBtn = document.getElementById('join-btn');
+ const leaveBtn = document.getElementById('leave-btn');
+ const statusLine = document.getElementById('status-line');
+ const controlPill = document.getElementById('control-pill');
+ const controllerDeck = document.getElementById('controller-deck');
+ const returnControlsBtn = document.getElementById('return-controls-btn');
+ const pingBtn = document.getElementById('ping-btn');
+ const gamepadStatus = document.getElementById('gamepad-status');
+
+ usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
+
+ const params = new URLSearchParams(window.location.search);
+ const queryRoom = params.get('room');
+ if (queryRoom) {
+ roomCodeInput.value = queryRoom.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
+ }
+
+ let socket = null;
+ let peerConnection = null;
+ let dataChannel = null;
+ let iceServers = null;
+ let signalingHandedOff = false;
+ let controlGranted = false;
+ let pingSentAt = 0;
+
+ const touchActions = new Set();
+ const keyboardActions = new Set();
+ const gamepadActions = new Set();
+ let lastSentBits = -1;
+
+ function setStatus(html, tone = '') {
+ statusLine.innerHTML = html;
+ statusLine.className = `status-text${tone ? ' ' + tone : ''}`;
+ }
+
+ function updateControlState() {
+ const open = dataChannel?.readyState === 'open';
+ pingBtn.disabled = !open;
+ returnControlsBtn.hidden = !(open && controlGranted);
+
+ if (!open) {
+ controlPill.textContent = 'Disconnected';
+ controlPill.className = 'pill';
+ controllerDeck.classList.add('locked');
+ return;
+ }
+
+ if (controlGranted) {
+ controlPill.textContent = 'Controlling Host';
+ controlPill.className = 'pill active';
+ controllerDeck.classList.remove('locked');
+ } else {
+ controlPill.textContent = 'Connected · Waiting';
+ controlPill.className = 'pill connected';
+ controllerDeck.classList.add('locked');
+ }
+ }
+
+ function sendPacket(packet) {
+ if (dataChannel?.readyState !== 'open') return false;
+ try {
+ dataChannel.send(JSON.stringify(packet));
+ return true;
+ } catch {
+ return false;
+ }
+ }
+
+ function syncButtonHighlights(activeSet) {
+ controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
+ btn.classList.toggle('pressed', activeSet.has(btn.dataset.action));
+ });
+ }
+
+ function flushInputs(force = false) {
+ const combined = new Set([...touchActions, ...keyboardActions, ...gamepadActions]);
+ syncButtonHighlights(combined);
+
+ let bits = 0;
+ for (const action of combined) {
+ bits |= ACTION_BITS[action] || 0;
+ }
+
+ if (dataChannel?.readyState === 'open' && (force || bits !== lastSentBits)) {
+ lastSentBits = bits;
+ sendPacket({ type: 'hotseat-input', bits });
+ }
+ }
+
+ function releaseAllInputs() {
+ touchActions.clear();
+ keyboardActions.clear();
+ gamepadActions.clear();
+ flushInputs(true);
+ }
+
+ // Touch / Pointer buttons
+ controllerDeck.querySelectorAll('button[data-action]').forEach((btn) => {
+ const action = btn.dataset.action;
+ const press = (e) => {
+ e.preventDefault();
+ if (e.pointerId !== undefined) btn.setPointerCapture?.(e.pointerId);
+ if (!touchActions.has(action)) {
+ touchActions.add(action);
+ if (navigator.vibrate) navigator.vibrate(8);
+ flushInputs();
+ }
+ };
+ const release = (e) => {
+ e.preventDefault();
+ if (touchActions.delete(action)) {
+ flushInputs();
+ }
+ };
+ btn.addEventListener('pointerdown', press, { passive: false });
+ btn.addEventListener('pointerup', release, { passive: false });
+ btn.addEventListener('pointercancel', release, { passive: false });
+ });
+
+ // Keyboard controls
+ window.addEventListener('keydown', (e) => {
+ if (
+ document.activeElement === usernameInput ||
+ document.activeElement === roomCodeInput ||
+ document.activeElement === spectatorJoinCode
+ ) return;
+ const action = KEY_TO_ACTION[e.code];
+ if (!action) return;
+ e.preventDefault();
+ if (!e.repeat && !keyboardActions.has(action)) {
+ keyboardActions.add(action);
+ flushInputs();
+ }
+ });
+
+ window.addEventListener('keyup', (e) => {
+ const action = KEY_TO_ACTION[e.code];
+ if (!action) return;
+ if (keyboardActions.delete(action)) {
+ flushInputs();
+ }
+ });
+
+ window.addEventListener('blur', releaseAllInputs);
+ document.addEventListener('visibilitychange', () => {
+ if (document.hidden) releaseAllInputs();
+ });
+
+ // Standard Gamepad API polling
+ function pollStandardGamepads() {
+ const pads = navigator.getGamepads ? [...navigator.getGamepads()].filter(Boolean) : [];
+ const pad = pads[0];
+ const nextActions = new Set();
+
+ if (pad) {
+ gamepadStatus.textContent = `Gamepad: ${pad.id.slice(0, 36)}`;
+ const b = pad.buttons;
+ const ax0 = pad.axes[0] || 0;
+ const ax1 = pad.axes[1] || 0;
+
+ if (b[0]?.pressed) nextActions.add('B');
+ if (b[1]?.pressed) nextActions.add('A');
+ if (b[2]?.pressed) nextActions.add('B');
+ if (b[3]?.pressed) nextActions.add('A');
+ if (b[4]?.pressed) nextActions.add('L');
+ if (b[5]?.pressed) nextActions.add('R');
+ if (b[8]?.pressed) nextActions.add('Select');
+ if (b[9]?.pressed) nextActions.add('Start');
+ if (b[12]?.pressed || ax1 < -0.45) nextActions.add('Up');
+ if (b[13]?.pressed || ax1 > 0.45) nextActions.add('Down');
+ if (b[14]?.pressed || ax0 < -0.45) nextActions.add('Left');
+ if (b[15]?.pressed || ax0 > 0.45) nextActions.add('Right');
+ } else {
+ gamepadStatus.textContent = 'No USB/Bluetooth gamepad';
+ }
+
+ let changed = nextActions.size !== gamepadActions.size;
+ if (!changed) {
+ for (const a of nextActions) {
+ if (!gamepadActions.has(a)) { changed = true; break; }
+ }
+ }
+ if (changed) {
+ gamepadActions.clear();
+ for (const a of nextActions) gamepadActions.add(a);
+ flushInputs();
+ }
+
+ requestAnimationFrame(pollStandardGamepads);
+ }
+ requestAnimationFrame(pollStandardGamepads);
+
+ // WebRTC Room Connection (Controls & Hot-Seat Handover)
+ async function fetchTurnServers() {
+ const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
+ if (!res.ok) throw new Error(`TURN HTTP ${res.status}`);
+ const data = await res.json();
+ const list = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+ const turn = list.filter(Boolean).map((s) => ({
+ ...s,
+ urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
+ })).filter((s) => s.urls.length);
+ if (!turn.length) throw new Error('No TURN servers returned');
+ iceServers = turn;
+ }
+
+ function setupDataChannel(channel) {
+ dataChannel = channel;
+ const onOpen = () => {
+ controlGranted = false;
+ lastSentBits = -1;
+ updateControlState();
+ setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong>.', 'ok');
+ sendPacket({
+ type: 'gba-link-ready',
+ version: 1,
+ rom: null
+ });
+ if (!signalingHandedOff && socket) {
+ signalingHandedOff = true;
+ setTimeout(() => { try { socket?.close(1000, 'handoff'); } catch {} }, 2000);
+ }
+ };
+
+ channel.addEventListener('open', onOpen);
+ if (channel.readyState === 'open') onOpen();
+
+ channel.addEventListener('close', () => {
+ if (dataChannel !== channel) return;
+ controlGranted = false;
+ releaseAllInputs();
+ updateControlState();
+ setStatus('Disconnected from host.', 'warn');
+ });
+
+ channel.addEventListener('message', (event) => {
+ try {
+ const packet = JSON.parse(event.data);
+ if (packet?.type === 'hotseat-grant') {
+ controlGranted = true;
+ lastSentBits = -1;
+ flushInputs(true);
+ updateControlState();
+ const hostName = typeof packet.username === 'string' && packet.username.trim()
+ ? packet.username.trim()
+ : 'Host';
+ setStatus(`<strong>${hostName}</strong> handed controls to you! Your inputs now drive their emulator.`, 'ok');
+ } else if (packet?.type === 'hotseat-revoke') {
+ controlGranted = false;
+ releaseAllInputs();
+ updateControlState();
+ setStatus('Host took back game controls.');
+ } else if (packet?.type === 'ping') {
+ sendPacket({ type: 'pong', sentAt: Number(packet.sentAt) || 0 });
+ } else if (packet?.type === 'pong' && pingSentAt) {
+ const ms = Math.max(0, Date.now() - pingSentAt);
+ pingSentAt = 0;
+ setStatus(`Host latency: <strong>${ms} ms</strong>`, 'ok');
+ } else if (packet?.type === 'bye') {
+ controlGranted = false;
+ releaseAllInputs();
+ updateControlState();
+ setStatus('Host left the room.', 'warn');
+ }
+ } catch {}
+ });
+ }
+
+ function cleanupConnection(message = 'Disconnected.') {
+ releaseAllInputs();
+ controlGranted = false;
+ if (socket?.readyState === WebSocket.OPEN) {
+ try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+ }
+ if (dataChannel?.readyState === 'open') {
+ try { dataChannel.send(JSON.stringify({ type: 'bye' })); } catch {}
+ }
+ try { socket?.close(); } catch {}
+ try { dataChannel?.close(); } catch {}
+ try { peerConnection?.close(); } catch {}
+ socket = null;
+ dataChannel = null;
+ peerConnection = null;
+ signalingHandedOff = false;
+ joinBtn.hidden = false;
+ joinBtn.disabled = false;
+ leaveBtn.hidden = true;
+ roomCodeInput.disabled = false;
+ updateControlState();
+ setStatus(message);
+ }
+
+ async function joinRoom() {
+ const name = usernameInput.value.trim().slice(0, 20) || 'Player 2';
+ usernameInput.value = name;
+ localStorage.setItem('gbaemu-remote-username', name);
+
+ const code = roomCodeInput.value.trim().toUpperCase();
+ if (!RTC_CODE_PATTERN.test(code)) {
+ setStatus('Enter a valid 6-character room code from the host.', 'warn');
+ roomCodeInput.focus();
+ return;
+ }
+
+ joinBtn.disabled = true;
+ setStatus(`Connecting to room <strong>${code}</strong>...`);
+
+ try {
+ await fetchTurnServers();
+ } catch (err) {
+ joinBtn.disabled = false;
+ setStatus(`Could not reach relay service: ${err.message}`, 'warn');
+ return;
+ }
+
+ signalingHandedOff = false;
+ const ws = new WebSocket(`${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=join`);
+ socket = ws;
+
+ ws.addEventListener('open', () => {
+ joinBtn.hidden = true;
+ leaveBtn.hidden = false;
+ roomCodeInput.disabled = true;
+ setStatus(`Joined room <strong>${code}</strong>. Handshaking with host...`);
+ });
+
+ ws.addEventListener('message', async (event) => {
+ let data;
+ try { data = JSON.parse(event.data); } catch { return; }
+
+ if (data.type === 'offer') {
+ try {
+ peerConnection = new RTCPeerConnection({
+ iceServers,
+ iceTransportPolicy: 'relay'
+ });
+ peerConnection.addEventListener('icecandidate', (e) => {
+ if (socket?.readyState === WebSocket.OPEN) {
+ socket.send(JSON.stringify({ type: 'ice', candidate: e.candidate }));
+ }
+ });
+ peerConnection.addEventListener('datachannel', (e) => {
+ setupDataChannel(e.channel);
+ });
+ peerConnection.addEventListener('connectionstatechange', () => {
+ if (peerConnection?.connectionState === 'failed' || peerConnection?.connectionState === 'disconnected') {
+ controlGranted = false;
+ updateControlState();
+ setStatus('Peer connection lost.', 'warn');
+ }
+ });
+ await peerConnection.setRemoteDescription(data.description);
+ const answer = await peerConnection.createAnswer();
+ await peerConnection.setLocalDescription(answer);
+ socket?.send(JSON.stringify({ type: 'answer', description: peerConnection.localDescription }));
+ } catch (err) {
+ setStatus(`WebRTC error: ${err.message}`, 'warn');
+ }
+ } else if (data.type === 'ice' && data.candidate) {
+ try { await peerConnection?.addIceCandidate(data.candidate); } catch {}
+ } else if (data.type === 'error') {
+ cleanupConnection(data.error || 'Room error.');
+ }
+ });
+
+ ws.addEventListener('close', (e) => {
+ if (socket !== ws || signalingHandedOff) return;
+ cleanupConnection(e.reason || 'Room closed.');
+ });
+
+ ws.addEventListener('error', () => {
+ if (!signalingHandedOff) cleanupConnection('Could not connect to room signaling.');
+ });
+ }
+
+ joinBtn.addEventListener('click', joinRoom);
+ leaveBtn.addEventListener('click', () => cleanupConnection('Left room.'));
+
+ roomCodeInput.addEventListener('input', () => {
+ roomCodeInput.value = roomCodeInput.value
+ .toUpperCase()
+ .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
+ .slice(0, 6);
+ });
+ roomCodeInput.addEventListener('keydown', (e) => {
+ if (e.key === 'Enter') joinRoom();
+ });
+
+ returnControlsBtn.addEventListener('click', () => {
+ sendPacket({ type: 'hotseat-input', bits: 0 });
+ sendPacket({ type: 'hotseat-yield' });
+ controlGranted = false;
+ releaseAllInputs();
+ updateControlState();
+ setStatus('Returned controls to host.');
+ });
+
+ pingBtn.addEventListener('click', () => {
+ pingSentAt = Date.now();
+ sendPacket({ type: 'ping', sentAt: pingSentAt });
+ });
+
+ // --- Direct P2P Spectator Stream Viewer (HTTP polling — zero WebSockets) ---
+ const SPECTATOR_STUN_SERVERS = [
+ { urls: 'stun:stun.l.google.com:19302' }
+ ];
+ const spectatorJoinCode = document.getElementById('spectator-join-code');
+ const spectatorWatchButton = document.getElementById('spectator-watch');
+ const spectatorStopWatchingButton = document.getElementById('spectator-stop-watching');
+ const spectatorVideo = document.getElementById('spectator-video');
+ const spectatorViewerStatus = document.getElementById('spectator-viewer-status');
+
+ const queryWatch = params.get('watch') || params.get('spectator');
+ if (queryWatch) {
+ spectatorJoinCode.value = queryWatch.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
+ }
+
+ let spectatorViewerCodeValue = null;
+ let spectatorViewerId = null;
+ let spectatorViewerPollTimer = null;
+ let spectatorViewerPeer = null;
+ let spectatorViewerIceQueue = [];
+
+ function setSpectatorViewerStatus(message, tone = '') {
+ spectatorViewerStatus.textContent = message;
+ spectatorViewerStatus.className = `status-text${tone ? ' ' + tone : ''}`;
+ }
+
+ function createSpectatorPeer() {
+ // No TURN URLs or relay credentials are configured here — direct P2P via STUN only.
+ return new RTCPeerConnection({
+ iceServers: SPECTATOR_STUN_SERVERS,
+ iceTransportPolicy: 'all'
+ });
+ }
+
+ async function flushSpectatorIce(pc, queue) {
+ while (queue.length) {
+ const candidate = queue.shift();
+ try {
+ await pc.addIceCandidate(candidate);
+ } catch (error) {
+ console.warn('Spectator ICE candidate could not be applied:', error);
+ }
+ }
+ }
+
+ async function postSpectatorSignal(code, payload) {
+ await fetch(`${RTC_WORKER_URL}/api/spectator/rooms/${code}/signal`, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify(payload)
+ });
+ }
+
+ async function handleSpectatorViewerMessage(data) {
+ if (data.type === 'offer') {
+ if (!spectatorViewerPeer) spectatorViewerPeer = createSpectatorPeer();
+ try {
+ await spectatorViewerPeer.setRemoteDescription(data.description);
+ await flushSpectatorIce(spectatorViewerPeer, spectatorViewerIceQueue);
+ const answer = await spectatorViewerPeer.createAnswer();
+ await spectatorViewerPeer.setLocalDescription(answer);
+ await postSpectatorSignal(spectatorViewerCodeValue, {
+ role: 'viewer',
+ viewerId: spectatorViewerId,
+ type: 'answer',
+ description: spectatorViewerPeer.localDescription
+ });
+ } catch (error) {
+ setSpectatorViewerStatus(`Could not accept direct stream: ${error.message}`, 'warn');
+ }
+ return;
+ }
+ if (data.type === 'ice') {
+ if (!spectatorViewerPeer || !data.candidate) return;
+ if (spectatorViewerPeer.remoteDescription) {
+ try { await spectatorViewerPeer.addIceCandidate(data.candidate); }
+ catch (error) { console.warn('Viewer ICE failed:', error); }
+ } else {
+ spectatorViewerIceQueue.push(data.candidate);
+ }
+ return;
+ }
+ if (data.type === 'spectator-ended') {
+ setSpectatorViewerStatus('The streamer ended the broadcast.');
+ stopWatchingSpectator(false);
+ return;
+ }
+ if (data.type === 'error') {
+ setSpectatorViewerStatus(data.error || 'Spectator signaling error.', 'warn');
+ }
+ }
+
+ async function pollSpectatorViewer() {
+ if (!spectatorViewerCodeValue || !spectatorViewerId) return;
+ try {
+ const res = await fetch(
+ `${RTC_WORKER_URL}/api/spectator/rooms/${spectatorViewerCodeValue}/poll?role=viewer&viewerId=${encodeURIComponent(spectatorViewerId)}`
+ );
+ if (res.status === 404) {
+ setSpectatorViewerStatus('Spectator room closed.');
+ stopWatchingSpectator(false);
+ return;
+ }
+ if (res.ok) {
+ const data = await res.json();
+ for (const msg of data.messages || []) {
+ await handleSpectatorViewerMessage(msg);
+ }
+ }
+ } catch (error) {
+ console.warn('Spectator viewer poll error:', error);
+ }
+ if (spectatorViewerCodeValue && spectatorViewerPeer?.connectionState !== 'connected') {
+ spectatorViewerPollTimer = setTimeout(pollSpectatorViewer, 700);
+ } else {
+ spectatorViewerPollTimer = null;
+ }
+ }
+
+ async function watchSpectatorStream() {
+ if (spectatorViewerCodeValue) {
+ setSpectatorViewerStatus('Already connected to a spectator stream.');
+ return;
+ }
+ const code = spectatorJoinCode.value.trim().toUpperCase();
+ if (!RTC_CODE_PATTERN.test(code)) {
+ setSpectatorViewerStatus('Enter a valid six-character spectator code.', 'warn');
+ spectatorJoinCode.focus();
+ return;
+ }
+
+ spectatorWatchButton.disabled = true;
+ spectatorViewerIceQueue = [];
+ const pc = createSpectatorPeer();
+ spectatorViewerPeer = pc;
+
+ pc.addEventListener('track', (event) => {
+ if (event.receiver && 'playoutDelayHint' in event.receiver) {
+ event.receiver.playoutDelayHint = 0.05;
+ }
+ const stream = event.streams?.[0] || new MediaStream([event.track]);
+ spectatorVideo.srcObject = stream;
+ spectatorVideo.hidden = false;
+ spectatorVideo.play().catch(() => {});
+ setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
+ });
+
+ pc.addEventListener('connectionstatechange', () => {
+ if (pc.connectionState === 'connected') {
+ if (spectatorViewerPollTimer !== null) {
+ clearTimeout(spectatorViewerPollTimer);
+ spectatorViewerPollTimer = null;
+ }
+ setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
+ } else if (pc.connectionState === 'failed') {
+ setSpectatorViewerStatus('Direct connection failed. This stream does not use TURN relays.', 'warn');
+ } else if (pc.connectionState === 'disconnected') {
+ setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...', 'warn');
+ }
+ });
+
+ pc.addEventListener('icecandidate', (event) => {
+ if (event.candidate && spectatorViewerCodeValue && spectatorViewerId) {
+ postSpectatorSignal(spectatorViewerCodeValue, {
+ role: 'viewer',
+ viewerId: spectatorViewerId,
+ type: 'ice',
+ candidate: event.candidate
+ }).catch(() => {});
+ }
+ });
+
+ try {
+ const res = await fetch(`${RTC_WORKER_URL}/api/spectator/rooms/${code}/join`, {
+ method: 'POST'
+ });
+ const data = await res.json();
+ if (!res.ok || !data.viewerId) {
+ throw new Error(data.error || 'Could not join spectator room');
+ }
+ spectatorViewerCodeValue = code;
+ spectatorViewerId = data.viewerId;
+ spectatorStopWatchingButton.hidden = false;
+ spectatorWatchButton.disabled = false;
+ setSpectatorViewerStatus('Joined spectator room · establishing direct connection...');
+ pollSpectatorViewer();
+ } catch (error) {
+ pc.close();
+ spectatorViewerPeer = null;
+ spectatorWatchButton.disabled = false;
+ setSpectatorViewerStatus(`Could not connect to spectator signaling: ${error.message}`, 'warn');
+ }
+ }
+
+ function stopWatchingSpectator(sendLeave = true) {
+ const code = spectatorViewerCodeValue;
+ const viewerId = spectatorViewerId;
+ spectatorViewerCodeValue = null;
+ spectatorViewerId = null;
+ if (spectatorViewerPollTimer !== null) {
+ clearTimeout(spectatorViewerPollTimer);
+ spectatorViewerPollTimer = null;
+ }
+ if (sendLeave && code && viewerId) {
+ fetch(`${RTC_WORKER_URL}/api/spectator/rooms/${code}/leave`, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ role: 'viewer', viewerId }),
+ keepalive: true
+ }).catch(() => {});
+ }
+ spectatorViewerPeer?.close();
+ spectatorViewerPeer = null;
+ spectatorViewerIceQueue = [];
+ spectatorVideo.srcObject = null;
+ spectatorVideo.hidden = true;
+ spectatorStopWatchingButton.hidden = true;
+ spectatorWatchButton.disabled = false;
+ if (sendLeave) setSpectatorViewerStatus('Stopped watching.');
+ }
+
+ spectatorWatchButton.addEventListener('click', watchSpectatorStream);
+ spectatorStopWatchingButton.addEventListener('click', () => stopWatchingSpectator(true));
+ spectatorJoinCode.addEventListener('input', () => {
+ spectatorJoinCode.value = spectatorJoinCode.value
+ .toUpperCase()
+ .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
+ .slice(0, 6);
+ });
+ spectatorJoinCode.addEventListener('keydown', (event) => {
+ if (event.key === 'Enter') spectatorWatchButton.click();
+ });
+
+ window.addEventListener('beforeunload', () => {
+ stopWatchingSpectator(true);
+ cleanupConnection();
+ });
+ </script>
 </body>
 </html>
