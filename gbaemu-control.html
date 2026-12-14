@@ -127,7 +127,8 @@
       min-width: 110px;
     }
 
-    #room-code-input {
+    #room-code-input,
+    #spectator-join-code {
       width: 104px;
       text-align: center;
       text-transform: uppercase;
@@ -188,6 +189,7 @@
       font-size: 0.82rem;
       color: var(--text-muted);
       line-height: 1.35;
+      overflow-wrap: anywhere;
     }
 
     .status-text.ok {
@@ -198,68 +200,22 @@
       color: #fca5a5;
     }
 
-    /* Live Host Screen Viewport */
-    .screen-wrapper {
+    /* Direct P2P Spectator Stream Viewport (matching host spectator player) */
+    #spectator-video {
+      display: block;
       width: 100%;
-      max-width: 540px;
-      background: #000;
-      border: 2px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      position: relative;
+      max-height: 360px;
       aspect-ratio: 3 / 2;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .screen-wrapper[hidden] {
-      display: none;
-    }
-
-    #remote-screen-video {
-      width: 100%;
-      height: 100%;
       object-fit: contain;
       image-rendering: pixelated;
       background: #000;
-      display: block;
+      border: 1px solid var(--border);
+      border-radius: 8px;
     }
 
-    .screen-placeholder {
-      position: absolute;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 16px;
-      text-align: center;
-      color: var(--text-muted);
-      font-size: 0.85rem;
-      background: radial-gradient(circle at center, #1f1f24 0%, #09090b 100%);
-    }
-
-    .screen-placeholder[hidden] {
+    #spectator-video[hidden],
+    #spectator-stop-watching[hidden] {
       display: none;
-    }
-
-    .screen-overlay-controls {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      display: flex;
-      gap: 6px;
-      z-index: 2;
-    }
-
-    .screen-overlay-controls button {
-      background: rgb(24 24 27 / 0.78);
-      border: 1px solid rgb(255 255 255 / 0.16);
-      backdrop-filter: blur(4px);
-      padding: 5px 9px;
-      font-size: 0.74rem;
     }
 
     /* Controller Pad */
@@ -416,7 +372,7 @@
   </header>
 
   <section class="panel" aria-label="Room Connection">
-    <div class="panel-title">1. Connect to Host Room</div>
+    <div class="panel-title">1. Connect to Host Room (Controls)</div>
     <div class="row">
       <input id="username-input" type="text" maxlength="20" placeholder="Your name" autocomplete="nickname" aria-label="Your name" />
       <input id="room-code-input" type="text" maxlength="6" placeholder="ABC234" autocomplete="off" spellcheck="false" aria-label="6-character room code" />
@@ -429,23 +385,24 @@
     <div class="footer-bar">
       <span id="gamepad-status">No USB/Bluetooth gamepad</span>
       <div class="row">
-        <button id="toggle-screen-btn" class="secondary small-btn" type="button" disabled>Show Screen</button>
         <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls</button>
         <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping</button>
       </div>
     </div>
   </section>
 
-  <!-- Live Host Screen Display -->
-  <section id="screen-wrapper" class="screen-wrapper" aria-label="Host Emulator Screen" hidden>
-    <video id="remote-screen-video" autoplay playsinline muted></video>
-    <div id="screen-placeholder" class="screen-placeholder">
-      <span>Waiting for host screen stream...</span>
-      <button id="request-screen-btn" class="small-btn" type="button">Request Host Screen</button>
+  <!-- Direct P2P Spectator Stream (identical pipeline to host spectator stream) -->
+  <section class="panel" aria-label="Spectator Stream">
+    <div class="panel-title">2. Spectator Streaming · Direct P2P</div>
+    <div class="row">
+      <input id="spectator-join-code" type="text" maxlength="6" autocomplete="off"
+        spellcheck="false" placeholder="ABC234" aria-label="Spectator code" />
+      <button id="spectator-watch" class="secondary" type="button">Watch</button>
+      <button id="spectator-stop-watching" class="secondary" type="button" hidden>Stop Watching</button>
     </div>
-    <div class="screen-overlay-controls">
-      <button id="screen-fullscreen-btn" type="button">Fullscreen</button>
-      <button id="screen-hide-btn" type="button">Hide</button>
+    <video id="spectator-video" playsinline autoplay muted controls hidden></video>
+    <div id="spectator-viewer-status" class="status-text" role="status" aria-live="polite">
+      Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is peer-to-peer (STUN only; TURN relay is disabled).
     </div>
   </section>
 
@@ -526,18 +483,10 @@
     const pingBtn = document.getElementById('ping-btn');
     const gamepadStatus = document.getElementById('gamepad-status');
 
-    // Screen elements
-    const toggleScreenBtn = document.getElementById('toggle-screen-btn');
-    const screenWrapper = document.getElementById('screen-wrapper');
-    const remoteScreenVideo = document.getElementById('remote-screen-video');
-    const screenPlaceholder = document.getElementById('screen-placeholder');
-    const requestScreenBtn = document.getElementById('request-screen-btn');
-    const screenFullscreenBtn = document.getElementById('screen-fullscreen-btn');
-    const screenHideBtn = document.getElementById('screen-hide-btn');
-
     usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
 
-    const queryRoom = new URLSearchParams(window.location.search).get('room');
+    const params = new URLSearchParams(window.location.search);
+    const queryRoom = params.get('room');
     if (queryRoom) {
       roomCodeInput.value = queryRoom.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
     }
@@ -560,48 +509,9 @@
       statusLine.className = `status-text${tone ? ' ' + tone : ''}`;
     }
 
-    function setScreenVisible(visible) {
-      screenWrapper.hidden = !visible;
-      toggleScreenBtn.textContent = visible ? 'Hide Screen' : 'Show Screen';
-      if (visible && !remoteScreenVideo.srcObject && dataChannel?.readyState === 'open') {
-        sendPacket({ type: 'hotseat-screen-request' });
-      }
-    }
-
-    function clearRemoteScreen() {
-      remoteScreenVideo.srcObject = null;
-      screenPlaceholder.hidden = false;
-    }
-
-    toggleScreenBtn.addEventListener('click', () => {
-      setScreenVisible(screenWrapper.hidden);
-    });
-
-    screenHideBtn.addEventListener('click', () => setScreenVisible(false));
-
-    requestScreenBtn.addEventListener('click', () => {
-      if (sendPacket({ type: 'hotseat-screen-request' })) {
-        requestScreenBtn.textContent = 'Requested...';
-        setTimeout(() => { requestScreenBtn.textContent = 'Request Host Screen'; }, 2000);
-      }
-    });
-
-    screenFullscreenBtn.addEventListener('click', async () => {
-      try {
-        if (document.fullscreenElement) {
-          await document.exitFullscreen();
-        } else if (screenWrapper.requestFullscreen) {
-          await screenWrapper.requestFullscreen();
-        } else if (remoteScreenVideo.webkitEnterFullscreen) {
-          remoteScreenVideo.webkitEnterFullscreen();
-        }
-      } catch {}
-    });
-
     function updateControlState() {
       const open = dataChannel?.readyState === 'open';
       pingBtn.disabled = !open;
-      toggleScreenBtn.disabled = !open;
       returnControlsBtn.hidden = !(open && controlGranted);
 
       if (!open) {
@@ -685,7 +595,11 @@
 
     // Keyboard controls
     window.addEventListener('keydown', (e) => {
-      if (document.activeElement === usernameInput || document.activeElement === roomCodeInput) return;
+      if (
+        document.activeElement === usernameInput ||
+        document.activeElement === roomCodeInput ||
+        document.activeElement === spectatorJoinCode
+      ) return;
       const action = KEY_TO_ACTION[e.code];
       if (!action) return;
       e.preventDefault();
@@ -752,7 +666,7 @@
     }
     requestAnimationFrame(pollStandardGamepads);
 
-    // WebRTC Room Connection
+    // WebRTC Room Connection (Controls & Hot-Seat Handover)
     async function fetchTurnServers() {
       const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
       if (!res.ok) throw new Error(`TURN HTTP ${res.status}`);
@@ -772,7 +686,6 @@
         controlGranted = false;
         lastSentBits = -1;
         updateControlState();
-        setScreenVisible(true);
         setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong>.', 'ok');
         sendPacket({
           type: 'gba-link-ready',
@@ -792,12 +705,11 @@
         if (dataChannel !== channel) return;
         controlGranted = false;
         releaseAllInputs();
-        clearRemoteScreen();
         updateControlState();
         setStatus('Disconnected from host.', 'warn');
       });
 
-      channel.addEventListener('message', async (event) => {
+      channel.addEventListener('message', (event) => {
         try {
           const packet = JSON.parse(event.data);
           if (packet?.type === 'hotseat-grant') {
@@ -814,16 +726,6 @@
             releaseAllInputs();
             updateControlState();
             setStatus('Host took back game controls.');
-          } else if (packet?.type === 'hotseat-sdp-offer' && packet.description && peerConnection) {
-            await peerConnection.setRemoteDescription(packet.description);
-            const answer = await peerConnection.createAnswer();
-            await peerConnection.setLocalDescription(answer);
-            sendPacket({
-              type: 'hotseat-sdp-answer',
-              description: peerConnection.localDescription
-            });
-          } else if (packet?.type === 'hotseat-screen-stop') {
-            clearRemoteScreen();
           } else if (packet?.type === 'ping') {
             sendPacket({ type: 'pong', sentAt: Number(packet.sentAt) || 0 });
           } else if (packet?.type === 'pong' && pingSentAt) {
@@ -833,7 +735,6 @@
           } else if (packet?.type === 'bye') {
             controlGranted = false;
             releaseAllInputs();
-            clearRemoteScreen();
             updateControlState();
             setStatus('Host left the room.', 'warn');
           }
@@ -843,9 +744,6 @@
 
     function cleanupConnection(message = 'Disconnected.') {
       releaseAllInputs();
-      clearRemoteScreen();
-      screenWrapper.hidden = true;
-      toggleScreenBtn.textContent = 'Show Screen';
       controlGranted = false;
       if (socket?.readyState === WebSocket.OPEN) {
         try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
@@ -920,24 +818,9 @@
             peerConnection.addEventListener('datachannel', (e) => {
               setupDataChannel(e.channel);
             });
-            peerConnection.addEventListener('track', (e) => {
-              if (e.receiver && 'playoutDelayHint' in e.receiver) {
-                e.receiver.playoutDelayHint = 0.05;
-              }
-              const stream = e.streams?.[0] || new MediaStream([e.track]);
-              remoteScreenVideo.srcObject = stream;
-              screenPlaceholder.hidden = true;
-              screenWrapper.hidden = false;
-              toggleScreenBtn.textContent = 'Hide Screen';
-              remoteScreenVideo.play().catch(() => {});
-
-              e.track.addEventListener('ended', clearRemoteScreen);
-              e.track.addEventListener('mute', clearRemoteScreen);
-            });
             peerConnection.addEventListener('connectionstatechange', () => {
               if (peerConnection?.connectionState === 'failed' || peerConnection?.connectionState === 'disconnected') {
                 controlGranted = false;
-                clearRemoteScreen();
                 updateControlState();
                 setStatus('Peer connection lost.', 'warn');
               }
@@ -993,7 +876,202 @@
       sendPacket({ type: 'ping', sentAt: pingSentAt });
     });
 
-    window.addEventListener('beforeunload', () => cleanupConnection());
+    // --- Direct P2P Spectator Stream Viewer (same pipeline as gbaemu-hotseat-v2.html) ---
+    const SPECTATOR_STUN_SERVERS = [
+      { urls: 'stun:stun.l.google.com:19302' }
+    ];
+    const spectatorJoinCode = document.getElementById('spectator-join-code');
+    const spectatorWatchButton = document.getElementById('spectator-watch');
+    const spectatorStopWatchingButton = document.getElementById('spectator-stop-watching');
+    const spectatorVideo = document.getElementById('spectator-video');
+    const spectatorViewerStatus = document.getElementById('spectator-viewer-status');
+
+    const queryWatch = params.get('watch') || params.get('spectator');
+    if (queryWatch) {
+      spectatorJoinCode.value = queryWatch.toUpperCase().replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '').slice(0, 6);
+    }
+
+    let spectatorViewerSocket = null;
+    let spectatorViewerPeer = null;
+    let spectatorViewerIceQueue = [];
+
+    function setSpectatorViewerStatus(message, tone = '') {
+      spectatorViewerStatus.textContent = message;
+      spectatorViewerStatus.className = `status-text${tone ? ' ' + tone : ''}`;
+    }
+
+    function createSpectatorPeer() {
+      // No TURN URLs or relay credentials are configured here — direct P2P via STUN only.
+      return new RTCPeerConnection({
+        iceServers: SPECTATOR_STUN_SERVERS,
+        iceTransportPolicy: 'all'
+      });
+    }
+
+    async function flushSpectatorIce(pc, queue) {
+      while (queue.length) {
+        const candidate = queue.shift();
+        try {
+          await pc.addIceCandidate(candidate);
+        } catch (error) {
+          console.warn('Spectator ICE candidate could not be applied:', error);
+        }
+      }
+    }
+
+    async function handleSpectatorViewerMessage(data) {
+      if (data.type === 'offer') {
+        if (!spectatorViewerPeer) spectatorViewerPeer = createSpectatorPeer();
+        try {
+          await spectatorViewerPeer.setRemoteDescription(data.description);
+          await flushSpectatorIce(spectatorViewerPeer, spectatorViewerIceQueue);
+          const answer = await spectatorViewerPeer.createAnswer();
+          await spectatorViewerPeer.setLocalDescription(answer);
+          spectatorViewerSocket?.send(JSON.stringify({
+            type: 'answer',
+            description: spectatorViewerPeer.localDescription
+          }));
+        } catch (error) {
+          setSpectatorViewerStatus(`Could not accept direct stream: ${error.message}`, 'warn');
+        }
+        return;
+      }
+      if (data.type === 'ice') {
+        if (!spectatorViewerPeer || !data.candidate) return;
+        if (spectatorViewerPeer.remoteDescription) {
+          try { await spectatorViewerPeer.addIceCandidate(data.candidate); }
+          catch (error) { console.warn('Viewer ICE failed:', error); }
+        } else {
+          spectatorViewerIceQueue.push(data.candidate);
+        }
+        return;
+      }
+      if (data.type === 'spectator-ended') {
+        setSpectatorViewerStatus('The streamer ended the broadcast.');
+        stopWatchingSpectator(false);
+        return;
+      }
+      if (data.type === 'error') {
+        setSpectatorViewerStatus(data.error || 'Spectator signaling error.', 'warn');
+      }
+    }
+
+    async function watchSpectatorStream() {
+      if (spectatorViewerSocket) {
+        setSpectatorViewerStatus('Already connected to a spectator stream.');
+        return;
+      }
+      const code = spectatorJoinCode.value.trim().toUpperCase();
+      if (!RTC_CODE_PATTERN.test(code)) {
+        setSpectatorViewerStatus('Enter a valid six-character spectator code.', 'warn');
+        spectatorJoinCode.focus();
+        return;
+      }
+
+      spectatorWatchButton.disabled = true;
+      spectatorViewerIceQueue = [];
+      const pc = createSpectatorPeer();
+      spectatorViewerPeer = pc;
+
+      pc.addEventListener('track', (event) => {
+        if (event.receiver && 'playoutDelayHint' in event.receiver) {
+          event.receiver.playoutDelayHint = 0.05;
+        }
+        const stream = event.streams?.[0] || new MediaStream([event.track]);
+        spectatorVideo.srcObject = stream;
+        spectatorVideo.hidden = false;
+        spectatorVideo.play().catch(() => {});
+        setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
+      });
+
+      pc.addEventListener('connectionstatechange', () => {
+        if (pc.connectionState === 'connected') {
+          setSpectatorViewerStatus('Connected directly · watching live gameplay', 'ok');
+        } else if (pc.connectionState === 'failed') {
+          setSpectatorViewerStatus('Direct connection failed. This stream does not use TURN relays.', 'warn');
+        } else if (pc.connectionState === 'disconnected') {
+          setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...', 'warn');
+        }
+      });
+
+      pc.addEventListener('icecandidate', (event) => {
+        if (spectatorViewerSocket?.readyState === WebSocket.OPEN) {
+          spectatorViewerSocket.send(JSON.stringify({
+            type: 'ice',
+            candidate: event.candidate
+          }));
+        }
+      });
+
+      const socket = new WebSocket(
+        `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/spectator/rooms/${code}?role=viewer`
+      );
+      spectatorViewerSocket = socket;
+
+      socket.addEventListener('open', () => {
+        spectatorStopWatchingButton.hidden = false;
+        spectatorWatchButton.disabled = false;
+        setSpectatorViewerStatus('Joined spectator room · establishing direct connection...');
+      });
+
+      socket.addEventListener('message', async (event) => {
+        try { await handleSpectatorViewerMessage(JSON.parse(event.data)); }
+        catch (error) { console.warn('Spectator viewer message error:', error); }
+      });
+
+      socket.addEventListener('close', () => {
+        if (spectatorViewerSocket !== socket) return;
+        spectatorViewerSocket = null;
+        spectatorViewerPeer?.close();
+        spectatorViewerPeer = null;
+        spectatorViewerIceQueue = [];
+        spectatorStopWatchingButton.hidden = true;
+        spectatorWatchButton.disabled = false;
+        spectatorVideo.srcObject = null;
+        spectatorVideo.hidden = true;
+      });
+
+      socket.addEventListener('error', () => {
+        setSpectatorViewerStatus('Could not connect to spectator signaling.', 'warn');
+        spectatorWatchButton.disabled = false;
+      });
+    }
+
+    function stopWatchingSpectator(sendLeave = true) {
+      const socket = spectatorViewerSocket;
+      if (sendLeave && socket?.readyState === WebSocket.OPEN) {
+        try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+      }
+      spectatorViewerSocket = null;
+      if (socket) {
+        try { socket.close(1000, 'Stopped watching'); } catch {}
+      }
+      spectatorViewerPeer?.close();
+      spectatorViewerPeer = null;
+      spectatorViewerIceQueue = [];
+      spectatorVideo.srcObject = null;
+      spectatorVideo.hidden = true;
+      spectatorStopWatchingButton.hidden = true;
+      spectatorWatchButton.disabled = false;
+      if (sendLeave) setSpectatorViewerStatus('Stopped watching.');
+    }
+
+    spectatorWatchButton.addEventListener('click', watchSpectatorStream);
+    spectatorStopWatchingButton.addEventListener('click', () => stopWatchingSpectator(true));
+    spectatorJoinCode.addEventListener('input', () => {
+      spectatorJoinCode.value = spectatorJoinCode.value
+        .toUpperCase()
+        .replace(/[^ABCDEFGHJKLMNPQRSTUVWXYZ23456789]/g, '')
+        .slice(0, 6);
+    });
+    spectatorJoinCode.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') spectatorWatchButton.click();
+    });
+
+    window.addEventListener('beforeunload', () => {
+      stopWatchingSpectator(true);
+      cleanupConnection();
+    });
   </script>
 </body>
 </html>
