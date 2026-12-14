@@ -6190,66 +6190,6 @@
   } finally {
     btnCacheOffline.disabled = false;
   }
-}
- btnCacheOffline.disabled = true;
- offlineCacheStatus.textContent = 'Caching...';
- const appAssets = [
- '/gbaemu.html',
- '/gbaemu-control.html',
- '/gbaemu.webmanifest',
- '/gbaemu-icon-192.png',
- '/gbaemu-icon-512.png',
- '/packages/gba/pkg/gba_core.js',
- '/packages/gba/pkg/gba_core_bg.wasm',
- 'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
- ];
- const romAssets = [
- { name: 'pokemon.gba', url: PRESET_ROMS.pokemon },
- { name: 'minishcap.gba', url: PRESET_ROMS.minishcap }
- ];
-
- let cachedCount = 0;
- const totalSteps = appAssets.length + romAssets.length;
-
- try {
- const appCache = await caches.open(OFFLINE_APP_CACHE);
- for (const asset of appAssets) {
- cachedCount++;
- showRomLoadingProgress(`Caching app & cores (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
- try {
- const req = new Request(asset, { cache: 'reload' });
- const res = await fetch(req);
- if (res.ok || res.type === 'opaque') {
- await appCache.put(req, res.clone());
- }
- } catch (err) {
- console.warn(`Skipped caching ${asset}:`, err);
- }
- }
-
- for (const rom of romAssets) {
- cachedCount++;
- showRomLoadingProgress(`Caching ${rom.name} for offline play (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
- try {
- const cleanUrl = new URL(rom.url, window.location.href);
- cleanUrl.search = '';
- const res = await fetch(cleanUrl.href, { cache: 'reload' });
- if (res.ok) {
- const blob = await res.blob();
- await writeCachedRomBlob(cleanUrl.href, blob, res.headers.get('content-type') || 'application/octet-stream');
- }
- } catch (err) {
- console.warn(`Failed caching ${rom.name}:`, err);
- }
- }
-
- await refreshOfflineCacheStatus();
- setStatus('All app files, WASM cores, and preset games are cached for offline play!');
- } catch (err) {
- setStatus(`Offline caching failed: ${err.message}`);
- } finally {
- btnCacheOffline.disabled = false;
- }
  }
 
  btnCacheOffline.addEventListener('click', cacheEverythingOffline);
