@@ -616,6 +616,14 @@
       background: #15803d;
     }
 
+    button.danger {
+      background: var(--danger);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: #b91c1c;
+    }
+
     #btn-install-app[hidden] {
       display: none;
     }
@@ -731,6 +739,31 @@
 
     #game-stage.performance-visible #performance-badge {
       display: block;
+    }
+
+    #hotseat-badge {
+      display: none;
+      position: absolute;
+      z-index: 4;
+      top: 8px;
+      right: 8px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgb(124 58 237 / 88%);
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: 700;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    #hotseat-badge.visible {
+      display: block;
+    }
+
+    #hotseat-badge.sending {
+      background: rgb(22 163 74 / 90%);
     }
 
     #game-stage {
@@ -1530,6 +1563,45 @@
       color: #86efac;
     }
 
+    .rtc-hotseat-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.78rem;
+    }
+
+    .rtc-hotseat-bar[hidden] {
+      display: none;
+    }
+
+    .rtc-hotseat-status {
+      color: var(--text-muted);
+      flex: 1;
+      min-width: 140px;
+    }
+
+    .rtc-hotseat-status.active {
+      color: #c4b5fd;
+      font-weight: 600;
+    }
+
+    .rtc-hotseat-status.controlling {
+      color: #86efac;
+      font-weight: 600;
+    }
+
+    .rtc-hotseat-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
     .rtc-idle-countdown {
       color: var(--text-muted);
       font-size: 0.74rem;
@@ -1730,6 +1802,7 @@
       <div id="screen-container">
         <div id="placeholder-text">Choose a game from your library or load a ROM file to start</div>
         <div id="performance-badge" title="Estimated frame render load" aria-live="off">-- FPS · -- CPU</div>
+        <div id="hotseat-badge" aria-live="polite">P2 Control Active</div>
       </div>
       <button id="btn-exit-fullscreen" class="secondary">Exit Fullscreen</button>
       <div id="touch-controls" aria-label="On-screen game controls">
@@ -1847,6 +1920,14 @@
           <span id="rtc-idle-countdown" class="rtc-idle-countdown" role="timer" aria-live="off" hidden></span>
           <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat via relay.</span>
           <span id="rtc-link-status" class="rtc-chat-status">Link cable: load the same GBA ROM on both sides.</span>
+        </div>
+        <div class="rtc-hotseat-bar" id="rtc-hotseat-bar" hidden>
+          <span class="rtc-hotseat-status" id="rtc-hotseat-status">Hot-Seat: Local controls active</span>
+          <div class="rtc-hotseat-actions">
+            <button id="rtc-handover-btn" class="secondary small-btn" type="button">Hand Over Controls</button>
+            <button id="rtc-takeback-btn" class="danger small-btn" type="button" hidden>Take Back Controls</button>
+            <button id="rtc-yield-btn" class="secondary small-btn" type="button" hidden>Return Controls</button>
+          </div>
         </div>
         <div id="rtc-chat-messages" role="log" aria-live="polite">
           <div class="rtc-chat-empty">No direct chat connected.</div>
@@ -2106,6 +2187,13 @@
     let rustGbaModulePromise = null;
     const rtcLinkPending = new Map();
 
+    // Hot-Seat / Pass-the-Controller state
+    let hotseatDelegatedToPeer = false; // Local host handed control to peer
+    let hotseatControllingPeer = false; // Local user is controlling peer's emulator
+    let localActionBits = 0;            // Local virtual gamepad bitmask (all inputs combined)
+    let remoteReceivedActionBits = 0;   // Latest bitmask received from peer
+    let lastSentHotseatBits = -1;
+
     function renderRtcIdleCountdown() {
       const remaining = Math.max(0, rtcIdleDeadline - Date.now());
       const totalSeconds = Math.ceil(remaining / 1000);
@@ -2157,6 +2245,12 @@
     const rtcTypingIndicator = document.getElementById('rtc-typing-indicator');
     const rtcIdleCountdown = document.getElementById('rtc-idle-countdown');
     const rtcLinkStatus = document.getElementById('rtc-link-status');
+    const rtcHotseatBar = document.getElementById('rtc-hotseat-bar');
+    const rtcHotseatStatus = document.getElementById('rtc-hotseat-status');
+    const rtcHandoverBtn = document.getElementById('rtc-handover-btn');
+    const rtcTakebackBtn = document.getElementById('rtc-takeback-btn');
+    const rtcYieldBtn = document.getElementById('rtc-yield-btn');
+    const hotseatBadge = document.getElementById('hotseat-badge');
 
     function setRtcStatus(message, connected = false) {
       rtcChatStatus.textContent = message;
@@ -2167,6 +2261,7 @@
     function setRtcComposerEnabled(enabled) {
       rtcChatInput.disabled = !enabled;
       rtcChatSend.disabled = !enabled;
+      updateHotseatUI();
     }
 
     function clearRtcMessages() {
@@ -2237,13 +2332,24 @@
       const normalized = command.toLowerCase();
 
       if (normalized === '/help') {
-        appendRtcMessage('Commands: /ready, /game, /ping, /help', true, Date.now(), 'Commands');
+        appendRtcMessage('Commands: /ready, /game, /ping, /pass, /takeback, /help', true, Date.now(), 'Commands');
         return true;
       }
 
-      if (!['/ready', '/game', '/ping'].includes(normalized)) return false;
+      if (!['/ready', '/game', '/ping', '/pass', '/takeback'].includes(normalized)) return false;
       if (!isRtcChatOpen()) {
         setRtcStatus('Connect to a room before using chat commands.');
+        return true;
+      }
+
+      if (normalized === '/pass') {
+        if (!hotseatDelegatedToPeer) handOverControlsToPeer();
+        return true;
+      }
+
+      if (normalized === '/takeback') {
+        if (hotseatDelegatedToPeer) takeBackControlsFromPeer(true);
+        else if (hotseatControllingPeer) yieldControlsToHost(true);
         return true;
       }
 
@@ -2296,6 +2402,160 @@
       rtcPingTimeoutId = null;
       rtcPingPendingAt = 0;
     }
+
+    // --- Pass-the-Controller / Hot-Seat Turn Mode Logic ---
+    function updateHotseatUI() {
+      const connected = isRtcChatOpen();
+      rtcHotseatBar.hidden = !connected;
+      if (!connected) {
+        hotseatBadge.classList.remove('visible', 'sending');
+        return;
+      }
+
+      rtcHotseatStatus.classList.remove('active', 'controlling');
+      hotseatBadge.classList.remove('visible', 'sending');
+
+      if (hotseatDelegatedToPeer && hotseatControllingPeer) {
+        rtcHotseatStatus.textContent = 'Hot-Seat: Swapped controls with peer';
+        rtcHotseatStatus.classList.add('active');
+        rtcHandoverBtn.hidden = true;
+        rtcTakebackBtn.hidden = false;
+        rtcYieldBtn.hidden = false;
+        hotseatBadge.textContent = 'P2 Control Active';
+        hotseatBadge.classList.add('visible');
+      } else if (hotseatDelegatedToPeer) {
+        rtcHotseatStatus.textContent = 'Hot-Seat: Peer is controlling your game';
+        rtcHotseatStatus.classList.add('active');
+        rtcHandoverBtn.hidden = true;
+        rtcTakebackBtn.hidden = false;
+        rtcYieldBtn.hidden = true;
+        hotseatBadge.textContent = 'P2 Control Active';
+        hotseatBadge.classList.add('visible');
+      } else if (hotseatControllingPeer) {
+        rtcHotseatStatus.textContent = "Hot-Seat: Your inputs control peer's game";
+        rtcHotseatStatus.classList.add('controlling');
+        rtcHandoverBtn.hidden = false;
+        rtcHandoverBtn.disabled = !emulator;
+        rtcTakebackBtn.hidden = true;
+        rtcYieldBtn.hidden = false;
+        hotseatBadge.textContent = 'Controlling Peer';
+        hotseatBadge.classList.add('visible', 'sending');
+      } else {
+        rtcHotseatStatus.textContent = 'Hot-Seat: Local controls active';
+        rtcHandoverBtn.hidden = false;
+        rtcHandoverBtn.disabled = !emulator;
+        rtcTakebackBtn.hidden = true;
+        rtcYieldBtn.hidden = true;
+      }
+    }
+
+    function applyRemoteActionBits(newBits) {
+      const prevBits = remoteReceivedActionBits;
+      remoteReceivedActionBits = newBits & 0x3FF;
+      if (hotseatDelegatedToPeer) {
+        rustGbaKeyBits = remoteReceivedActionBits;
+        if (emulator && !isRustGbaRuntime()) {
+          mappingActionNames.forEach((action) => {
+            const bit = rustGbaActionBits[action];
+            const wasPressed = Boolean(prevBits & bit);
+            const isPressed = Boolean(remoteReceivedActionBits & bit);
+            if (isPressed && !wasPressed) dispatchMappedKey('keydown', action, true);
+            else if (!isPressed && wasPressed) dispatchMappedKey('keyup', action, true);
+          });
+        }
+      }
+    }
+
+    function syncLocalInputState() {
+      let bits = 0;
+      rustGbaPressedCodes.forEach((code) => {
+        const action = rustGbaCodeActions.get(code);
+        if (action) bits |= rustGbaActionBits[action];
+      });
+      gamepadPressedKeys.forEach((action) => {
+        bits |= rustGbaActionBits[action];
+      });
+      localActionBits = bits;
+
+      if (hotseatControllingPeer && isRtcChatOpen()) {
+        if (localActionBits !== lastSentHotseatBits) {
+          lastSentHotseatBits = localActionBits;
+          sendRtcControlPacket({ type: 'hotseat-input', bits: localActionBits });
+        }
+      }
+
+      if (!hotseatDelegatedToPeer) {
+        rustGbaKeyBits = localActionBits;
+      }
+    }
+
+    function handOverControlsToPeer() {
+      if (!isRtcChatOpen() || !emulator) {
+        setStatus('Load a game and connect to Room Chat before handing over controls.');
+        return;
+      }
+      releaseAllLocalInputs();
+      applyRemoteActionBits(0);
+      hotseatDelegatedToPeer = true;
+      updateHotseatUI();
+      sendRtcControlPacket({
+        type: 'hotseat-grant',
+        username: rtcUsernameInput.value.trim().slice(0, 20) || 'Peer'
+      });
+      appendRtcMessage('You handed over game controls to your peer.', true, Date.now(), 'Hot-Seat');
+      setStatus('Hot-Seat: Peer now has controller access.');
+    }
+
+    function takeBackControlsFromPeer(notifyPeer = true) {
+      applyRemoteActionBits(0);
+      hotseatDelegatedToPeer = false;
+      syncLocalInputState();
+      updateHotseatUI();
+      if (notifyPeer && isRtcChatOpen()) {
+        sendRtcControlPacket({ type: 'hotseat-revoke' });
+        appendRtcMessage('You took back game controls.', true, Date.now(), 'Hot-Seat');
+      }
+      setStatus('Hot-Seat: Local controls restored.');
+    }
+
+    function yieldControlsToHost(notifyPeer = true) {
+      if (hotseatControllingPeer && isRtcChatOpen() && notifyPeer) {
+        sendRtcControlPacket({ type: 'hotseat-input', bits: 0 });
+        sendRtcControlPacket({ type: 'hotseat-yield' });
+        appendRtcMessage('You returned controls to your peer.', true, Date.now(), 'Hot-Seat');
+      }
+      hotseatControllingPeer = false;
+      lastSentHotseatBits = -1;
+      syncLocalInputState();
+      updateHotseatUI();
+    }
+
+    function resetHotseatState() {
+      if (hotseatDelegatedToPeer) takeBackControlsFromPeer(false);
+      if (hotseatControllingPeer) yieldControlsToHost(false);
+      hotseatDelegatedToPeer = false;
+      hotseatControllingPeer = false;
+      remoteReceivedActionBits = 0;
+      lastSentHotseatBits = -1;
+      updateHotseatUI();
+    }
+
+    function releaseAllLocalInputs() {
+      releaseTouchControls();
+      releaseKeyboardActions();
+      [...gamepadPressedKeys].forEach((action) => setMappedKey(action, false));
+      rustGbaPressedCodes.clear();
+      localActionBits = 0;
+      if (!hotseatDelegatedToPeer) rustGbaKeyBits = 0;
+      if (hotseatControllingPeer && isRtcChatOpen() && lastSentHotseatBits !== 0) {
+        lastSentHotseatBits = 0;
+        sendRtcControlPacket({ type: 'hotseat-input', bits: 0 });
+      }
+    }
+
+    rtcHandoverBtn.addEventListener('click', handOverControlsToPeer);
+    rtcTakebackBtn.addEventListener('click', () => takeBackControlsFromPeer(true));
+    rtcYieldBtn.addEventListener('click', () => yieldControlsToHost(true));
 
     function setRtcLinkStatus(message, connected = false) {
       rtcLinkStatus.textContent = message;
@@ -2451,6 +2711,7 @@
     function closeRtcConnection(reason = 'Chat disconnected.') {
       clearRtcIdleTimer();
       resetRtcChatExtras();
+      resetHotseatState();
       rtcPeerRomId = null;
       updateRtcLink();
       if (rtcSocket?.readyState === WebSocket.OPEN) {
@@ -2564,11 +2825,13 @@
           updateRtcLink();
         } else if (rtcPeerConnection.connectionState === 'disconnected') {
           setRtcStatus('Peer connection interrupted.');
+          resetHotseatState();
           setRtcComposerEnabled(false);
           rtcPeerRomId = null;
           updateRtcLink();
         } else if (rtcPeerConnection.connectionState === 'failed') {
           setRtcStatus('Connection failed (TURN relay unreachable?).');
+          resetHotseatState();
           setRtcComposerEnabled(false);
           rtcPeerRomId = null;
           updateRtcLink();
@@ -2594,6 +2857,7 @@
         if (rtcDataChannel !== channel) return;
         setRtcComposerEnabled(false);
         resetRtcChatExtras();
+        resetHotseatState();
         rtcPeerRomId = null;
         updateRtcLink();
         setRtcStatus(rtcSignalingHandedOff
@@ -2608,6 +2872,42 @@
         try {
           const packet = JSON.parse(event.data);
           if (handleRtcGbaPacket(packet)) return;
+          if (packet?.type === 'hotseat-input') {
+            if (hotseatDelegatedToPeer && Number.isInteger(packet.bits)) {
+              applyRemoteActionBits(packet.bits);
+              resetRtcIdleTimer();
+            }
+            return;
+          }
+          if (packet?.type === 'hotseat-grant') {
+            hotseatControllingPeer = true;
+            lastSentHotseatBits = -1;
+            syncLocalInputState();
+            updateHotseatUI();
+            const name = typeof packet.username === 'string'
+              ? packet.username.trim().slice(0, 20)
+              : 'Peer';
+            appendRtcMessage(`${name || 'Peer'} handed over game controls to you!`, false, Date.now(), 'Hot-Seat');
+            setStatus("Hot-Seat: Your controller/keyboard now drives peer's game.");
+            resetRtcIdleTimer();
+            return;
+          }
+          if (packet?.type === 'hotseat-revoke') {
+            hotseatControllingPeer = false;
+            lastSentHotseatBits = -1;
+            syncLocalInputState();
+            updateHotseatUI();
+            appendRtcMessage('Peer took back game controls.', false, Date.now(), 'Hot-Seat');
+            setStatus('Hot-Seat: Peer took back controls.');
+            return;
+          }
+          if (packet?.type === 'hotseat-yield') {
+            if (hotseatDelegatedToPeer) {
+              takeBackControlsFromPeer(false);
+              appendRtcMessage('Peer returned game controls to you.', false, Date.now(), 'Hot-Seat');
+            }
+            return;
+          }
           if (packet?.type === 'bye') {
             setRtcComposerEnabled(false);
             resetRtcChatExtras();
@@ -3526,6 +3826,7 @@
         ['Controllers', String(gamepads.length)],
         ['Active controller', activeControllerIndex !== null ? `Index ${activeControllerIndex}` : 'None'],
         ['Mapped input', yesNo(Boolean(activeControllerMapping))],
+        ['Hot-seat status', hotseatDelegatedToPeer ? 'Delegated to peer' : hotseatControllingPeer ? 'Controlling peer' : 'Local'],
         ['Storage', storageInfo],
         ['Auto-save', autoSaveEnabled ? `On (${autoSaveSlot})` : 'Off']
       ];
@@ -3648,6 +3949,7 @@
       backupHistoryList.querySelectorAll('button').forEach((btn) => {
         btn.disabled = !enabled;
       });
+      updateHotseatUI();
     }
 
     function getGameKey(romName = currentRomName) {
@@ -4022,10 +4324,16 @@
       setTouchControlsVisible(!touchControls.classList.contains('visible'));
     });
 
-    function dispatchKey(type, btn) {
+    function dispatchKey(type, btn, isRemoteInjection = false) {
       const key = btn.dataset.key;
       const code = btn.dataset.code;
       const keyCode = Number(btn.dataset.keycode);
+      if (!isRemoteInjection) {
+        if (type === 'keydown') rustGbaPressedCodes.add(code);
+        else rustGbaPressedCodes.delete(code);
+        syncLocalInputState();
+        if (hotseatDelegatedToPeer) return;
+      }
       const evt = new KeyboardEvent(type, {
         key,
         code,
@@ -4100,19 +4408,15 @@
       Object.entries(emulatorKeyMap).map(([action, key]) => [key.code, action])
     );
     function updateRustGbaInput(event) {
-      if (!isRustGbaRuntime() || (event.isTrusted && isEditableTarget(event.target))) return;
+      if (event.isTrusted && isEditableTarget(event.target)) return;
       const action = rustGbaCodeActions.get(event.code);
       if (!action) return;
-      const bit = rustGbaActionBits[action];
       if (event.type === 'keydown') {
         rustGbaPressedCodes.add(event.code);
-        rustGbaKeyBits |= bit;
       } else {
         rustGbaPressedCodes.delete(event.code);
-        if (![...rustGbaPressedCodes].some((code) => rustGbaCodeActions.get(code) === action)) {
-          rustGbaKeyBits &= ~bit;
-        }
       }
+      syncLocalInputState();
     }
     document.addEventListener('keydown', updateRustGbaInput);
     document.addEventListener('keyup', updateRustGbaInput);
@@ -4144,9 +4448,15 @@
       // Ignore malformed stored mappings and use the standard keyboard layout.
     }
 
-    function dispatchMappedKey(type, action) {
+    function dispatchMappedKey(type, action, isRemoteInjection = false) {
       const info = emulatorKeyMap[action];
       if (!info) return;
+      if (!isRemoteInjection) {
+        if (type === 'keydown') rustGbaPressedCodes.add(info.code);
+        else rustGbaPressedCodes.delete(info.code);
+        syncLocalInputState();
+        if (hotseatDelegatedToPeer) return;
+      }
       const evt = new KeyboardEvent(type, {
         key: info.key,
         code: info.code,
@@ -4163,9 +4473,11 @@
     function setMappedKey(action, pressed) {
       if (pressed && !gamepadPressedKeys.has(action)) {
         gamepadPressedKeys.add(action);
+        syncLocalInputState();
         dispatchMappedKey('keydown', action);
       } else if (!pressed && gamepadPressedKeys.has(action)) {
         gamepadPressedKeys.delete(action);
+        syncLocalInputState();
         dispatchMappedKey('keyup', action);
       }
     }
