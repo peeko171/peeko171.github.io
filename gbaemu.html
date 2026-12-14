@@ -1398,6 +1398,78 @@
       max-width: 460px;
     }
 
+        #rtc-time-modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      z-index: 10004;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #rtc-time-modal-backdrop.open {
+      display: flex;
+    }
+
+    #rtc-time-modal-backdrop .modal-box {
+      max-width: 420px;
+    }
+
+    .rtc-time-readout {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .rtc-time-readout-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .rtc-time-readout-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rtc-time-readout-sub {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .rtc-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    input[type="datetime-local"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      outline: none;
+      color-scheme: dark;
+    }
+
+    input[type="datetime-local"]:focus {
+      border-color: var(--accent);
+    }
+
     #diagnostics-modal-backdrop {
       display: none;
       position: fixed;
@@ -1764,6 +1836,7 @@
         <button id="btn-install-app" class="secondary" hidden>Install App</button>
         <button id="btn-controller" class="secondary">Scan Controller</button>
         <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
+        <button id="btn-rtc-time" class="secondary" aria-haspopup="dialog">RTC Clock</button>
         <button id="btn-diagnostics" class="secondary" aria-haspopup="dialog">Diagnostics</button>
         <span id="controller-status">No controller detected</span>
         <span id="controller-battery" aria-live="polite">Battery unavailable</span>
@@ -2087,6 +2160,39 @@
         <button id="keyboard-map-cancel" class="secondary">Cancel</button>
         <button id="keyboard-map-reset" class="secondary">Reset Defaults</button>
         <button id="keyboard-map-save">Save Keyboard Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-Time Clock (RTC) Modal -->
+  <div id="rtc-time-modal-backdrop">
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="rtc-time-modal-title">
+      <h2 id="rtc-time-modal-title">Cartridge Real-Time Clock (RTC)</h2>
+      <div class="rtc-time-readout">
+        <span class="rtc-time-readout-label">Current In-Game Clock</span>
+        <span class="rtc-time-readout-value" id="rtc-live-clock">--</span>
+        <span class="rtc-time-readout-sub" id="rtc-offset-summary">Synced to system clock (+0m)</span>
+      </div>
+      <div class="modal-field">
+        <label for="rtc-datetime-input">Set Custom In-Game Date &amp; Time</label>
+        <input type="datetime-local" id="rtc-datetime-input" step="1" />
+      </div>
+      <div class="modal-field">
+        <label>Quick Time Jumps &amp; Time-of-Day Presets</label>
+        <div class="rtc-preset-grid">
+          <button type="button" class="secondary small-btn" data-rtc-preset="morning">Morning (08:00)</button>
+          <button type="button" class="secondary small-btn" data-rtc-preset="day">Day (14:00)</button>
+          <button type="button" class="secondary small-btn" data-rtc-preset="night">Night (22:00)</button>
+          <button type="button" class="secondary small-btn" data-rtc-preset="midnight">Midnight (00:00)</button>
+          <button type="button" class="secondary small-btn" data-rtc-shift="3600000">+1 Hour</button>
+          <button type="button" class="secondary small-btn" data-rtc-shift="86400000">+1 Day (Berries / Events)</button>
+          <button type="button" class="secondary small-btn" data-rtc-shift="604800000">+7 Days</button>
+          <button type="button" class="secondary small-btn" id="rtc-sync-now">Sync to Real Time</button>
+        </div>
+      </div>
+      <div class="row" style="justify-content: flex-end; margin-top: 4px;">
+        <button id="rtc-time-cancel" class="secondary" type="button">Cancel</button>
+        <button id="rtc-time-apply" type="button">Apply Time</button>
       </div>
     </div>
   </div>
@@ -3738,7 +3844,8 @@
         ['ROM', currentRomName],
         ['System', platform],
         ['ROM size', currentRomBlob ? formatBytes(currentRomBlob.size) : 'No ROM loaded'],
-        ['Running', yesNo(Boolean(emulator))]
+        ['Running', yesNo(Boolean(emulator))],
+        ['In-game RTC', `${getEffectiveGameDate().toLocaleString()} (${formatRtcOffsetLabel()})`]
       ];
 
       const performanceRows = [
@@ -3821,6 +3928,198 @@
         diagnosticsLogEntries.join('\n')
       ].join('\n');
     }
+
+    // --- Cartridge Real-Time Clock (RTC) Management ---
+    const rtcOffsetStoragePrefix = 'gba-rtc-offset-ms:';
+    let rtcTimeOffsetMs = 0;
+    let rtcClockTickId = null;
+
+    function getRtcStorageKey(romName = currentRomName) {
+      return `${rtcOffsetStoragePrefix}${getGameKey(romName)}`;
+    }
+
+    function loadStoredRtcOffset(romName = currentRomName) {
+      const saved = Number(localStorage.getItem(getRtcStorageKey(romName)));
+      rtcTimeOffsetMs = Number.isFinite(saved) ? saved : 0;
+      return rtcTimeOffsetMs;
+    }
+
+    function getEffectiveGameDate() {
+      return new Date(Date.now() + rtcTimeOffsetMs);
+    }
+
+    function formatRtcOffsetLabel(offsetMs = rtcTimeOffsetMs) {
+      if (!offsetMs) return 'Synced to real system clock (+0m)';
+      const sign = offsetMs > 0 ? '+' : '-';
+      const absSec = Math.floor(Math.abs(offsetMs) / 1000);
+      const days = Math.floor(absSec / 86400);
+      const hours = Math.floor((absSec % 86400) / 3600);
+      const mins = Math.floor((absSec % 3600) / 60);
+      const parts = [];
+      if (days) parts.push(`${days}d`);
+      if (hours) parts.push(`${hours}h`);
+      if (mins || (!days && !hours)) parts.push(`${mins}m`);
+      return `Offset from system clock: ${sign}${parts.join(' ')}`;
+    }
+
+    function toLocalDatetimeInputValue(date) {
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function buildGbaRtcRegisters(date) {
+      // Standard Seiko S-3511A BCD encoding used by GBA RTC cartridges (Pokemon RSE, etc.)
+      const toBcd = (val) => ((Math.floor(val / 10) & 0x0F) << 4) | (val % 10);
+      const year = toBcd(date.getFullYear() % 100);
+      const month = toBcd(date.getMonth() + 1);
+      const day = toBcd(date.getDate());
+      const dow = date.getDay() & 0x07;
+      const hour24 = date.getHours();
+      const hour = toBcd(hour24) | (hour24 >= 12 ? 0x80 : 0x00);
+      const minute = toBcd(date.getMinutes());
+      const second = toBcd(date.getSeconds());
+      return new Uint8Array([year, month, day, dow, hour, minute, second]);
+    }
+
+    function syncEmulatorRtc(runtime = emulator) {
+      const gameDate = getEffectiveGameDate();
+      const unixSeconds = Math.floor(gameDate.getTime() / 1000);
+      const bcdBytes = buildGbaRtcRegisters(gameDate);
+
+      if (runtime && isRustGbaRuntime(runtime)) {
+        const core = runtime.core;
+        try {
+          if (typeof core.set_rtc_timestamp === 'function') {
+            core.set_rtc_timestamp(BigInt(unixSeconds));
+          } else if (typeof core.set_rtc_time === 'function') {
+            core.set_rtc_time(
+              gameDate.getFullYear(),
+              gameDate.getMonth() + 1,
+              gameDate.getDate(),
+              gameDate.getDay(),
+              gameDate.getHours(),
+              gameDate.getMinutes(),
+              gameDate.getSeconds()
+            );
+          } else if (typeof core.set_rtc_bytes === 'function') {
+            core.set_rtc_bytes(bcdBytes);
+          } else if (typeof core.set_rtc_offset_seconds === 'function') {
+            core.set_rtc_offset_seconds(Math.round(rtcTimeOffsetMs / 1000));
+          }
+        } catch (err) {
+          console.warn('Could not push RTC state to Rust GBA core:', err);
+        }
+      }
+      addDiagnosticsLog(`RTC synced: ${gameDate.toLocaleString()} (${formatRtcOffsetLabel()})`);
+    }
+
+    function setRtcOffsetMs(newOffsetMs, persist = true) {
+      rtcTimeOffsetMs = Math.round(newOffsetMs);
+      if (persist) {
+        try {
+          localStorage.setItem(getRtcStorageKey(), String(rtcTimeOffsetMs));
+        } catch (err) {
+          console.warn('Could not store RTC offset:', err);
+        }
+      }
+      syncEmulatorRtc();
+      updateRtcModalReadout();
+    }
+
+    function updateRtcModalReadout() {
+      const clockEl = document.getElementById('rtc-live-clock');
+      const summaryEl = document.getElementById('rtc-offset-summary');
+      if (!clockEl || !summaryEl) return;
+      const d = getEffectiveGameDate();
+      clockEl.textContent = d.toLocaleString([], {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      summaryEl.textContent = formatRtcOffsetLabel();
+    }
+
+    function openRtcTimeModal() {
+      loadStoredRtcOffset();
+      const backdrop = document.getElementById('rtc-time-modal-backdrop');
+      const dtInput = document.getElementById('rtc-datetime-input');
+      dtInput.value = toLocalDatetimeInputValue(getEffectiveGameDate());
+      updateRtcModalReadout();
+      backdrop.classList.add('open');
+      if (rtcClockTickId !== null) clearInterval(rtcClockTickId);
+      rtcClockTickId = setInterval(updateRtcModalReadout, 500);
+    }
+
+    function closeRtcTimeModal() {
+      document.getElementById('rtc-time-modal-backdrop').classList.remove('open');
+      if (rtcClockTickId !== null) {
+        clearInterval(rtcClockTickId);
+        rtcClockTickId = null;
+      }
+    }
+
+    document.getElementById('btn-rtc-time').addEventListener('click', openRtcTimeModal);
+    document.getElementById('rtc-time-cancel').addEventListener('click', closeRtcTimeModal);
+    document.getElementById('rtc-time-modal-backdrop').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) closeRtcTimeModal();
+    });
+
+    document.getElementById('rtc-time-apply').addEventListener('click', () => {
+      const raw = document.getElementById('rtc-datetime-input').value;
+      if (!raw) return;
+      const parsed = new Date(raw);
+      if (Number.isNaN(parsed.getTime())) {
+        setStatus('Invalid RTC date/time selected.');
+        return;
+      }
+      setRtcOffsetMs(parsed.getTime() - Date.now(), true);
+      closeRtcTimeModal();
+      setStatus(`In-game RTC set to ${getEffectiveGameDate().toLocaleString()}.`);
+    });
+
+    document.getElementById('rtc-sync-now').addEventListener('click', () => {
+      setRtcOffsetMs(0, true);
+      document.getElementById('rtc-datetime-input').value = toLocalDatetimeInputValue(getEffectiveGameDate());
+      setStatus('In-game RTC synced to real system clock.');
+    });
+
+    document.querySelectorAll('[data-rtc-shift]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const deltaMs = Number(btn.dataset.rtcShift) || 0;
+        const dtInput = document.getElementById('rtc-datetime-input');
+        const base = dtInput.value ? new Date(dtInput.value) : getEffectiveGameDate();
+        const next = new Date((Number.isNaN(base.getTime()) ? Date.now() : base.getTime()) + deltaMs);
+        dtInput.value = toLocalDatetimeInputValue(next);
+        setRtcOffsetMs(next.getTime() - Date.now(), true);
+        setStatus(`In-game RTC shifted (${btn.textContent}).`);
+      });
+    });
+
+    document.querySelectorAll('[data-rtc-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.dataset.rtcPreset;
+        const dtInput = document.getElementById('rtc-datetime-input');
+        const base = dtInput.value ? new Date(dtInput.value) : getEffectiveGameDate();
+        const target = Number.isNaN(base.getTime()) ? new Date() : new Date(base.getTime());
+        const hourMap = { morning: 8, day: 14, night: 22, midnight: 0 };
+        target.setHours(hourMap[preset] ?? 12, 0, 0, 0);
+        dtInput.value = toLocalDatetimeInputValue(target);
+        setRtcOffsetMs(target.getTime() - Date.now(), true);
+        setStatus(`In-game RTC preset applied: ${btn.textContent}.`);
+      });
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && document.getElementById('rtc-time-modal-backdrop').classList.contains('open')) {
+        closeRtcTimeModal();
+      }
+    });
+
+    loadStoredRtcOffset();
 
     async function openDiagnosticsModal() {
       document.getElementById('diagnostics-modal-backdrop').classList.add('open');
@@ -4200,6 +4499,7 @@
           }
         }
         currentRomName = romFileName;
+        loadStoredRtcOffset(currentRomName);
         updateCloudPanelHeader();
         refreshSaveDates();
 
@@ -4207,7 +4507,9 @@
         if (/\.gba$/i.test(currentRomName)) {
           emulator = await createRustGbaRuntime(currentRomBlob, currentRomName, sramBlob);
           startRustGbaRuntime(emulator);
+          syncEmulatorRtc(emulator);
         } else {
+          const rtcOffsetSec = Math.round(rtcTimeOffsetMs / 1000);
           const launchOpts = {
             core: 'mgba',
             rom: new File([currentRomBlob], currentRomName),
@@ -4216,6 +4518,10 @@
               input_player1_r: 's',
               input_player1_y: 'nul',
               input_player1_x: 'nul'
+            },
+            retroarchCoreConfig: {
+              mgba_rtc_override: rtcOffsetSec !== 0 ? 'custom' : 'auto',
+              mgba_rtc_custom_offset: String(rtcOffsetSec)
             }
           };
           if (sramBlob) {
