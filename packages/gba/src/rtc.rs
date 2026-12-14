@@ -1,42 +1,23 @@
 // Seiko S-3511A RTC sitting on GPIO at ROM 0x080000C4 / 0xC6 / 0xC8.
-// FireRed reads the date/time for berry growth and Pokemon time-based
-// events. We bit-bang a minimal subset of the SIO protocol that the
-// official RTC library uses: reset, status read, datetime read.
+// FireRed / Ruby / Sapphire / Emerald read the date/time for berry growth
+// and time-based events.
 
-// Pin meanings (from GPIO_DATA register at 0xC4):
-//   bit 0 = SCK (clock, in)
-//   bit 1 = SIO (data, bidirectional)
-//   bit 2 = CS  (chip select, in)
-
-// Time-source seam:
-//   The TS port read the real wall clock via `new Date()` inside
-//   `dateTimeBcd()`. To keep the differential harness deterministic, the
-//   Rust port factors the clock out behind an injectable source. `Rtc`
-//   holds a `now_fn: fn() -> DateTime` which defaults to a FIXED epoch
-//   (see `default_now`). The host (web/wasm or native) replaces it via
-//   `set_now_fn(...)` to wire a real JS `Date` / `SystemTime`-derived
-//   clock. The struct stays `Default`-able and the protocol bit-banging is
-//   byte-for-byte identical to the TS — only the source of the seven
-//   date/time components differs.
-
-/// Broken-down local date/time, mirroring the JS `Date` accessors the TS
-/// used (`getFullYear`, `getMonth` (0-based), `getDate`, `getDay`
-/// (0=Sunday), `getHours`, `getMinutes`, `getSeconds`).
+/// Broken-down local date/time, mirroring JS `Date` accessors.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DateTime {
-    /// Full year, e.g. 2000. (TS used `d.getFullYear()`.)
+    /// Full year, e.g. 2026.
     pub year: u32,
-    /// Month 1..=12. (TS used `d.getMonth() + 1`.)
+    /// Month 1..=12.
     pub month: u32,
-    /// Day of month 1..=31. (TS used `d.getDate()`.)
+    /// Day of month 1..=31.
     pub day: u32,
-    /// Day of week 0..=6, Sunday = 0. (TS used `d.getDay()`.)
+    /// Day of week 0..=6, Sunday = 0.
     pub dow: u32,
-    /// Hour 0..=23. (TS used `d.getHours()`.)
+    /// Hour 0..=23.
     pub hour: u32,
-    /// Minute 0..=59. (TS used `d.getMinutes()`.)
+    /// Minute 0..=59.
     pub minute: u32,
-    /// Second 0..=59. (TS used `d.getSeconds()`.)
+    /// Second 0..=59.
     pub second: u32,
 }
 
@@ -62,6 +43,16 @@ enum RtcState {
     Recv,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ClockSource {
+    /// Default callback (used by native unit tests / differential harness).
+    Callback,
+    /// Explicit local date/time pushed by the host (e.g. `WasmGba::set_rtc_time`).
+    Fixed(DateTime),
+    /// Pre-encoded 7-byte BCD payload pushed by the host (`WasmGba::set_rtc_bytes`).
+    RawBcd([u32; 7]),
+}
+
 pub struct Rtc {
     pub enabled: bool,
     selected: bool, // CS high
@@ -74,21 +65,13 @@ pub struct Rtc {
     cmd: u32,
     payload: Vec<u32>,
     cursor: usize,
-    // Status byte: initial value when chip first powers up. Real S-3511A
-    // hardware returns 0x82 here when the battery has just been installed
-    // (POW = 1, BUSY = 0, 24H not yet set, ALARM disabled). Pokemon
-    // Ruby/Sapphire/Emerald check this on boot: if POW = 1 they prompt
-    // to set the date and clear POW; if POW = 0 they assume the chip is
-    // already running. Without POW=1 on the very first read after boot,
-    // the game treats the response as "RTC says it's running but I never
-    // told it to" and prints "the internal battery has run dry".
     status: u32,
     #[allow(dead_code)]
     has_been_initialized: bool,
     payload_len: usize,
-    // Injectable time source (see "Time-source seam" above). Defaults to a
-    // fixed epoch so the differential harness is deterministic.
     now_fn: fn() -> DateTime,
+    clock_source: ClockSource,
+    offset_seconds: i64,
 }
 
 impl Default for Rtc {
@@ -109,6 +92,8 @@ impl Default for Rtc {
             has_been_initialized: false,
             payload_len: 0,
             now_fn: default_now,
+            clock_source: ClockSource::Callback,
+            offset_seconds: 0,
         }
     }
 }
@@ -118,14 +103,45 @@ impl Rtc {
         Self::default()
     }
 
-    /// Install a custom clock source (host wires this to a real
-    /// JS `Date` / `SystemTime`-derived clock). Defaults to a fixed epoch.
+    /// Install a custom clock callback.
     pub fn set_now_fn(&mut self, now_fn: fn() -> DateTime) {
         self.now_fn = now_fn;
+        self.clock_source = ClockSource::Callback;
+    }
+
+    /// Set the RTC date/time directly from broken-down local components.
+    pub fn set_date_time(&mut self, dt: DateTime) {
+        self.clock_source = ClockSource::Fixed(dt);
+    }
+
+    /// Set the RTC from a Unix timestamp (UTC seconds) plus any configured offset.
+    pub fn set_timestamp(&mut self, unix_seconds: i64) {
+        let adjusted = unix_seconds.saturating_add(self.offset_seconds);
+        self.clock_source = ClockSource::Fixed(unix_to_datetime(adjusted));
+    }
+
+    /// Set raw S-3511A 7-byte BCD registers `[year, month, day, dow, hour, min, sec]`.
+    pub fn set_raw_bcd(&mut self, bytes: &[u8]) {
+        if bytes.len() >= 7 {
+            let mut bcd = [0u32; 7];
+            for (i, &b) in bytes.iter().take(7).enumerate() {
+                bcd[i] = if i == 4 { (b & 0x3F) as u32 } else { b as u32 };
+            }
+            self.clock_source = ClockSource::RawBcd(bcd);
+        }
+    }
+
+    /// Store a second offset (used when advancing from a stored timestamp).
+    pub fn set_offset_seconds(&mut self, offset: i64) {
+        let delta = offset.saturating_sub(self.offset_seconds);
+        self.offset_seconds = offset;
+        if let ClockSource::Fixed(dt) = self.clock_source {
+            let secs = datetime_to_unix(dt).saturating_add(delta);
+            self.clock_source = ClockSource::Fixed(unix_to_datetime(secs));
+        }
     }
 
     pub fn read(&self, off: u32) -> u32 {
-        // 0xC4 = data, 0xC6 = dir, 0xC8 = enable.
         match off {
             0xC4 => {
                 if !self.enabled {
@@ -134,7 +150,6 @@ impl Rtc {
                 let sck = self.clk & 1;
                 let sio = self.data & 1;
                 let cs = if self.selected { 1 } else { 0 };
-                // Only return bits where the host pin is configured as INPUT.
                 let in_mask = (!self.dir) & 0x7;
                 ((sck | (sio << 1) | (cs << 2)) & in_mask) & 0xFFFF_FFFF
             }
@@ -169,31 +184,17 @@ impl Rtc {
                 }
                 self.selected = new_cs == 1;
 
-                // Rising edge of SCK while CS high → clock in/out a bit.
                 let sck_rising = self.clk == 0 && new_sck != 0;
-                let _sck_falling = self.clk != 0 && new_sck == 0;
                 self.clk = new_sck;
 
                 if self.selected {
-                    // S-3511A clocks both directions on the RISING edge of SCK:
-                    // the host sets SIO while SCK is low, then raises SCK; the chip
-                    // samples the host's SIO on that rising edge, and emits its
-                    // outgoing bit so the host can read it after the same rising
-                    // edge. Previously we were sampling on the falling edge, which
-                    // gave us the bit from the *previous* SIO setup — the AGB SDK's
-                    // status-register probe never read its own write back, and
-                    // Pokemon Ruby/Sapphire/Emerald flag that as "battery dry".
                     if self.state == RtcState::Cmd && sck_rising {
-                        // Host writes command MSB-first.
                         self.buffer = ((self.buffer << 1) | new_sio) & 0xFF;
                         self.bits += 1;
                         if self.bits == 8 {
                             self.begin_command(self.buffer);
                         }
                     } else if self.state == RtcState::Reply && sck_rising {
-                        // S-3511A device replies LSB-first, so the host's bit 0 (the
-                        // very first one clocked out) is the data byte's bit 0. That
-                        // matches our `(byte >> this.bits) & 1` indexing.
                         let byte = self.payload.get(self.cursor).copied().unwrap_or(0);
                         self.data = (byte >> self.bits) & 1;
                         self.bits += 1;
@@ -205,7 +206,6 @@ impl Rtc {
                             }
                         }
                     } else if self.state == RtcState::Recv && sck_rising {
-                        // Host writes one byte LSB-first.
                         self.buffer = (self.buffer | (new_sio << self.bits)) & 0xFF;
                         self.bits += 1;
                         if self.bits == 8 {
@@ -219,11 +219,6 @@ impl Rtc {
                         }
                     }
                 }
-                // SIO mirror: ONLY during cmd/recv (host is driving) do we follow
-                // newSio. In reply state the chip is driving and we must preserve
-                // the bit we put on the line on the rising edge above; otherwise
-                // the host always reads back its own (typically zero) SIO write
-                // instead of the chip's reply data.
                 if self.state == RtcState::Cmd || self.state == RtcState::Recv {
                     self.data = new_sio;
                 }
@@ -238,17 +233,9 @@ impl Rtc {
         self.cmd = cmd;
         self.cursor = 0;
         self.bits = 0;
-        // Critical: must clear `buffer` here too. The recv path ORs new bits
-        // into `buffer`, so any leftover bits from the command byte would
-        // leak straight into the data byte. (Pokemon Ruby writes 0x42 to
-        // status register; without this reset, buffer stayed at 0x62 from
-        // the preceding write-status command and the writeback "succeeded"
-        // with a corrupted value, so the subsequent status read mismatched
-        // and the game flagged "battery has run dry".)
         self.buffer = 0;
         self.payload = Vec::new();
 
-        // S-3511A command byte: bits 7..4 = 0110, bit 3..1 = reg, bit 0 = R/W (1 = read).
         let reg = (cmd >> 1) & 0x7;
         let reading = (cmd & 1) == 1;
 
@@ -295,83 +282,114 @@ impl Rtc {
     }
 
     fn finish_write(&mut self) {
-        // Status writes: store the byte so subsequent reads match. Pokemon
-        // Ruby/Sapphire/Emerald write status then read it back; mismatch is
-        // reported as "battery has run dry".
         let reg = (self.cmd >> 1) & 0x7;
         if reg == 1 && !self.payload.is_empty() {
             self.status = self.payload[0];
         }
-        // Date/time writes — host wallclock stays authoritative.
         self.state = RtcState::Idle;
     }
 
     fn date_time_bcd(&self) -> Vec<u32> {
-        let d = (self.now_fn)();
+        if let ClockSource::RawBcd(bcd) = self.clock_source {
+            return bcd.to_vec();
+        }
+        let d = match self.clock_source {
+            ClockSource::Fixed(dt) => dt,
+            ClockSource::Callback => {
+                let base = (self.now_fn)();
+                if self.offset_seconds == 0 {
+                    base
+                } else {
+                    unix_to_datetime(datetime_to_unix(base).saturating_add(self.offset_seconds))
+                }
+            }
+            ClockSource::RawBcd(_) => unreachable!(),
+        };
         let bcd = |n: u32| -> u32 { (((n / 10) << 4) | (n % 10)) & 0xFF };
-        let year = d.year % 100;
-        let month = d.month;
-        let day = d.day;
-        let dow = d.dow;
-        let hour = d.hour;
-        let minute = d.minute;
-        let second = d.second;
         vec![
-            bcd(year),
-            bcd(month),
-            bcd(day),
-            bcd(dow),
-            bcd(hour),
-            bcd(minute),
-            bcd(second),
+            bcd(d.year % 100),
+            bcd(d.month),
+            bcd(d.day),
+            bcd(d.dow),
+            bcd(d.hour),
+            bcd(d.minute),
+            bcd(d.second),
         ]
     }
+}
+
+/// Civil-date conversion (Howard Hinnant's algorithm) — `no_std`/wasm-safe.
+fn unix_to_datetime(unix_seconds: i64) -> DateTime {
+    let days = unix_seconds.div_euclid(86_400);
+    let secs_of_day = unix_seconds.rem_euclid(86_400) as u32;
+
+    // 1970-01-01 was a Thursday (dow = 4).
+    let dow = (days + 4).rem_euclid(7) as u32;
+
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64; // [0, 146096]
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
+    let mp = (5 * doy + 2) / 153; // [0, 11]
+    let d = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    let year = (y + if m <= 2 { 1 } else { 0 }).max(2000) as u32;
+
+    DateTime {
+        year,
+        month: m as u32,
+        day: d as u32,
+        dow,
+        hour: secs_of_day / 3600,
+        minute: (secs_of_day % 3600) / 60,
+        second: secs_of_day % 60,
+    }
+}
+
+fn datetime_to_unix(dt: DateTime) -> i64 {
+    let y = dt.year as i64 - if dt.month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m = dt.month as u64;
+    let d = dt.day as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + (doe as i64) - 719_468;
+    days * 86_400 + (dt.hour as i64) * 3600 + (dt.minute as i64) * 60 + (dt.second as i64)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    // Drive the bit-banged protocol the way the AGB RTC library does: pull
-    // CS high, clock a command byte MSB-first, then either clock out the
-    // reply LSB-first or clock in a write byte LSB-first.
-
     fn enable(rtc: &mut Rtc) {
         rtc.write(0xC8, 1);
-        // dir: SCK + SIO + CS are outputs while the host drives.
         rtc.write(0xC6, 0x7);
     }
 
-    // Clock in one host-driven bit (sets SIO low, raises then lowers SCK).
     fn clock_in(rtc: &mut Rtc, cs: u32, sio: u32) {
-        // SCK low, set SIO.
         rtc.write(0xC4, (cs << 2) | (sio << 1) | 0);
-        // SCK high (rising edge samples / emits).
         rtc.write(0xC4, (cs << 2) | (sio << 1) | 1);
     }
 
-    // Clock out one chip-driven bit; read SIO afterwards. Configure SIO as
-    // input so the read reflects the chip's driven bit.
     fn clock_out_bit(rtc: &mut Rtc, cs: u32) -> u32 {
-        // SCK low.
         rtc.write(0xC4, cs << 2);
-        // SCK high — chip emits its outgoing bit on the rising edge.
         rtc.write(0xC4, (cs << 2) | 1);
-        rtc.write(0xC6, 0x5); // SIO -> input (bit1 clear)
+        rtc.write(0xC6, 0x5);
         let v = rtc.read(0xC4);
-        rtc.write(0xC6, 0x7); // restore SIO -> output
+        rtc.write(0xC6, 0x7);
         (v >> 1) & 1
     }
 
     fn send_command(rtc: &mut Rtc, cmd: u32) {
-        // MSB-first.
         for i in (0..8).rev() {
             clock_in(rtc, 1, (cmd >> i) & 1);
         }
     }
 
     fn read_byte(rtc: &mut Rtc) -> u32 {
-        // LSB-first.
         let mut byte = 0u32;
         for i in 0..8 {
             byte |= clock_out_bit(rtc, 1) << i;
@@ -383,8 +401,7 @@ mod tests {
     fn status_read_returns_power_on_default() {
         let mut rtc = Rtc::default();
         enable(&mut rtc);
-        // CS rising to start command.
-        send_command(&mut rtc, 0x63); // reg 1 (status), read
+        send_command(&mut rtc, 0x63);
         let b = read_byte(&mut rtc);
         assert_eq!(b, 0x80);
     }
@@ -393,15 +410,12 @@ mod tests {
     fn status_write_then_read_matches() {
         let mut rtc = Rtc::default();
         enable(&mut rtc);
-        // Write status 0x42.
-        send_command(&mut rtc, 0x62); // reg 1, write
+        send_command(&mut rtc, 0x62);
         for i in 0..8 {
             clock_in(&mut rtc, 1, (0x42 >> i) & 1);
         }
-        // Deselect.
         rtc.write(0xC4, 0);
-        // Read it back.
-        send_command(&mut rtc, 0x63); // reg 1, read
+        send_command(&mut rtc, 0x63);
         assert_eq!(read_byte(&mut rtc), 0x42);
     }
 
@@ -409,9 +423,7 @@ mod tests {
     fn datetime_read_yields_default_epoch_bcd() {
         let mut rtc = Rtc::default();
         enable(&mut rtc);
-        send_command(&mut rtc, 0x65); // reg 2 (date/time), read
-        // Default epoch: 2000-01-01 Sat 00:00:00.
-        // year=00, month=01, day=01, dow=06, h=00, m=00, s=00 (BCD).
+        send_command(&mut rtc, 0x65);
         let expected = [0x00, 0x01, 0x01, 0x06, 0x00, 0x00, 0x00];
         for &e in expected.iter() {
             assert_eq!(read_byte(&mut rtc), e);
@@ -431,10 +443,28 @@ mod tests {
             second: 9,
         });
         enable(&mut rtc);
-        send_command(&mut rtc, 0x65); // reg 2, read
-        // BCD: year 23 -> 0x23, month 12 -> 0x12, day 25 -> 0x25,
-        // dow 1 -> 0x01, hour 13 -> 0x13, min 45 -> 0x45, sec 9 -> 0x09.
+        send_command(&mut rtc, 0x65);
         let expected = [0x23, 0x12, 0x25, 0x01, 0x13, 0x45, 0x09];
+        for &e in expected.iter() {
+            assert_eq!(read_byte(&mut rtc), e);
+        }
+    }
+
+    #[test]
+    fn set_date_time_updates_bcd_output() {
+        let mut rtc = Rtc::default();
+        rtc.set_date_time(DateTime {
+            year: 2026,
+            month: 12,
+            day: 14,
+            dow: 1,
+            hour: 14,
+            minute: 20,
+            second: 5,
+        });
+        enable(&mut rtc);
+        send_command(&mut rtc, 0x65);
+        let expected = [0x26, 0x12, 0x14, 0x01, 0x14, 0x20, 0x05];
         for &e in expected.iter() {
             assert_eq!(read_byte(&mut rtc), e);
         }

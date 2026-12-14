@@ -18,7 +18,6 @@ export class WasmGba {
         wasm.wasmgba_clear_watch(this.__wbg_ptr);
     }
     /**
-     * JSON snapshot of CPU/PPU/DMA/timer/IRQ/sound/SIO scalar state.
      * @returns {string}
      */
     debug_state() {
@@ -52,9 +51,6 @@ export class WasmGba {
     }
     /**
      * 240×160 RGBA8888 framebuffer (copied into a fresh JS `Uint8Array`).
-     * Prefer the zero-copy `framebuffer_ptr`/`framebuffer_len` pair on the hot
-     * present path; this copying variant is kept for callers that want an
-     * owned buffer.
      * @returns {Uint8Array}
      */
     framebuffer() {
@@ -72,10 +68,7 @@ export class WasmGba {
         return ret >>> 0;
     }
     /**
-     * Address of the framebuffer inside wasm linear memory. The host builds a
-     * `Uint8Array(memory.buffer, ptr, len)` view over it — no per-frame copy.
-     * Re-read each present: any wasm allocation that grows memory detaches the
-     * old `memory.buffer`, and a savestate load can re-seat the buffer.
+     * Address of the framebuffer inside wasm linear memory.
      * @returns {number}
      */
     framebuffer_ptr() {
@@ -104,7 +97,6 @@ export class WasmGba {
         wasm.wasmgba_load_rom(this.__wbg_ptr, ptr0, len0);
     }
     /**
-     * Load a `.sav` into the save chip (call right after `load_rom`).
      * @param {Uint8Array} bytes
      */
     load_save_ram(bytes) {
@@ -113,7 +105,6 @@ export class WasmGba {
         wasm.wasmgba_load_save_ram(this.__wbg_ptr, ptr0, len0);
     }
     /**
-     * Restore a snapshot. Returns false on a bad/incompatible blob.
      * @param {Uint8Array} blob
      * @returns {boolean}
      */
@@ -139,10 +130,6 @@ export class WasmGba {
         return v1;
     }
     /**
-     * Parse a raw cheat code for the editor's live validation, returning
-     * `[supported, unsupported, total]` line counts. Uses the exact parser
-     * the engine applies (`crate::cheats::parse_cheat`), so the UI can never
-     * disagree with what actually runs — the old TS reimplementation could.
      * @param {string} code
      * @returns {Uint32Array}
      */
@@ -172,7 +159,6 @@ export class WasmGba {
         return ret >>> 0;
     }
     /**
-     * Debug bus reads (DebugPanel memory viewer / LinkPanel SIOCNT readback).
      * @param {number} addr
      * @returns {number}
      */
@@ -180,9 +166,6 @@ export class WasmGba {
         const ret = wasm.wasmgba_read8(this.__wbg_ptr, addr);
         return ret >>> 0;
     }
-    /**
-     * Erase the save chip (fill 0xFF + mark dirty) — backs the UI's clear-save.
-     */
     reset_save() {
         wasm.wasmgba_reset_save(this.__wbg_ptr);
     }
@@ -190,13 +173,7 @@ export class WasmGba {
         wasm.wasmgba_run_frame(this.__wbg_ptr);
     }
     /**
-     * Resumable frame runner for the synchronous local-link (duo) path. Runs up
-     * to `max_cycles` of the current frame and returns a status:
-     *   0 = slice exhausted (frame not done, no pending transfer) — call again
-     *   1 = visual frame completed — start the next frame
-     *   2 = paused on a pending master link transfer — resolve it, then resume
-     * Lets the host interleave two cores slice-by-slice so each multiplay
-     * transfer is exchanged within the frame the game expects it.
+     * Resumable frame runner for the synchronous local-link (duo) path.
      * @param {number} max_cycles
      * @returns {number}
      */
@@ -205,8 +182,6 @@ export class WasmGba {
         return ret >>> 0;
     }
     /**
-     * True if the save chip changed since the last `clear_save_dirty` — the
-     * host polls this to know when to persist the `.sav`.
      * @returns {boolean}
      */
     save_dirty() {
@@ -214,7 +189,6 @@ export class WasmGba {
         return ret !== 0;
     }
     /**
-     * Current save-chip contents (write this to a `.sav`).
      * @returns {Uint8Array}
      */
     save_ram() {
@@ -233,7 +207,6 @@ export class WasmGba {
         return v1;
     }
     /**
-     * Detected save type as a display string (flash128/flash64/sram/...).
      * @returns {string}
      */
     save_type() {
@@ -249,8 +222,6 @@ export class WasmGba {
         }
     }
     /**
-     * Set the active cheat codes (newline-separated raw codes). Pass the
-     * enabled cheats only; they're applied once per frame.
      * @param {string} codes_newline_joined
      */
     set_cheats(codes_newline_joined) {
@@ -264,6 +235,44 @@ export class WasmGba {
      */
     set_keys(bits) {
         wasm.wasmgba_set_keys(this.__wbg_ptr, bits);
+    }
+    /**
+     * Set the raw 7-byte S-3511A BCD registers `[year, month, day, dow, hour, min, sec]`.
+     * @param {Uint8Array} bytes
+     */
+    set_rtc_bytes(bytes) {
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.wasmgba_set_rtc_bytes(this.__wbg_ptr, ptr0, len0);
+    }
+    /**
+     * Set the RTC offset in seconds relative to the active clock.
+     * @param {number} offset_seconds
+     */
+    set_rtc_offset_seconds(offset_seconds) {
+        wasm.wasmgba_set_rtc_offset_seconds(this.__wbg_ptr, offset_seconds);
+    }
+    /**
+     * Set the in-game RTC from broken-down local date/time components.
+     * Called by `gbaemu.html`'s `syncEmulatorRtc()` so local timezone & custom
+     * offsets apply cleanly.
+     * @param {number} year
+     * @param {number} month
+     * @param {number} day
+     * @param {number} dow
+     * @param {number} hour
+     * @param {number} minute
+     * @param {number} second
+     */
+    set_rtc_time(year, month, day, dow, hour, minute, second) {
+        wasm.wasmgba_set_rtc_time(this.__wbg_ptr, year, month, day, dow, hour, minute, second);
+    }
+    /**
+     * Set the in-game RTC from a Unix timestamp in seconds (`BigInt` in JS).
+     * @param {bigint} unix_seconds
+     */
+    set_rtc_timestamp(unix_seconds) {
+        wasm.wasmgba_set_rtc_timestamp(this.__wbg_ptr, unix_seconds);
     }
     /**
      * Autofire/turbo mask (bit set = that button pulses each frame).
@@ -280,8 +289,6 @@ export class WasmGba {
         wasm.wasmgba_set_watch(this.__wbg_ptr, lo, hi);
     }
     /**
-     * Slave-side: apply the remote master's broadcast (latch SIOMULTI, clear
-     * START, raise the SIO IRQ if enabled).
      * @param {number} m0
      * @param {number} m1
      * @param {number} m2
@@ -295,9 +302,6 @@ export class WasmGba {
         wasm.wasmgba_sio_clear_trace(this.__wbg_ptr);
     }
     /**
-     * Master-side completion: deliver the synchronized 4-slot result the host
-     * gathered from peers (latch SIOMULTI, bump transfer_seq, clear START,
-     * raise the SIO IRQ if enabled).
      * @param {number} m0
      * @param {number} m1
      * @param {number} m2
@@ -308,10 +312,6 @@ export class WasmGba {
         wasm.wasmgba_sio_deliver_multiplay(this.__wbg_ptr, m0, m1, m2, m3, error);
     }
     /**
-     * Non-consuming read of the current SIOMLT_SEND word (0..0xFFFF). The slave
-     * side reads this to answer the master's `mlt-req` with its own data — the
-     * slave never stages `outgoing` (it doesn't master a transfer), so
-     * `sio_take_outgoing` always returns -1 for it.
      * @returns {number}
      */
     sio_peek_mlt_send() {
@@ -319,8 +319,6 @@ export class WasmGba {
         return ret >>> 0;
     }
     /**
-     * Set the live link state. `connected` drives SIOCNT.SD; `master` drives
-     * SIOCNT SI/ID. `connected == false` (default) keeps single-player.
      * @param {boolean} connected
      * @param {boolean} master
      */
@@ -334,18 +332,12 @@ export class WasmGba {
         wasm.wasmgba_sio_set_trace(this.__wbg_ptr, on);
     }
     /**
-     * Attach (`true`) or detach (`false`) the GBA Wireless Adapter as the SIO
-     * Normal-32 peripheral. When attached, wireless-capable games detect the
-     * adapter and walk its command protocol (single-player HLE: no peers).
      * @param {boolean} enabled
      */
     sio_set_wireless_adapter(enabled) {
         wasm.wasmgba_sio_set_wireless_adapter(this.__wbg_ptr, enabled);
     }
     /**
-     * Poll the master's outgoing multiplay payload. Returns the 16-bit
-     * SIOMLT_SEND value once (take semantics) after a transfer starts over a
-     * connected link, or -1 when there's nothing to send.
      * @returns {number}
      */
     sio_take_outgoing() {
@@ -368,7 +360,6 @@ export class WasmGba {
         }
     }
     /**
-     * Surface a discovered host: `devid` + 6 broadcast words (`data.len() == 6`).
      * @param {number} devid
      * @param {Uint32Array} data
      */
@@ -378,8 +369,6 @@ export class WasmGba {
         wasm.wasmgba_sio_wl_add_scanned_host(this.__wbg_ptr, devid, ptr0, len0);
     }
     /**
-     * This host's broadcast to announce: `[devid, w0, w1, w2, w3, w4, w5]`, or
-     * undefined when the adapter isn't active.
      * @returns {Uint32Array | undefined}
      */
     sio_wl_broadcast() {
@@ -391,14 +380,10 @@ export class WasmGba {
         }
         return v1;
     }
-    /**
-     * Clear the discovered-hosts list.
-     */
     sio_wl_clear_scanned_hosts() {
         wasm.wasmgba_sio_wl_clear_scanned_hosts(this.__wbg_ptr);
     }
     /**
-     * Finalize this adapter as a client the host accepted.
      * @param {number} devid
      * @param {number} clnum
      */
@@ -406,7 +391,6 @@ export class WasmGba {
         wasm.wasmgba_sio_wl_client_set_connected(this.__wbg_ptr, devid, clnum);
     }
     /**
-     * Inject a packet received from the peer.
      * @param {Uint8Array} bytes
      */
     sio_wl_deliver_packet(bytes) {
@@ -415,7 +399,6 @@ export class WasmGba {
         wasm.wasmgba_sio_wl_deliver_packet(this.__wbg_ptr, ptr0, len0);
     }
     /**
-     * One-line wait/reverse-clock diagnostic string for the debug strip.
      * @returns {string}
      */
     sio_wl_diag() {
@@ -430,14 +413,10 @@ export class WasmGba {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
     }
-    /**
-     * Drop the peer link (wakes a parked wait with a disconnect event).
-     */
     sio_wl_disconnect_peer() {
         wasm.wasmgba_sio_wl_disconnect_peer(this.__wbg_ptr);
     }
     /**
-     * Register a connected client (host side); returns its device ID, or 0.
      * @returns {number}
      */
     sio_wl_host_add_client() {
@@ -445,8 +424,6 @@ export class WasmGba {
         return ret;
     }
     /**
-     * Take the host device ID the game asked to CONNECT to (once), or -1 when
-     * no connect is pending. The transport relays a connect request to it.
      * @returns {number}
      */
     sio_wl_pending_connect() {
@@ -454,7 +431,6 @@ export class WasmGba {
         return ret;
     }
     /**
-     * Take the packet the game queued to send, if any (Uint8Array | undefined).
      * @returns {Uint8Array | undefined}
      */
     sio_wl_take_outgoing() {
@@ -467,8 +443,6 @@ export class WasmGba {
         return v1;
     }
     /**
-     * Drain the wireless adapter's SPI word trace as JSON (`[[sent,reply],…]`),
-     * for diagnosing adapter detection.
      * @returns {string}
      */
     sio_wl_trace() {
@@ -484,18 +458,12 @@ export class WasmGba {
         }
     }
     /**
-     * Advance the adapter's wait timeout by `frames` (call once per frame).
      * @param {number} frames
      */
     sio_wl_update(frames) {
         wasm.wasmgba_sio_wl_update(this.__wbg_ptr, frames);
     }
     /**
-     * FNV-1a hash of the full machine snapshot — a cheap fingerprint of the
-     * entire deterministic state. Used by lockstep netplay to detect desync
-     * (both peers run the same dual-core sim; hashes must match every frame)
-     * and by the determinism self-check. Computed in Rust so the multi-hundred-
-     * KB snapshot never crosses into JS.
      * @returns {number}
      */
     state_hash() {
@@ -503,7 +471,6 @@ export class WasmGba {
         return ret >>> 0;
     }
     /**
-     * Memory-region copies for the palette/tile/sprite/memory debug views.
      * @returns {Uint8Array}
      */
     vram() {
@@ -530,10 +497,6 @@ export class WasmGba {
 }
 if (Symbol.dispose) WasmGba.prototype[Symbol.dispose] = WasmGba.prototype.free;
 
-/**
- * The Rust-rendered console home screen, shown on boot. The host blits its
- * framebuffer and feeds it input; `run_frame` returns an action token.
- */
 export class WasmHome {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
@@ -546,9 +509,6 @@ export class WasmHome {
         wasm.__wbg_wasmhome_free(ptr, 0);
     }
     /**
-     * RGBA8888 framebuffer as a copy — convenient `putImageData` path for the
-     * menu (perf is irrelevant here; the zero-copy pair below exists for
-     * parity with the emulator's hot path).
      * @returns {Uint8Array}
      */
     framebuffer() {
@@ -565,8 +525,6 @@ export class WasmHome {
         return ret >>> 0;
     }
     /**
-     * Pointer/len into wasm memory for the RGBA8888 framebuffer (zero-copy
-     * blit, same pattern as `WasmGba::framebuffer_ptr`).
      * @returns {number}
      */
     framebuffer_ptr() {
@@ -587,8 +545,6 @@ export class WasmHome {
         return this;
     }
     /**
-     * Hit-test a pointer tap in launcher pixel space (host maps canvas coords
-     * → 0..width/0..height). Returns the same action token as `run_frame`.
      * @param {number} x
      * @param {number} y
      * @returns {string}
@@ -606,9 +562,6 @@ export class WasmHome {
         }
     }
     /**
-     * Advance one frame with an active-high, GBA-layout button mask. Returns
-     * the action token: `""` (nothing), `"add"` (open add dialog), or
-     * `"play:<id>"` (boot that game).
      * @param {number} buttons
      * @returns {string}
      */
@@ -625,22 +578,18 @@ export class WasmHome {
         }
     }
     /**
-     * Scroll the game grid by `delta` pixels (host mouse wheel / drag).
      * @param {number} delta
      */
     scroll_by(delta) {
         wasm.wasmhome_scroll_by(this.__wbg_ptr, delta);
     }
     /**
-     * Push the persisted display setting so the settings toggle reflects it.
      * @param {boolean} crisp
      */
     set_crisp(crisp) {
         wasm.wasmhome_set_crisp(this.__wbg_ptr, crisp);
     }
     /**
-     * Set the installed-game list from parallel newline-joined columns:
-     * ids, titles, system labels, and playable flags ("1"/"0").
      * @param {string} ids_newline
      * @param {string} titles_newline
      * @param {string} systems_newline
@@ -658,8 +607,6 @@ export class WasmHome {
         wasm.wasmhome_set_games(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
     }
     /**
-     * Attach a 32×32 RGBA icon to a game id (e.g. a decoded NDS banner). Push
-     * these before `set_games`.
      * @param {string} id
      * @param {Uint8Array} rgba
      */
@@ -681,8 +628,6 @@ export class WasmHome {
 if (Symbol.dispose) WasmHome.prototype[Symbol.dispose] = WasmHome.prototype.free;
 
 /**
- * Decode an NDS ROM's 32×32 banner icon to RGBA8888 (4096 bytes), or an empty
- * buffer if there's no parseable banner.
  * @param {Uint8Array} rom
  * @returns {Uint8Array}
  */
@@ -696,8 +641,6 @@ export function nds_icon_rgba(rom) {
 }
 
 /**
- * Decode an NDS ROM's banner title (English, falling back to Japanese).
- * Empty string if the ROM has no parseable banner.
  * @param {Uint8Array} rom
  * @returns {string}
  */
