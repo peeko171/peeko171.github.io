@@ -2021,7 +2021,7 @@
 
  <!-- Cloud Backup History List -->
  <div class="history-header">
- <span class="history-title">Cloud Saves \&amp; Backup History</span>
+ <span class="history-title">Cloud Saves &amp; Backup History</span>
  <button id="btn-refresh-history" class="secondary small-btn">Refresh</button>
  </div>
  <div id="backup-history-list">
@@ -2124,14 +2124,14 @@
  <button id="btn-mobile-tools" class="mobile-tools-button" type="button"
  aria-controls="mobile-tools-sheet" aria-expanded="false">
  <span aria-hidden="true">☰</span>
- Saves \&amp; Chat
+ Saves &amp; Chat
  </button>
  <div id="mobile-tools-backdrop" class="mobile-sheet-backdrop" aria-hidden="true"></div>
  <section id="mobile-tools-sheet" class="mobile-sheet" role="dialog"
  aria-modal="true" aria-label="Saves and chat" aria-hidden="true">
  <div class="mobile-sheet-grabber" aria-hidden="true"></div>
  <div class="mobile-sheet-header">
- <strong>Saves \&amp; Chat</strong>
+ <strong>Saves &amp; Chat</strong>
  <button id="btn-mobile-sheet-close" class="mobile-sheet-close" type="button"
  aria-label="Close saves and chat">×</button>
  </div>
@@ -2250,11 +2250,11 @@
  <span class="rtc-time-readout-sub" id="rtc-offset-summary">Synced to system clock (+0m)</span>
  </div>
  <div class="modal-field">
- <label for="rtc-datetime-input">Set Custom In-Game Date \&amp; Time</label>
+ <label for="rtc-datetime-input">Set Custom In-Game Date &amp; Time</label>
  <input type="datetime-local" id="rtc-datetime-input" step="1" />
  </div>
  <div class="modal-field">
- <label>Quick Time Jumps \&amp; Time-of-Day Presets</label>
+ <label>Quick Time Jumps &amp; Time-of-Day Presets</label>
  <div class="rtc-preset-grid">
  <button type="button" class="secondary small-btn" data-rtc-preset="morning">Morning (08:00)</button>
  <button type="button" class="secondary small-btn" data-rtc-preset="day">Day (14:00)</button>
@@ -2291,19 +2291,19 @@
  <div class="diagnostics-list" id="diagnostics-performance"></div>
  </section>
  <section class="diagnostics-section">
- <h3>Graphics \&amp; Audio</h3>
+ <h3>Graphics &amp; Audio</h3>
  <div class="diagnostics-list" id="diagnostics-media"></div>
  </section>
  <section class="diagnostics-section">
- <h3>Input \&amp; Storage</h3>
+ <h3>Input &amp; Storage</h3>
  <div class="diagnostics-list" id="diagnostics-input"></div>
  </section>
  <section class="diagnostics-section">
- <h3>Browser \&amp; PWA</h3>
+ <h3>Browser &amp; PWA</h3>
  <div class="diagnostics-list" id="diagnostics-browser"></div>
  </section>
  <section class="diagnostics-section" style="grid-column: 1 / -1;">
- <h3>Connections \&amp; Services</h3>
+ <h3>Connections &amp; Services</h3>
  <div class="diagnostics-list" id="diagnostics-services"></div>
  </section>
  <section class="diagnostics-section" style="grid-column: 1 / -1;">
@@ -2512,7 +2512,7 @@
  }
 
  function handleRtcChatCommand(text, username) {
- const [command] = text.trim().split(/\\s+/, 1);
+ const [command] = text.trim().split(/\s+/, 1);
  const normalized = command.toLowerCase();
 
  if (normalized === '/help') {
@@ -3387,7 +3387,7 @@
  if (diagnosticsLogEntries.length > 200) diagnosticsLogEntries.shift();
  const logElement = document.getElementById('diagnostics-log');
  if (logElement) {
- logElement.textContent = diagnosticsLogEntries.join('\\n');
+ logElement.textContent = diagnosticsLogEntries.join('\n');
  logElement.scrollTop = logElement.scrollHeight;
  }
  }
@@ -3884,7 +3884,7 @@
  const [rtcHealth, turnHealth, cloudHealth] = await Promise.all([
  checkDiagnosticEndpoint(`${RTC_WORKER_URL}/health`),
  checkDiagnosticEndpoint(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' }),
- checkDiagnosticEndpoint(`${WORKER_URL}/saves?game=diagnostics\&t=${Date.now()}`)
+ checkDiagnosticEndpoint(`${WORKER_URL}/saves?game=diagnostics&t=${Date.now()}`)
  ]);
  let serviceWorkerState = 'Unavailable';
  if ('serviceWorker' in navigator) {
@@ -4001,8 +4001,8 @@
  ...allRows.map(([label, value]) => `${label}: ${value}`),
  '',
  'Log:',
- diagnosticsLogEntries.join('\\n')
- ].join('\\n');
+ diagnosticsLogEntries.join('\n')
+ ].join('\n');
  }
 
  // --- Cartridge Real-Time Clock (RTC) Management ---
@@ -4631,7 +4631,7 @@
  refreshSaveDates();
 
  showRomLoadingProgress(`Starting ${romFileName}...`);
- if (/\\.gba$/i.test(currentRomName)) {
+ if (/\.gba$/i.test(currentRomName)) {
  emulator = await createRustGbaRuntime(currentRomBlob, currentRomName, sramBlob);
  startRustGbaRuntime(emulator);
  syncEmulatorRtc(emulator);
@@ -4652,7 +4652,7 @@
  }
  };
  if (sramBlob) {
- launchOpts.sram = new File([sramBlob], currentRomName.replace(/\\.[^.]+$/, '.sav'));
+ launchOpts.sram = new File([sramBlob], currentRomName.replace(/\.[^.]+$/, '.sav'));
  }
  try {
  emulator = await Nostalgist.launch(launchOpts);
@@ -5462,7 +5462,7 @@
  setCloudSyncState('syncing', 'Checking');
  try {
  const gameKey = getGameKey();
- const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}\&t=${Date.now()}`);
+ const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}&t=${Date.now()}`);
  if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
  const gameRecord = await res.json();
 
@@ -5910,7 +5910,8 @@
  try {
  setCloudSyncState('syncing', 'Loading');
  setStatus(`Loading ${gameKey} save: ${label}...`);
- const fileRes = await fetch(`${entry.url}?t=${Date.now()}`);
+ const sep = entry.url.includes('?') ? '&' : '?';
+ const fileRes = await fetch(`${entry.url}${sep}t=${Date.now()}`);
  if (!fileRes.ok) throw new Error(`Download HTTP ${fileRes.status}`);
  const blob = await fileRes.blob();
 
@@ -5959,7 +5960,8 @@
 
  let downloadedBlob = null;
  for (const url of candidateUrls) {
- const res = await fetch(`${url}?t=${Date.now()}`);
+ const sep = url.includes('?') ? '&' : '?';
+ const res = await fetch(`${url}${sep}t=${Date.now()}`);
  if (res.ok) {
  downloadedBlob = await res.blob();
  break;
@@ -5996,7 +5998,7 @@
  const blob = res instanceof Blob ? res : res.state;
  const a = document.createElement('a');
  a.href = URL.createObjectURL(blob);
- a.download = `${currentRomName.replace(/\\.[^.]+$/, '')}.state`;
+ a.download = `${currentRomName.replace(/\.[^.]+$/, '')}.state`;
  a.click();
  URL.revokeObjectURL(a.href);
  setStatus('Exported local .state file.');
@@ -6031,7 +6033,7 @@
  const sramBlob = await emulator.saveSRAM();
  const a = document.createElement('a');
  a.href = URL.createObjectURL(sramBlob);
- a.download = `${currentRomName.replace(/\\.[^.]+$/, '')}.sav`;
+ a.download = `${currentRomName.replace(/\.[^.]+$/, '')}.sav`;
  a.click();
  URL.revokeObjectURL(a.href);
  setStatus('Exported local .sav battery file.');
