@@ -6105,10 +6105,92 @@
  }
 
  async function cacheEverythingOffline() {
- if (!('caches' in window)) {
- setStatus('Offline Cache API is not supported in this browser.');
- return;
- }
+  if (!('caches' in window)) {
+    setStatus('Offline Cache API is not supported in this browser.');
+    return;
+  }
+
+  btnCacheOffline.disabled = true;
+  btnCacheOffline.textContent = 'Caching...';
+  offlineCacheStatus.textContent = 'Caching...';
+
+  const appAssets = [
+    '/gbaemu.html',
+    '/gbaemu-control.html',
+    '/gbaemu.webmanifest',
+    '/gbaemu-icon-192.png',
+    '/gbaemu-icon-512.png',
+    '/packages/gba/pkg/gba_core.js',
+    '/packages/gba/pkg/gba_core_bg.wasm',
+    'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
+  ];
+
+  const romAssets = [
+    { name: 'pokemon.gba', url: PRESET_ROMS.pokemon },
+    { name: 'minishcap.gba', url: PRESET_ROMS.minishcap }
+  ];
+
+  let cachedCount = 0;
+  let successCount = 0;
+  const totalSteps = appAssets.length + romAssets.length;
+
+  try {
+    const appCache = await caches.open(OFFLINE_APP_CACHE);
+
+    for (const asset of appAssets) {
+      cachedCount++;
+      showRomLoadingProgress(`Caching app & cores (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
+      try {
+        const isCrossOrigin = asset.startsWith('http');
+        const req = new Request(asset, {
+          mode: isCrossOrigin ? 'cors' : 'same-origin',
+          cache: 'reload'
+        });
+        const res = await fetch(req);
+        if (res.ok) {
+          await appCache.put(asset, res.clone());
+          await appCache.put(req, res);
+          successCount++;
+        }
+      } catch (err) {
+        console.warn(`Skipped caching ${asset}:`, err);
+      }
+    }
+
+    for (const rom of romAssets) {
+      cachedCount++;
+      showRomLoadingProgress(`Caching ${rom.name} for offline play (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
+      try {
+        const cleanUrl = new URL(rom.url, window.location.href);
+        cleanUrl.search = '';
+        const res = await fetch(cleanUrl.href, { cache: 'reload' });
+        if (res.ok) {
+          const blob = await res.blob();
+          await writeCachedRomBlob(
+            cleanUrl.href,
+            blob,
+            res.headers.get('content-type') || 'application/octet-stream'
+          );
+          successCount++;
+        }
+      } catch (err) {
+        console.warn(`Failed caching ${rom.name}:`, err);
+      }
+    }
+
+    // Also ask active service worker to sync its cache
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: 'CACHE_NOW' });
+    }
+
+    await refreshOfflineCacheStatus();
+    setStatus(`Cached ${successCount}/${totalSteps} files for offline play!`);
+  } catch (err) {
+    setStatus(`Offline caching failed: ${err.message}`);
+  } finally {
+    btnCacheOffline.disabled = false;
+  }
+}
  btnCacheOffline.disabled = true;
  offlineCacheStatus.textContent = 'Caching...';
  const appAssets = [

@@ -1,5 +1,6 @@
 const CACHE_NAME = 'gbaemu-v7';
 const ROM_CACHE_NAME = 'gbaemu-roms-v1';
+
 const APP_SHELL = [
   '/gbaemu.html',
   '/gbaemu-control.html',
@@ -11,27 +12,46 @@ const APP_SHELL = [
   'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
 ];
 
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        APP_SHELL.map((url) =>
-          cache.add(new Request(url, { cache: 'reload' }))
-        )
-      )
-    )
+async function cacheAllAppShell() {
+  const cache = await caches.open(CACHE_NAME);
+  const results = await Promise.allSettled(
+    APP_SHELL.map(async (url) => {
+      const isCrossOrigin = url.startsWith('http');
+      const req = new Request(url, {
+        mode: isCrossOrigin ? 'cors' : 'same-origin',
+        cache: 'reload'
+      });
+      const res = await fetch(req);
+      if (!res.ok) throw new Error(`${url} (${res.status})`);
+      await cache.put(url, res);
+      return url;
+    })
   );
+  const cachedCount = results.filter((r) => r.status === 'fulfilled').length;
+  return { cachedCount, total: APP_SHELL.length };
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(cacheAllAppShell());
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key.startsWith('gbaemu-') && key !== CACHE_NAME && key !== ROM_CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                key.startsWith('gbaemu-') &&
+                key !== CACHE_NAME &&
+                key !== ROM_CACHE_NAME
+            )
+            .map((key) => caches.delete(key))
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
@@ -39,81 +59,80 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
-});
-
-// Cache-first helper that falls back to network and updates cache in background
-async function cacheFirstWithBackgroundUpdate(request, cacheName = CACHE_NAME, ignoreSearch = true) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request, { ignoreSearch });
-
-  const networkPromise = fetch(request)
-    .then((response) => {
-      if (response && (response.ok || response.type === 'opaque')) {
-        cache.put(request, response.clone()).catch(() => {});
-      }
-      return response;
-    })
-    .catch(() => null);
-
-  if (cached) {
-    // Revalidate in background when online without blocking offline/cached startup
-    networkPromise.catch(() => {});
-    return cached;
+  if (event.data?.type === 'CACHE_NOW') {
+    event.waitUntil(
+      cacheAllAppShell().then(async (summary) => {
+        const clients = await self.clients.matchAll({ type: 'window' });
+        for (const client of clients) {
+          client.postMessage({ type: 'CACHE_DONE', ...summary });
+        }
+      })
+    );
   }
-
-  const networkResponse = await networkPromise;
-  if (networkResponse) return networkResponse;
-  return new Response('Offline and not cached.', {
-    status: 503,
-    statusText: 'Service Unavailable'
-  });
-}
+});
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
+  const isAllowedOrigin =
+    url.origin === self.location.origin ||
+    url.origin === 'https://cdn.jsdelivr.net';
+  if (!isAllowedOrigin) return;
 
-  // Never intercept live API/Worker/Signaling requests
-  if (
-    url.hostname === 'gba.peeko171.workers.dev' ||
-    url.hostname === 'rtc.peeko171.workers.dev' ||
-    url.hostname === 'res.cloudinary.com'
-  ) {
-    return;
-  }
-
-  // Handle HTML page navigations cache-first (gbaemu.html vs gbaemu-control.html)
+  // Cache-first for HTML page navigations
   if (request.mode === 'navigate') {
-    const pagePath = url.pathname === '/gbaemu-control.html'
-      ? '/gbaemu-control.html'
-      : '/gbaemu.html';
+    const pagePath =
+      url.pathname === '/gbaemu-control.html'
+        ? '/gbaemu-control.html'
+        : '/gbaemu.html';
 
     event.respondWith(
-      cacheFirstWithBackgroundUpdate(new Request(pagePath), CACHE_NAME, true)
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(pagePath);
+        if (cached) {
+          fetch(request)
+            .then((res) => {
+              if (res.ok) cache.put(pagePath, res);
+            })
+            .catch(() => {});
+          return cached;
+        }
+        const response = await fetch(request);
+        if (response.ok) cache.put(pagePath, response.clone());
+        return response;
+      })
     );
     return;
   }
 
-  // Cache-first for ROM binaries (.gb, .gbc, .gba) in dedicated ROM cache
+  // Serve cached ROMs from gbaemu-roms-v1 if present, otherwise fetch from network
   if (/\.(?:gb|gbc|gba)$/i.test(url.pathname)) {
-    const cleanRomUrl = `${url.origin}${url.pathname}`;
     event.respondWith(
-      cacheFirstWithBackgroundUpdate(new Request(cleanRomUrl), ROM_CACHE_NAME, true)
+      caches.open(ROM_CACHE_NAME).then(async (romCache) => {
+        const cachedRom = await romCache.match(url.href, { ignoreSearch: true });
+        if (cachedRom) return cachedRom;
+        return fetch(request);
+      })
     );
     return;
   }
 
-  // Cache-first for same-origin assets, JS modules, .wasm binaries, and CDN dependencies (Nostalgist / mGBA WASM)
-  const isSameOrigin = url.origin === self.location.origin;
-  const isTrustedCdn =
-    url.hostname === 'cdn.jsdelivr.net' ||
-    url.hostname === 'unpkg.com';
+  // Cache-first for static assets, JS modules, CDN ESM bundles, and .wasm binaries
+  event.respondWith(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(request, {
+        ignoreSearch: url.origin === self.location.origin,
+        ignoreVary: true
+      });
+      if (cached) return cached;
 
-  if (isSameOrigin || isTrustedCdn) {
-    event.respondWith(
-      cacheFirstWithBackgroundUpdate(request, CACHE_NAME, true)
-    );
-  }
+      const response = await fetch(request);
+      if (response.ok) {
+        cache.put(request, response.clone());
+      }
+      return response;
+    })
+  );
 });
