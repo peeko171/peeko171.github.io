@@ -1328,6 +1328,32 @@
  display: flex;
  }
 
+ #hotseat-request-modal-backdrop {
+ display: none;
+ position: fixed;
+ inset: 0;
+ background: rgba(0, 0, 0, 0.72);
+ z-index: 10005;
+ align-items: center;
+ justify-content: center;
+ padding: 16px;
+ }
+
+ #hotseat-request-modal-backdrop.open {
+ display: flex;
+ }
+
+ #hotseat-request-modal-backdrop .modal-box {
+ max-width: 400px;
+ }
+
+ .hotseat-request-description {
+ color: var(--text-muted);
+ font-size: 0.9rem;
+ line-height: 1.45;
+ word-break: break-word;
+ }
+
  #restore-modal-backdrop {
  display: none;
  position: fixed;
@@ -2180,6 +2206,20 @@
  </div>
  </div>
 
+  <!-- Hot-Seat Control Request Modal -->
+ <div id="hotseat-request-modal-backdrop">
+ <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="hotseat-request-modal-title">
+ <h2 id="hotseat-request-modal-title">Control Request</h2>
+ <div class="hotseat-request-description" id="hotseat-request-modal-description">
+ Peer is requesting game controls.
+ </div>
+ <div class="row" style="justify-content: flex-end; margin-top: 4px;">
+ <button id="hotseat-request-decline" class="secondary" type="button">Decline</button>
+ <button id="hotseat-request-accept" type="button">Grant Controls</button>
+ </div>
+ </div>
+ </div>
+
  <!-- Restore Confirmation Modal -->
  <div id="restore-modal-backdrop">
  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="restore-modal-title">
@@ -2646,7 +2686,52 @@
  }
  }
 
+ const hotseatRequestBackdrop = document.getElementById('hotseat-request-modal-backdrop');
+ const hotseatRequestDesc = document.getElementById('hotseat-request-modal-description');
+ const hotseatRequestAcceptBtn = document.getElementById('hotseat-request-accept');
+ const hotseatRequestDeclineBtn = document.getElementById('hotseat-request-decline');
+
+ function openHotseatRequestModal(requesterName) {
+ hotseatRequestDesc.textContent = `${requesterName} is requesting game controls.`;
+ hotseatRequestBackdrop.classList.add('open');
+ setTimeout(() => hotseatRequestAcceptBtn.focus(), 30);
+ }
+
+ function closeHotseatRequestModal(notifyDecline = false) {
+ const wasOpen = hotseatRequestBackdrop.classList.contains('open');
+ hotseatRequestBackdrop.classList.remove('open');
+ if (wasOpen && notifyDecline && isRtcChatOpen()) {
+ sendRtcControlPacket({ type: 'hotseat-decline' });
+ appendRtcMessage('You declined the control request.', true, Date.now(), 'Hot-Seat');
+ }
+ }
+
+ hotseatRequestAcceptBtn.addEventListener('click', () => {
+ closeHotseatRequestModal(false);
+ if (!hotseatDelegatedToPeer) {
+ handOverControlsToPeer();
+ }
+ });
+
+ hotseatRequestDeclineBtn.addEventListener('click', () => {
+ closeHotseatRequestModal(true);
+ });
+
+ hotseatRequestBackdrop.addEventListener('click', (event) => {
+ if (event.target === hotseatRequestBackdrop) {
+ closeHotseatRequestModal(true);
+ }
+ });
+
+ document.addEventListener('keydown', (event) => {
+ if (event.key === 'Escape' && hotseatRequestBackdrop.classList.contains('open')) {
+ event.preventDefault();
+ closeHotseatRequestModal(true);
+ }
+ });
+
  function handOverControlsToPeer() {
+ closeHotseatRequestModal(false);
  if (!isRtcChatOpen() || !emulator) {
  setStatus('Load a game and connect to Room Chat before handing over controls.');
  return;
@@ -2676,6 +2761,7 @@
  }
 
  function resetHotseatState() {
+ closeHotseatRequestModal(false);
  if (hotseatDelegatedToPeer) takeBackControlsFromPeer(false);
  hotseatDelegatedToPeer = false;
  remoteReceivedActionBits = 0;
@@ -3014,6 +3100,26 @@
  applyRemoteActionBits(packet.bits);
  resetRtcIdleTimer();
  }
+ return;
+ }
+
+ if (packet?.type === 'hotseat-request') {
+ const requester = typeof packet.username === 'string' && packet.username.trim()
+ ? packet.username.trim().slice(0, 20)
+ : 'Peer';
+ if (!emulator) {
+ appendRtcMessage(`${requester} requested controls, but no game is loaded.`, false, Date.now(), 'Hot-Seat');
+ sendRtcControlPacket({ type: 'hotseat-decline', reason: 'No game is loaded on host.' });
+ return;
+ }
+ if (hotseatDelegatedToPeer) {
+ appendRtcMessage(`${requester} requested controls (already active).`, false, Date.now(), 'Hot-Seat');
+ return;
+ }
+ appendRtcMessage(`${requester} is requesting game controls.`, false, Date.now(), 'Hot-Seat');
+ setStatus(`${requester} requested game controls.`);
+ resetRtcIdleTimer();
+ openHotseatRequestModal(requester);
  return;
  }
 
