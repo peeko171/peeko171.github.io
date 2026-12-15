@@ -385,6 +385,7 @@
  <div class="footer-bar">
  <span id="gamepad-status">No USB/Bluetooth gamepad</span>
  <div class="row">
+ <button id="request-controls-btn" class="secondary small-btn" type="button" disabled>Request Controls</button>
  <button id="return-controls-btn" class="danger small-btn" type="button" hidden>Return Controls</button>
  <button id="ping-btn" class="secondary small-btn" type="button" disabled>Ping</button>
  </div>
@@ -479,6 +480,7 @@
  const statusLine = document.getElementById('status-line');
  const controlPill = document.getElementById('control-pill');
  const controllerDeck = document.getElementById('controller-deck');
+ const requestControlsBtn = document.getElementById('request-controls-btn');
  const returnControlsBtn = document.getElementById('return-controls-btn');
  const pingBtn = document.getElementById('ping-btn');
  const gamepadStatus = document.getElementById('gamepad-status');
@@ -512,6 +514,8 @@
  function updateControlState() {
  const open = dataChannel?.readyState === 'open';
  pingBtn.disabled = !open;
+ requestControlsBtn.disabled = !(open && !controlGranted);
+ requestControlsBtn.hidden = open && controlGranted;
  returnControlsBtn.hidden = !(open && controlGranted);
 
  if (!open) {
@@ -721,6 +725,11 @@
  ? packet.username.trim()
  : 'Host';
  setStatus(`<strong>${hostName}</strong> handed controls to you! Your inputs now drive their emulator.`, 'ok');
+ } else if (packet?.type === 'hotseat-decline') {
+ const reason = typeof packet.reason === 'string' && packet.reason.trim()
+ ? packet.reason.trim()
+ : 'Host declined the control request.';
+ setStatus(reason, 'warn');
  } else if (packet?.type === 'hotseat-revoke') {
  controlGranted = false;
  releaseAllInputs();
@@ -860,6 +869,14 @@
  });
  roomCodeInput.addEventListener('keydown', (e) => {
  if (e.key === 'Enter') joinRoom();
+ });
+
+ requestControlsBtn.addEventListener('click', () => {
+ if (dataChannel?.readyState !== 'open' || controlGranted) return;
+ const name = usernameInput.value.trim().slice(0, 20) || 'Player 2';
+ if (sendPacket({ type: 'hotseat-request', username: name })) {
+ setStatus('Requested controls from host. Waiting for approval...');
+ }
  });
 
  returnControlsBtn.addEventListener('click', () => {
@@ -1115,4 +1132,4 @@
  });
  </script>
 </body>
-</html>
+  </html>
