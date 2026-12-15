@@ -148,19 +148,27 @@
  top: 16px;
  }
 
- .chat-column .panel {
- min-height: 420px;
+ .chat-column > .panel {
+ display: flex;
+ flex-direction: column;
+ gap: 12px;
+ min-height: 0;
+ height: auto;
  }
 
  .chat-column .rtc-chat {
  flex: 0 0 auto;
- min-height: 280px;
- max-height: 420px;
+ height: auto;
+ min-height: 0;
+ max-height: none;
  }
 
  .chat-column #rtc-chat-messages {
- min-height: 180px;
- max-height: 300px;
+ flex: 0 0 auto;
+ height: 220px;
+ min-height: 140px;
+ max-height: 260px;
+ overflow-y: auto;
  }
 
  .chat-column .spectator-panel {
@@ -193,13 +201,17 @@
  }
 
  .chat-column .rtc-chat {
- min-height: 240px;
- max-height: 340px;
+ height: auto;
+ min-height: 0;
+ max-height: none;
  }
 
  .chat-column #rtc-chat-messages {
- min-height: 150px;
+ flex: 0 0 auto;
+ height: 180px;
+ min-height: 130px;
  max-height: 220px;
+ overflow-y: auto;
  }
 
  body.mobile-sheet-open {
@@ -1690,8 +1702,9 @@
 
  .rtc-chat {
  width: 100%;
- min-height: 240px;
- max-height: 340px;
+ height: auto;
+ min-height: 0;
+ max-height: none;
  display: flex;
  flex-direction: column;
  gap: 8px;
@@ -1786,9 +1799,10 @@
  }
 
  #rtc-chat-messages {
- min-height: 150px;
- max-height: 220px;
- flex: 1;
+ flex: 0 0 auto;
+ height: 200px;
+ min-height: 130px;
+ max-height: 240px;
  overflow-y: auto;
  display: flex;
  flex-direction: column;
@@ -1987,8 +2001,8 @@
     display: flex;
     width: 100%;
     min-width: 0;
-    height: min(52dvh, 440px);
-    min-height: 210px;
+    height: auto;
+    min-height: 0;
     max-height: none;
     flex: 0 0 auto;
   }
@@ -1996,9 +2010,10 @@
   .mobile-sheet-pane #rtc-chat-messages {
     width: 100%;
     min-width: 0;
-    min-height: 80px;
-    max-height: none;
-    flex: 1 1 auto;
+    height: 170px;
+    min-height: 120px;
+    max-height: 210px;
+    flex: 0 0 auto;
     overflow-x: hidden;
     overflow-y: auto;
   }
@@ -2054,8 +2069,8 @@
   }
 
   .mobile-sheet-pane .rtc-chat {
-    height: min(48dvh, 380px);
-    min-height: 190px;
+    height: auto;
+    min-height: 0;
   }
 
   .rtc-chat-toolbar {
