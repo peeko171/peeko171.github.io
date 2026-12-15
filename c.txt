@@ -1,0 +1,121 @@
+GBA core compile guide
+=====================
+
+This guide builds the Game Boy Advance emulator core in this repository for
+the browser (WebAssembly). No ROM or BIOS file is needed to compile it. The
+commands below assume a fresh Ubuntu/Debian machine; for Windows, use Ubuntu
+under WSL 2. On macOS, install the Xcode Command Line Tools first, then follow
+the Rust and Node.js steps.
+
+If you do not already have the source checkout, install Git and clone it:
+
+    sudo apt update
+    sudo apt install -y git
+    git clone https://github.com/ImLunaHey/emulators.git
+    cd emulators
+
+If you already have the checkout, run the remaining commands from its
+`emulators/` directory.
+
+1. Install system build tools
+-----------------------------
+
+Open a terminal and install the basic tools:
+
+    sudo apt update
+    sudo apt install -y build-essential curl pkg-config libssl-dev
+
+2. Install Rust
+---------------
+
+Install Rust using rustup, then load its environment in this terminal:
+
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+    . "$HOME/.cargo/env"
+
+Choose the default installation when prompted. Install the WebAssembly target
+used by the GBA browser build:
+
+    rustup target add wasm32-unknown-unknown
+
+Check that Rust is available:
+
+    rustc --version
+    cargo --version
+
+3. Install wasm-pack
+--------------------
+
+The GBA package uses wasm-pack to compile Rust to WebAssembly and generate the
+JavaScript bindings:
+
+    cargo install wasm-pack --locked
+
+Check the installation:
+
+    wasm-pack --version
+
+4. Install Node.js and pnpm
+---------------------------
+
+Install Node.js 24 (including npm) from https://nodejs.org/. Then install the
+pnpm version pinned by this repository:
+
+    npm install --global pnpm@10.17.1
+
+Check both tools:
+
+    node --version
+    pnpm --version
+
+5. Build the GBA WebAssembly package
+------------------------------------
+
+Run the following command from the `emulators/` repository root (the directory
+containing `package.json`):
+
+Install the JavaScript workspace dependencies:
+
+    pnpm install
+
+Build only the GBA core:
+
+    pnpm --filter @emulators/gba build
+
+The generated browser package is written to:
+
+    packages/gba/pkg/
+
+It contains the `.wasm` binary and generated JavaScript/TypeScript bindings.
+This is a build artifact and is not committed to git.
+
+6. Run the GBA core tests (optional)
+------------------------------------
+
+The tests run on the host and do not need a ROM:
+
+    pnpm --filter @emulators/gba test
+
+7. Run the browser emulator (optional)
+--------------------------------------
+
+To run the complete web app locally, build and start it from the emulators
+folder:
+
+    pnpm dev
+
+Open the local URL printed by Vite. Add a GBA ROM through the app's library;
+ROM files are not included with this repository. Only use ROMs you are
+authorized to use.
+
+Troubleshooting
+---------------
+
+- If `wasm-pack` is not found after installing it, open a new terminal or add
+  `$HOME/.cargo/bin` to your `PATH`.
+- If the build reports that the `wasm32-unknown-unknown` target is missing,
+  repeat `rustup target add wasm32-unknown-unknown`.
+- If the package build cannot find workspace dependencies, make sure you ran
+  `pnpm install` from `emulators/`.
+- The package build compiles the GBA core only. `pnpm dev` builds the web app
+  and the additional cores it needs as well.
