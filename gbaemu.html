@@ -153,13 +153,20 @@
  }
 
  .chat-column .rtc-chat {
- min-height: 360px;
- max-height: 70vh;
+ flex: 0 0 auto;
+ min-height: 280px;
+ max-height: 420px;
  }
 
  .chat-column #rtc-chat-messages {
- min-height: 270px;
- max-height: 50vh;
+ min-height: 180px;
+ max-height: 300px;
+ }
+
+ .chat-column .spectator-panel {
+ flex: 0 0 auto;
+ position: relative;
+ z-index: 1;
  }
 
  .mobile-tools-button,
@@ -1852,6 +1859,16 @@
  padding-top: 12px;
  border-top: 1px solid var(--border);
  min-width: 0;
+ flex: 0 0 auto;
+ position: relative;
+ z-index: 1;
+ }
+
+.spectator-panel > .panel-title {
+ position: static;
+ display: block;
+ flex: 0 0 auto;
+ line-height: 1.4;
  }
 
  .spectator-panel .row {
