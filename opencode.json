@@ -1,0 +1,27 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "zai": {
+      "name": "Z.ai Free",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.z.ai/api/paas/v4",
+        "apiKey": "a53708540f244eae9b8d9d2ec1d11a28.ABrAaeisCLmn0RCm"
+      },
+      "models": {
+        "glm-4.7-flash": {
+          "modelID": "glm-4.7-flash",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 131072,
+            "output": 8192
+          }
+        }
+      }
+    }
+  }
+}
