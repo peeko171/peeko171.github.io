@@ -200,6 +200,106 @@
  color: #fca5a5;
  }
 
+ .rtc-chat {
+ width: 100%;
+ min-height: 220px;
+ max-height: 360px;
+ display: flex;
+ flex-direction: column;
+ gap: 8px;
+ }
+
+ #rtc-chat-messages {
+ min-height: 150px;
+ max-height: 220px;
+ flex: 1;
+ overflow-y: auto;
+ display: flex;
+ flex-direction: column;
+ gap: 6px;
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: 8px;
+ padding: 8px;
+ }
+
+ .rtc-chat-empty {
+ color: var(--text-muted);
+ font-size: 0.82rem;
+ text-align: center;
+ margin: auto;
+ }
+
+ .rtc-message {
+ max-width: 82%;
+ width: fit-content;
+ border-radius: 8px;
+ padding: 7px 9px;
+ background: var(--surface-hover);
+ font-size: 0.84rem;
+ line-height: 1.35;
+ overflow-wrap: anywhere;
+ }
+
+ .rtc-message.mine {
+ align-self: flex-end;
+ background: var(--accent);
+ color: #fff;
+ }
+
+ .rtc-message-meta {
+ display: block;
+ margin-top: 3px;
+ color: rgb(255 255 255 / 68%);
+ font-size: 0.62rem;
+ }
+
+ .rtc-typing-indicator {
+ min-height: 16px;
+ color: var(--text-muted);
+ font-size: 0.74rem;
+ padding: 0 3px;
+ }
+
+ .rtc-typing-indicator[hidden] {
+ display: none;
+ }
+
+ .rtc-chat-compose {
+ display: flex;
+ gap: 8px;
+ }
+
+ .rtc-chat-compose input {
+ flex: 1;
+ min-width: 0;
+ }
+
+ .control-layout {
+ width: 100%;
+ max-width: 1080px;
+ display: grid;
+ grid-template-columns: minmax(420px, 540px) minmax(340px, 1fr);
+ align-items: stretch;
+ gap: 10px;
+ }
+
+ .control-layout #room-chat-panel {
+ max-width: none;
+ min-height: 100%;
+ }
+
+ .control-layout #room-chat-panel .rtc-chat {
+ min-height: 340px;
+ max-height: 420px;
+ flex: 1;
+ }
+
+ .control-layout #room-chat-panel #rtc-chat-messages {
+ min-height: 250px;
+ max-height: 330px;
+ }
+
  /* Direct P2P Spectator Stream Viewport (matching host spectator player) */
  #spectator-video {
  display: block;
@@ -353,6 +453,28 @@
  color: var(--text);
  }
 
+ @media (max-width: 860px) {
+ .control-layout {
+ grid-template-columns: 1fr;
+ }
+
+ .controller-deck,
+ .control-layout #room-chat-panel {
+ max-width: 540px;
+ justify-self: center;
+ }
+
+ .control-layout #room-chat-panel .rtc-chat {
+ min-height: 220px;
+ max-height: 340px;
+ }
+
+ .control-layout #room-chat-panel #rtc-chat-messages {
+ min-height: 150px;
+ max-height: 220px;
+ }
+ }
+
  @media (max-width: 420px) {
  .dpad {
  grid-template-columns: repeat(3, 48px);
@@ -407,6 +529,7 @@
  </div>
  </section>
 
+ <div class="control-layout">
  <main id="controller-deck" class="controller-deck locked" aria-label="Remote Gamepad">
  <div class="shoulders">
  <button type="button" data-action="L">L</button>
@@ -441,6 +564,22 @@
  Keyboard: <kbd>Arrows</kbd> D-Pad · <kbd>X</kbd> A · <kbd>Z</kbd> B · <kbd>A</kbd> L · <kbd>S</kbd> R · <kbd>Enter</kbd> Start · <kbd>Shift</kbd> Select. Standard USB/Bluetooth gamepads also work automatically.
  </div>
  </main>
+
+ <section class="panel" id="room-chat-panel" aria-label="Room Chat">
+ <div class="panel-title">Room Chat</div>
+ <div class="rtc-chat" id="rtc-chat">
+ <div id="rtc-chat-messages" role="log" aria-live="polite">
+ <div class="rtc-chat-empty">No direct chat connected.</div>
+ </div>
+ <div id="rtc-typing-indicator" class="rtc-typing-indicator" aria-live="polite" hidden></div>
+ <form class="rtc-chat-compose" id="rtc-chat-form">
+ <input id="rtc-chat-input" type="text" maxlength="500"
+ placeholder="Type a message..." autocomplete="off" disabled />
+ <button id="rtc-chat-send" type="submit" disabled>Send</button>
+ </form>
+ </div>
+ </section>
+ </div>
 
  <script>
  const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
@@ -484,6 +623,11 @@
  const returnControlsBtn = document.getElementById('return-controls-btn');
  const pingBtn = document.getElementById('ping-btn');
  const gamepadStatus = document.getElementById('gamepad-status');
+ const rtcChatMessages = document.getElementById('rtc-chat-messages');
+ const rtcChatForm = document.getElementById('rtc-chat-form');
+ const rtcChatInput = document.getElementById('rtc-chat-input');
+ const rtcChatSend = document.getElementById('rtc-chat-send');
+ const rtcTypingIndicator = document.getElementById('rtc-typing-indicator');
 
  usernameInput.value = localStorage.getItem('gbaemu-remote-username') || 'Player 2';
 
@@ -500,6 +644,8 @@
  let signalingHandedOff = false;
  let controlGranted = false;
  let pingSentAt = 0;
+ let typingActive = false;
+ let peerTypingTimer = null;
 
  const touchActions = new Set();
  const keyboardActions = new Set();
@@ -544,6 +690,55 @@
  } catch {
  return false;
  }
+ }
+
+ function setChatComposerEnabled(enabled) {
+ rtcChatInput.disabled = !enabled;
+ rtcChatSend.disabled = !enabled;
+ }
+
+ function clearChatMessages() {
+ rtcChatMessages.innerHTML = '<div class="rtc-chat-empty">No direct chat connected.</div>';
+ }
+
+ function appendChatMessage(text, mine = false, timestamp = Date.now(), username = '') {
+ const empty = rtcChatMessages.querySelector('.rtc-chat-empty');
+ if (empty) empty.remove();
+
+ const message = document.createElement('div');
+ message.className = `rtc-message${mine ? ' mine' : ''}`;
+ message.textContent = text;
+
+ const meta = document.createElement('span');
+ meta.className = 'rtc-message-meta';
+ const time = new Date(timestamp).toLocaleTimeString([], {
+ hour: '2-digit',
+ minute: '2-digit'
+ });
+ meta.textContent = `${username || (mine ? 'You' : 'Host')} · ${time}`;
+ message.appendChild(meta);
+ rtcChatMessages.appendChild(message);
+ rtcChatMessages.scrollTop = rtcChatMessages.scrollHeight;
+ }
+
+ function stopTyping() {
+ if (typingActive && dataChannel?.readyState === 'open') {
+ sendPacket({ type: 'typing-stop' });
+ }
+ typingActive = false;
+ }
+
+ function setPeerTyping(name, active) {
+ if (peerTypingTimer) clearTimeout(peerTypingTimer);
+ peerTypingTimer = null;
+ if (!active) {
+ rtcTypingIndicator.hidden = true;
+ rtcTypingIndicator.textContent = '';
+ return;
+ }
+ rtcTypingIndicator.textContent = `${name || 'Host'} is typing...`;
+ rtcTypingIndicator.hidden = false;
+ peerTypingTimer = setTimeout(() => setPeerTyping('', false), 2500);
  }
 
  function syncButtonHighlights(activeSet) {
@@ -602,6 +797,7 @@
  if (
  document.activeElement === usernameInput ||
  document.activeElement === roomCodeInput ||
+ document.activeElement === rtcChatInput ||
  document.activeElement === spectatorJoinCode
  ) return;
  const action = KEY_TO_ACTION[e.code];
@@ -690,6 +886,7 @@
  controlGranted = false;
  lastSentBits = -1;
  updateControlState();
+ setChatComposerEnabled(true);
  setStatus('Connected to host! Waiting for host to click <strong>Hand Over Controls</strong>.', 'ok');
  sendPacket({
  type: 'gba-link-ready',
@@ -710,6 +907,9 @@
  controlGranted = false;
  releaseAllInputs();
  updateControlState();
+ stopTyping();
+ setChatComposerEnabled(false);
+ setPeerTyping('', false);
  setStatus('Disconnected from host.', 'warn');
  });
 
@@ -746,6 +946,32 @@
  releaseAllInputs();
  updateControlState();
  setStatus('Host left the room.', 'warn');
+ } else if (packet?.type === 'chat' && typeof packet.text === 'string') {
+ const hostName = typeof packet.username === 'string'
+ ? packet.username.trim().slice(0, 20)
+ : '';
+ appendChatMessage(packet.text.slice(0, 500), false, Number(packet.timestamp) || Date.now(), hostName);
+ } else if (packet?.type === 'ready') {
+ const hostName = typeof packet.username === 'string'
+ ? packet.username.trim().slice(0, 20)
+ : 'Host';
+ appendChatMessage(`${hostName || 'Host'} is ready!`, false, Number(packet.timestamp) || Date.now(), 'Room');
+ } else if (packet?.type === 'game') {
+ const hostName = typeof packet.username === 'string'
+ ? packet.username.trim().slice(0, 20)
+ : 'Host';
+ const gameName = typeof packet.gameName === 'string'
+ ? packet.gameName.slice(0, 120)
+ : 'Unknown game';
+ appendChatMessage(`${hostName || 'Host'} is playing: ${gameName || 'No game loaded'}`,
+ false, Number(packet.timestamp) || Date.now(), 'Room');
+ } else if (packet?.type === 'typing') {
+ const hostName = typeof packet.username === 'string'
+ ? packet.username.trim().slice(0, 20)
+ : 'Host';
+ setPeerTyping(hostName, true);
+ } else if (packet?.type === 'typing-stop') {
+ setPeerTyping('', false);
  }
  } catch {}
  });
@@ -754,6 +980,10 @@
  function cleanupConnection(message = 'Disconnected.') {
  releaseAllInputs();
  controlGranted = false;
+ stopTyping();
+ setChatComposerEnabled(false);
+ setPeerTyping('', false);
+ clearChatMessages();
  if (socket?.readyState === WebSocket.OPEN) {
  try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
  }
@@ -892,6 +1122,37 @@
  pingSentAt = Date.now();
  sendPacket({ type: 'ping', sentAt: pingSentAt });
  });
+
+ rtcChatForm.addEventListener('submit', (event) => {
+ event.preventDefault();
+ const text = rtcChatInput.value.trim();
+ if (!text || dataChannel?.readyState !== 'open') return;
+ const name = usernameInput.value.trim().slice(0, 20) || 'Player 2';
+ const packet = { type: 'chat', username: name, text: text.slice(0, 500), timestamp: Date.now() };
+ if (sendPacket(packet)) {
+ appendChatMessage(packet.text, true, packet.timestamp, name);
+ rtcChatInput.value = '';
+ stopTyping();
+ rtcChatInput.focus();
+ }
+ });
+
+ rtcChatInput.addEventListener('input', () => {
+ if (dataChannel?.readyState !== 'open') return;
+ if (!rtcChatInput.value.trim()) {
+ stopTyping();
+ return;
+ }
+ if (!typingActive) {
+ typingActive = true;
+ sendPacket({
+ type: 'typing',
+ username: usernameInput.value.trim().slice(0, 20) || 'Player 2'
+ });
+ }
+ });
+
+ rtcChatInput.addEventListener('blur', stopTyping);
 
  // --- Direct P2P Spectator Stream Viewer (HTTP polling — zero WebSockets) ---
  const SPECTATOR_STUN_SERVERS = [
