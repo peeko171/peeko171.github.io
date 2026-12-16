@@ -379,6 +379,52 @@
  gap: 10px;
  }
 
+ body.compact-mode {
+ padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+ max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+ gap: 8px;
+ }
+
+ body.compact-mode .container {
+ max-width: 1440px;
+ gap: 8px;
+ }
+
+ body.compact-mode .main-layout {
+ grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+ gap: 8px;
+ }
+
+ body.compact-mode .emulator-column,
+ body.compact-mode .chat-column {
+ gap: 8px;
+ }
+
+ body.compact-mode .panel {
+ padding: 8px;
+ gap: 7px;
+ }
+
+ body.compact-mode .row {
+ gap: 5px;
+ }
+
+ body.compact-mode button,
+ body.compact-mode .file-label {
+ padding: 6px 9px;
+ font-size: 0.82rem;
+ }
+
+ @media (max-width: 860px) {
+ body.compact-mode {
+ padding-bottom: calc(max(8px, env(safe-area-inset-bottom)) + 60px);
+ }
+
+ body.compact-mode .main-layout {
+ grid-template-columns: 1fr;
+ }
+ }
+
  .panel-title {
  font-size: 0.85rem;
  font-weight: 600;
@@ -2161,6 +2207,7 @@
  </select>
  <button id="btn-performance" class="secondary" aria-pressed="false">FPS / CPU</button>
  <button id="btn-fullscreen" class="secondary" aria-pressed="false">Fullscreen</button>
+ <button id="btn-compact-mode" class="secondary" aria-pressed="false">Compact Mode</button>
  <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
  <button id="btn-install-app" class="secondary" hidden>Install App</button>
  <button id="btn-cache-offline" class="secondary" title="Download and cache app, cores, and preset games for 100% offline play">Cache Offline</button>
@@ -2242,6 +2289,7 @@
  <!-- Status Bar -->
  <div id="status-bar" role="status" aria-live="polite">
  <span id="status-text">Ready.</span>
+ <span id="playtime-status" aria-live="off" hidden></span>
  <div id="rom-load-progress" role="progressbar" aria-label="ROM loading progress" aria-valuemin="0" aria-valuemax="100" hidden>
  <div id="rom-load-progress-fill"></div>
  </div>
@@ -3709,8 +3757,73 @@
  const screenContainer = document.getElementById('screen-container');
  const placeholderText = document.getElementById('placeholder-text');
  const statusText = document.getElementById('status-text');
+ const playtimeStatus = document.getElementById('playtime-status');
  const romLoadProgress = document.getElementById('rom-load-progress');
  const romLoadProgressFill = document.getElementById('rom-load-progress-fill');
+
+ const playtimeStorageKey = 'gbaemu-playtime-v1';
+ let playtimeTotals = {};
+ try {
+  playtimeTotals = JSON.parse(localStorage.getItem(playtimeStorageKey) || '{}') || {};
+ } catch { playtimeTotals = {}; }
+ let playtimeGameKey = null;
+ let playtimeStartedAt = 0;
+ function persistPlaytime() {
+  if (!playtimeGameKey || !playtimeStartedAt) return;
+  const elapsedSeconds = Math.floor((Date.now() - playtimeStartedAt) / 1000);
+  if (elapsedSeconds < 1) return;
+  const previous = playtimeTotals[playtimeGameKey] || {};
+  playtimeTotals[playtimeGameKey] = {
+   seconds: (Number(previous.seconds) || 0) + elapsedSeconds,
+   lastPlayed: new Date().toISOString()
+  };
+  playtimeStartedAt = Date.now();
+  try { localStorage.setItem(playtimeStorageKey, JSON.stringify(playtimeTotals)); } catch {}
+ }
+ function formatPlaytime(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
+ }
+ function updatePlaytimeStatus() {
+  if (!playtimeGameKey || !playtimeStartedAt) {
+   playtimeStatus.hidden = true;
+   return;
+  }
+  const total = (Number(playtimeTotals[playtimeGameKey]?.seconds) || 0)
+   + Math.floor((Date.now() - playtimeStartedAt) / 1000);
+  playtimeStatus.textContent = `Playtime (${currentRomName}): ${formatPlaytime(total)} · Last played: today`;
+  playtimeStatus.hidden = false;
+ }
+ function startPlaytime(romName) {
+  persistPlaytime();
+  playtimeGameKey = getGameKey(romName);
+  const previous = playtimeTotals[playtimeGameKey] || {};
+  previous.lastPlayed = new Date().toISOString();
+  playtimeTotals[playtimeGameKey] = previous;
+  playtimeStartedAt = Date.now();
+  try { localStorage.setItem(playtimeStorageKey, JSON.stringify(playtimeTotals)); } catch {}
+  updatePlaytimeStatus();
+ }
+ setInterval(() => {
+  if (document.hidden) {
+   persistPlaytime();
+   playtimeStartedAt = 0;
+  } else if (playtimeGameKey && !playtimeStartedAt && emulator) {
+   playtimeStartedAt = Date.now();
+  }
+  if (playtimeStartedAt) persistPlaytime();
+  updatePlaytimeStatus();
+ }, 1000);
+ document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+   persistPlaytime();
+   playtimeStartedAt = 0;
+  }
+  else if (playtimeGameKey && emulator && !playtimeStartedAt) playtimeStartedAt = Date.now();
+  updatePlaytimeStatus();
+ });
+ window.addEventListener('pagehide', persistPlaytime);
 
  const romInput = document.getElementById('rom-input');
  const themeSelect = document.getElementById('theme-select');
@@ -3777,6 +3890,16 @@
  }
  document.querySelector('meta[name="theme-color"]').content = themeColors[selectedTheme];
  localStorage.setItem(themeStorageKey, selectedTheme);
+ });
+ const compactModeButton = document.getElementById('btn-compact-mode');
+ const compactModeStorageKey = 'gba-compact-mode';
+ const compactModeEnabled = localStorage.getItem(compactModeStorageKey) === 'true';
+ document.body.classList.toggle('compact-mode', compactModeEnabled);
+ compactModeButton.setAttribute('aria-pressed', String(compactModeEnabled));
+ compactModeButton.addEventListener('click', () => {
+ const enabled = document.body.classList.toggle('compact-mode');
+ compactModeButton.setAttribute('aria-pressed', String(enabled));
+ localStorage.setItem(compactModeStorageKey, String(enabled));
  });
  const btnLoadPokemon = document.getElementById('btn-load-pokemon');
  const btnLoadMinishcap = document.getElementById('btn-load-minishcap');
@@ -5010,6 +5133,7 @@
  mountCanvasInBox();
  setTimeout(mountCanvasInBox, 150);
  setControlsEnabled(true);
+ startPlaytime(currentRomName);
  if (coarsePointer.matches && savedTouchPreference === null) {
  setTouchControlsVisible(true);
  }
