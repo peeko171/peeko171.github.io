@@ -4409,24 +4409,46 @@
  ]);
  }
 
- function waitForIceGatheringComplete(pc, timeoutMs = 10000) {
+ function waitForRelayCandidate(pc, label, timeoutMs = 15000) {
  return new Promise((resolve, reject) => {
- if (pc.iceGatheringState === 'complete') return resolve();
+ let settled = false;
  const cleanup = () => {
  clearTimeout(timer);
- pc.removeEventListener('icegatheringstatechange', onChange);
+ pc.removeEventListener('icecandidate', onCandidate);
+ pc.removeEventListener('icegatheringstatechange', onGathering);
  };
- const onChange = () => {
- if (pc.iceGatheringState === 'complete') {
+ const finish = (fn, value) => {
+ if (settled) return;
+ settled = true;
  cleanup();
- resolve();
+ fn(value);
+ };
+ const hasRelayCandidate = () => /\btyp relay\b/.test(pc.localDescription?.sdp || '');
+ const checkLocalDescription = () => {
+ if (hasRelayCandidate()) finish(resolve);
+ };
+ const onCandidate = (event) => {
+ if (/\btyp relay\b/.test(event.candidate?.candidate || '')) {
+ finish(resolve);
+ return;
+ }
+ checkLocalDescription();
+ };
+ const onGathering = () => {
+ checkLocalDescription();
+ if (pc.iceGatheringState === 'complete' && !settled) {
+ finish(reject, new Error(`No relay candidate gathered on ${label} side`));
  }
  };
  const timer = setTimeout(() => {
- cleanup();
- reject(new Error('ICE gathering timed out'));
+ finish(reject, new Error(`Relay candidate gathering timed out on ${label} side`));
  }, timeoutMs);
- pc.addEventListener('icegatheringstatechange', onChange);
+ pc.addEventListener('icecandidate', onCandidate);
+ pc.addEventListener('icegatheringstatechange', onGathering);
+ checkLocalDescription();
+ if (!settled && pc.iceGatheringState === 'complete') {
+ finish(reject, new Error(`No relay candidate gathered on ${label} side`));
+ }
  });
  }
 
@@ -4450,16 +4472,38 @@
  return turn;
  }
 
- async function testRelayProvider(providerLabel, iceServers) {
+ async function testRelayProvider(providerLabel, iceServers, peerIceServers = iceServers) {
  const startedAt = performance.now();
  let pc1 = null;
  let pc2 = null;
  let channel = null;
  try {
- const config = { iceServers, iceTransportPolicy: 'relay' };
- pc1 = new RTCPeerConnection(config);
- pc2 = new RTCPeerConnection(config);
+ // Mirror the real chat: each side has its own TURN credentials and ICE
+ // candidates are trickled between peers instead of waiting for every
+ // TURN allocation to finish gathering.
+ pc1 = new RTCPeerConnection({ iceServers, iceTransportPolicy: 'relay' });
+ pc2 = new RTCPeerConnection({ iceServers: peerIceServers, iceTransportPolicy: 'relay' });
  channel = pc1.createDataChannel('relay-test');
+
+ const pc1IceQueue = [];
+ const pc2IceQueue = [];
+ let pc1HasRemote = false;
+ let pc2HasRemote = false;
+ const flushIceQueue = (pc, queue) => {
+ for (const candidate of queue.splice(0, queue.length)) {
+ pc.addIceCandidate(candidate).catch(() => {});
+ }
+ };
+ pc1.addEventListener('icecandidate', (event) => {
+ if (!event.candidate) return;
+ if (pc2HasRemote) pc2.addIceCandidate(event.candidate).catch(() => {});
+ else pc1IceQueue.push(event.candidate);
+ });
+ pc2.addEventListener('icecandidate', (event) => {
+ if (!event.candidate) return;
+ if (pc1HasRemote) pc1.addIceCandidate(event.candidate).catch(() => {});
+ else pc2IceQueue.push(event.candidate);
+ });
 
  const opened = new Promise((resolve, reject) => {
  let settled = false;
@@ -4489,7 +4533,7 @@
  }
  checkOpen();
  };
- const timer = setTimeout(() => finish(reject, new Error('Timed out after 12s')), 12000);
+ const timer = setTimeout(() => finish(reject, new Error('Timed out after 20s')), 20000);
  pc1.addEventListener('connectionstatechange', onState);
  pc2.addEventListener('connectionstatechange', onState);
  pc1.addEventListener('iceconnectionstatechange', onState);
@@ -4498,21 +4542,21 @@
  checkOpen();
  });
 
+ const hostRelayCandidate = waitForRelayCandidate(pc1, 'host');
  const offer = await pc1.createOffer();
  await pc1.setLocalDescription(offer);
- await waitForIceGatheringComplete(pc1, 10000);
- if (!/\btyp relay\b/.test(pc1.localDescription?.sdp || '')) {
- throw new Error('No relay candidate gathered on host side');
- }
-
  await pc2.setRemoteDescription(pc1.localDescription);
+ pc2HasRemote = true;
+ flushIceQueue(pc2, pc1IceQueue);
+
+ const peerRelayCandidate = waitForRelayCandidate(pc2, 'peer');
  const answer = await pc2.createAnswer();
  await pc2.setLocalDescription(answer);
- await waitForIceGatheringComplete(pc2, 10000);
- if (!/\btyp relay\b/.test(pc2.localDescription?.sdp || '')) {
- throw new Error('No relay candidate gathered on peer side');
- }
  await pc1.setRemoteDescription(pc2.localDescription);
+ pc1HasRemote = true;
+ flushIceQueue(pc1, pc2IceQueue);
+
+ await Promise.all([hostRelayCandidate, peerRelayCandidate]);
  await opened;
 
  let stats = null;
@@ -4557,9 +4601,13 @@
  addDiagnosticsLog(`Relay test: fetching ${name} credentials...`);
  try {
  const iceServers = await fetchRelayIceServers(url);
+ let peerIceServers = iceServers;
+ try {
+ peerIceServers = await fetchRelayIceServers(url);
+ } catch {}
  relayTestResults[key] = { ok: false, label: 'Testing relay path...' };
  renderRelayTestRows();
- const result = await testRelayProvider(name, iceServers);
+ const result = await testRelayProvider(name, iceServers, peerIceServers);
  relayTestResults[key] = result;
  addDiagnosticsLog(`Relay test: ${name}: ${result.label}`);
  } catch (error) {
@@ -5239,7 +5287,7 @@
  bodyObserver.observe(document.body, { childList: true, subtree: true });
 
  const OFFLINE_ROM_CACHE = 'gbaemu-roms-v1';
- const OFFLINE_APP_CACHE = 'gbaemu-v11';
+ const OFFLINE_APP_CACHE = 'gbaemu-v12';
 
  async function readCachedRomBlob(romUrl) {
  if (!('caches' in window)) return null;
