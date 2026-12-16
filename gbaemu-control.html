@@ -200,6 +200,17 @@
  color: #fca5a5;
  }
 
+ .spectator-stats {
+ white-space: pre-line;
+ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+ font-size: 0.72rem;
+ line-height: 1.45;
+ }
+
+ .spectator-stats[hidden] {
+ display: none;
+ }
+
  .rtc-chat {
  width: 100%;
  min-height: 220px;
@@ -559,6 +570,7 @@
  <div id="spectator-viewer-status" class="status-text" role="status" aria-live="polite">
  Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is peer-to-peer with ExpressTURN relay fallback.
  </div>
+ <div id="spectator-viewer-stats" class="status-text spectator-stats" role="status" aria-live="off" hidden></div>
  </section>
 
  <section class="panel" id="room-chat-panel" aria-label="Room Chat">
@@ -1313,6 +1325,7 @@
  const spectatorStopWatchingButton = document.getElementById('spectator-stop-watching');
  const spectatorVideo = document.getElementById('spectator-video');
  const spectatorViewerStatus = document.getElementById('spectator-viewer-status');
+ const spectatorViewerStats = document.getElementById('spectator-viewer-stats');
 
  const queryWatch = params.get('watch') || params.get('spectator');
  if (queryWatch) {
@@ -1325,6 +1338,8 @@
  let spectatorViewerPeer = null;
  let spectatorViewerIceQueue = [];
  let spectatorViewerRoute = 'Not connected';
+ let spectatorViewerStatsTimerId = null;
+ let spectatorViewerStatsPrev = null;
 
  function setSpectatorViewerStatus(message, tone = '') {
  spectatorViewerStatus.textContent = message;
@@ -1345,6 +1360,132 @@
  if (pc !== spectatorViewerPeer || pc.connectionState !== 'connected') return;
  spectatorViewerRoute = route;
  setSpectatorViewerStatus(formatSpectatorRouteStatus(route), route === 'unknown' ? '' : 'ok');
+ }
+
+ function formatSpectatorBitrate(bps) {
+ if (bps == null) return '';
+ if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2)} Mbps`;
+ if (bps >= 1_000) return `${Math.round(bps / 1_000)} kbps`;
+ return `${Math.round(bps)} bps`;
+ }
+
+ function formatDataSize(bytes) {
+ if (!Number.isFinite(bytes) || bytes < 0) return 'Unknown';
+ if (bytes < 1024) return `${bytes} B`;
+ if (bytes < 1_048_576) return `${(bytes / 1024).toFixed(1)} KB`;
+ if (bytes < 1_073_741_824) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+ return `${(bytes / 1_073_741_824).toFixed(2)} GB`;
+ }
+
+ async function collectPeerConnectionStats(pc, previousBytes = null) {
+ if (!pc) return null;
+ const stats = await pc.getStats();
+ let pair = null;
+ let outboundVideo = null;
+ let inboundVideo = null;
+ let remoteInboundVideo = null;
+
+ stats.forEach((r) => {
+ if (r.type === 'transport' && r.selectedCandidatePairId) {
+ const selected = stats.get(r.selectedCandidatePairId);
+ if (selected) pair = selected;
+ }
+ });
+ if (!pair) {
+ stats.forEach((r) => {
+ if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) pair = r;
+ });
+ }
+ stats.forEach((r) => {
+ if (r.type === 'outbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ outboundVideo = r;
+ } else if (r.type === 'inbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ inboundVideo = r;
+ } else if (r.type === 'remote-inbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ remoteInboundVideo = r;
+ }
+ });
+
+ let route = 'unknown';
+ if (pair) {
+ const local = stats.get(pair.localCandidateId);
+ const remote = stats.get(pair.remoteCandidateId);
+ const localType = local?.candidateType || '';
+ const remoteType = remote?.candidateType || '';
+ if (localType === 'relay' || remoteType === 'relay') route = 'relay';
+ else if (localType || remoteType) route = localType || remoteType;
+ }
+
+ const media = outboundVideo || inboundVideo;
+ const bytes = outboundVideo && Number.isFinite(outboundVideo.bytesSent)
+ ? outboundVideo.bytesSent
+ : inboundVideo && Number.isFinite(inboundVideo.bytesReceived)
+ ? inboundVideo.bytesReceived
+ : null;
+ const now = Date.now();
+ let bitrate = null;
+ if (bytes != null && previousBytes && Number.isFinite(previousBytes.bytes) && now > previousBytes.at) {
+ bitrate = Math.max(0, ((bytes - previousBytes.bytes) * 8 * 1000) / (now - previousBytes.at));
+ }
+ const fps = media && Number.isFinite(media.framesPerSecond) ? media.framesPerSecond : null;
+ const width = media && Number.isFinite(media.frameWidth) ? media.frameWidth : null;
+ const height = media && Number.isFinite(media.frameHeight) ? media.frameHeight : null;
+
+ let rtt = null;
+ if (pair && Number.isFinite(pair.currentRoundTripTime)) {
+ rtt = pair.currentRoundTripTime * 1000;
+ } else if (remoteInboundVideo && Number.isFinite(remoteInboundVideo.roundTripTime)) {
+ rtt = remoteInboundVideo.roundTripTime * 1000;
+ }
+
+ let lossPct = null;
+ if (inboundVideo && Number.isFinite(inboundVideo.packetsLost) && Number.isFinite(inboundVideo.packetsReceived)) {
+ const total = inboundVideo.packetsLost + inboundVideo.packetsReceived;
+ if (total > 0) lossPct = Math.max(0, (inboundVideo.packetsLost / total) * 100);
+ } else if (remoteInboundVideo && Number.isFinite(remoteInboundVideo.fractionLost)) {
+ lossPct = Math.max(0, remoteInboundVideo.fractionLost * 100);
+ }
+
+ return { route, bytes, bitrate, fps, width, height, rtt, lossPct, sampledAt: now };
+ }
+
+ function formatSpectatorStatsLine(stats) {
+ const parts = [formatIceRoute(stats.route, 'ExpressTURN')];
+ if (stats.width && stats.height) parts.push(`${stats.width}×${stats.height}`);
+ if (stats.fps != null) parts.push(`${Math.round(stats.fps)} fps`);
+ const bitrate = formatSpectatorBitrate(stats.bitrate);
+ if (bitrate) parts.push(bitrate);
+ if (stats.rtt != null) parts.push(`RTT ${Math.round(stats.rtt)} ms`);
+ if (stats.lossPct != null) parts.push(`loss ${stats.lossPct.toFixed(1)}%`);
+ if (stats.bytes != null) parts.push(formatDataSize(stats.bytes));
+ return parts.join(' · ');
+ }
+
+ async function refreshSpectatorViewerStats(pc) {
+ if (!pc || pc !== spectatorViewerPeer || pc.connectionState !== 'connected' || document.hidden) return;
+ try {
+ const stats = await collectPeerConnectionStats(pc, spectatorViewerStatsPrev);
+ if (!stats || pc !== spectatorViewerPeer || pc.connectionState !== 'connected') return;
+ if (stats.bytes != null) spectatorViewerStatsPrev = { bytes: stats.bytes, at: stats.sampledAt };
+ spectatorViewerStats.textContent = formatSpectatorStatsLine(stats);
+ spectatorViewerStats.hidden = false;
+ } catch {}
+ }
+
+ function startSpectatorViewerStatsLoop(pc) {
+ stopSpectatorViewerStatsLoop();
+ spectatorViewerStatsTimerId = setInterval(() => refreshSpectatorViewerStats(pc), 1000);
+ refreshSpectatorViewerStats(pc);
+ }
+
+ function stopSpectatorViewerStatsLoop() {
+ if (spectatorViewerStatsTimerId !== null) {
+ clearInterval(spectatorViewerStatsTimerId);
+ spectatorViewerStatsTimerId = null;
+ }
+ spectatorViewerStatsPrev = null;
+ spectatorViewerStats.hidden = true;
+ spectatorViewerStats.textContent = '';
  }
 
  async function createSpectatorPeer() {
@@ -1454,6 +1595,7 @@
  spectatorWatchButton.disabled = true;
  spectatorViewerIceQueue = [];
  spectatorViewerRoute = 'Checking...';
+ stopSpectatorViewerStatsLoop();
  const pc = await createSpectatorPeer();
  spectatorViewerPeer = pc;
 
@@ -1479,11 +1621,14 @@
  spectatorViewerRoute = 'Checking...';
  setSpectatorViewerStatus(formatSpectatorRouteStatus('checking'), 'ok');
  reportSpectatorViewerRoute(pc);
+ startSpectatorViewerStatsLoop(pc);
  } else if (pc.connectionState === 'failed') {
  spectatorViewerRoute = 'Connection failed';
+ stopSpectatorViewerStatsLoop();
  setSpectatorViewerStatus('Connection failed (direct and ExpressTURN relay unreachable).', 'warn');
  } else if (pc.connectionState === 'disconnected') {
  spectatorViewerRoute = 'Connection interrupted';
+ stopSpectatorViewerStatsLoop();
  setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...', 'warn');
  }
  });
@@ -1517,6 +1662,7 @@
  pc.close();
  spectatorViewerPeer = null;
  spectatorViewerRoute = 'Not connected';
+ stopSpectatorViewerStatsLoop();
  spectatorWatchButton.disabled = false;
  setSpectatorViewerStatus(`Could not connect to spectator signaling: ${error.message}`, 'warn');
  }
@@ -1528,6 +1674,7 @@
  spectatorViewerCodeValue = null;
  spectatorViewerId = null;
  spectatorViewerRoute = 'Not connected';
+ stopSpectatorViewerStatsLoop();
  if (spectatorViewerPollTimer !== null) {
  clearTimeout(spectatorViewerPollTimer);
  spectatorViewerPollTimer = null;

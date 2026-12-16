@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gbaemu-v9';
+const CACHE_NAME = 'gbaemu-v11';
 const ROM_CACHE_NAME = 'gbaemu-roms-v1';
 
 const APP_SHELL = [

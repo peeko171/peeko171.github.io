@@ -1941,6 +1941,17 @@
  overflow-wrap: anywhere;
  }
 
+ .spectator-stats {
+ white-space: pre-line;
+ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+ font-size: 0.72rem;
+ line-height: 1.45;
+ }
+
+ .spectator-stats[hidden] {
+ display: none;
+ }
+
  .spectator-code {
  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
  letter-spacing: 0.12em;
@@ -2414,6 +2425,7 @@
  </select>
  <span id="spectator-host-status" class="spectator-status">Not streaming</span>
  </div>
+ <div id="spectator-host-stats" class="spectator-status spectator-stats" role="status" aria-live="off" hidden></div>
  <div class="row" id="spectator-host-code-row" hidden>
  <strong>Watch code: <span id="spectator-host-code" class="spectator-code"></span></strong>
  <button id="spectator-copy-code" class="secondary small-btn" type="button">Copy</button>
@@ -2429,6 +2441,7 @@
  <div id="spectator-viewer-status" class="spectator-status" role="status" aria-live="polite">
  Video is peer-to-peer with an ExpressTURN relay fallback when direct connection fails. The Worker only exchanges connection messages.
  </div>
+ <div id="spectator-viewer-stats" class="spectator-status spectator-stats" role="status" aria-live="off" hidden></div>
  </div>
  </div>
  </aside>
@@ -2636,11 +2649,16 @@
  <div class="diagnostics-list" id="diagnostics-services"></div>
  </section>
  <section class="diagnostics-section" style="grid-column: 1 / -1;">
+ <h3>Relay Tests</h3>
+ <div class="diagnostics-list" id="diagnostics-relays"></div>
+ </section>
+ <section class="diagnostics-section" style="grid-column: 1 / -1;">
  <h3>Live Log</h3>
  <div id="diagnostics-log" aria-live="polite"></div>
  </section>
  </div>
  <div class="row" style="justify-content: flex-end;">
+ <button id="diagnostics-test-relay" class="secondary" type="button">Test TURN Relays</button>
  <button id="diagnostics-rerun" class="secondary">Refresh</button>
  <button id="diagnostics-export" class="secondary">Export Log</button>
  <button id="diagnostics-copy" class="secondary">Copy Report</button>
@@ -4378,6 +4396,185 @@
  }
  }
 
+ const relayTestResults = {
+ turnix: { ok: false, label: 'Not tested' },
+ expressturn: { ok: false, label: 'Not tested' },
+ };
+ let relayTestRunning = false;
+
+ function renderRelayTestRows() {
+ setDiagnosticRows('diagnostics-relays', [
+ ['Turnix relay (chat/link)', relayTestResults.turnix.label],
+ ['ExpressTURN relay (spectator)', relayTestResults.expressturn.label],
+ ]);
+ }
+
+ function waitForIceGatheringComplete(pc, timeoutMs = 10000) {
+ return new Promise((resolve, reject) => {
+ if (pc.iceGatheringState === 'complete') return resolve();
+ const cleanup = () => {
+ clearTimeout(timer);
+ pc.removeEventListener('icegatheringstatechange', onChange);
+ };
+ const onChange = () => {
+ if (pc.iceGatheringState === 'complete') {
+ cleanup();
+ resolve();
+ }
+ };
+ const timer = setTimeout(() => {
+ cleanup();
+ reject(new Error('ICE gathering timed out'));
+ }, timeoutMs);
+ pc.addEventListener('icegatheringstatechange', onChange);
+ });
+ }
+
+ async function fetchRelayIceServers(url) {
+ const res = await fetch(url, { method: 'POST', cache: 'no-store' });
+ let data = null;
+ try {
+ data = await res.json();
+ } catch {}
+ if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+ const list = Array.isArray(data?.iceServers)
+ ? data.iceServers
+ : data?.iceServers
+ ? [data.iceServers]
+ : [];
+ const turn = list.filter(Boolean).map((server) => ({
+ ...server,
+ urls: [].concat(server.urls).filter((u) => /^turns?:/i.test(u)),
+ })).filter((server) => server.urls.length && server.username && server.credential);
+ if (!turn.length) throw new Error('No TURN servers returned');
+ return turn;
+ }
+
+ async function testRelayProvider(providerLabel, iceServers) {
+ const startedAt = performance.now();
+ let pc1 = null;
+ let pc2 = null;
+ let channel = null;
+ try {
+ const config = { iceServers, iceTransportPolicy: 'relay' };
+ pc1 = new RTCPeerConnection(config);
+ pc2 = new RTCPeerConnection(config);
+ channel = pc1.createDataChannel('relay-test');
+
+ const opened = new Promise((resolve, reject) => {
+ let settled = false;
+ const finish = (fn, value) => {
+ if (settled) return;
+ settled = true;
+ clearTimeout(timer);
+ pc1.removeEventListener('connectionstatechange', onState);
+ pc2.removeEventListener('connectionstatechange', onState);
+ pc1.removeEventListener('iceconnectionstatechange', onState);
+ pc2.removeEventListener('iceconnectionstatechange', onState);
+ channel.removeEventListener('open', checkOpen);
+ fn(value);
+ };
+ const checkOpen = () => {
+ if (channel.readyState === 'open') finish(resolve);
+ };
+ const onState = () => {
+ if (
+ pc1.connectionState === 'failed' ||
+ pc2.connectionState === 'failed' ||
+ pc1.iceConnectionState === 'failed' ||
+ pc2.iceConnectionState === 'failed'
+ ) {
+ finish(reject, new Error('ICE connection failed'));
+ return;
+ }
+ checkOpen();
+ };
+ const timer = setTimeout(() => finish(reject, new Error('Timed out after 12s')), 12000);
+ pc1.addEventListener('connectionstatechange', onState);
+ pc2.addEventListener('connectionstatechange', onState);
+ pc1.addEventListener('iceconnectionstatechange', onState);
+ pc2.addEventListener('iceconnectionstatechange', onState);
+ channel.addEventListener('open', checkOpen);
+ checkOpen();
+ });
+
+ const offer = await pc1.createOffer();
+ await pc1.setLocalDescription(offer);
+ await waitForIceGatheringComplete(pc1, 10000);
+ if (!/\btyp relay\b/.test(pc1.localDescription?.sdp || '')) {
+ throw new Error('No relay candidate gathered on host side');
+ }
+
+ await pc2.setRemoteDescription(pc1.localDescription);
+ const answer = await pc2.createAnswer();
+ await pc2.setLocalDescription(answer);
+ await waitForIceGatheringComplete(pc2, 10000);
+ if (!/\btyp relay\b/.test(pc2.localDescription?.sdp || '')) {
+ throw new Error('No relay candidate gathered on peer side');
+ }
+ await pc1.setRemoteDescription(pc2.localDescription);
+ await opened;
+
+ let stats = null;
+ for (let attempt = 0; attempt < 6; attempt++) {
+ stats = await collectPeerConnectionStats(pc1);
+ if (stats?.route && stats.route !== 'unknown') break;
+ await new Promise((resolve) => setTimeout(resolve, 100));
+ }
+ const route = stats?.route || 'unknown';
+ if (route !== 'relay') {
+ throw new Error(`Expected relay route, got ${formatIceRoute(route, providerLabel)}`);
+ }
+ const elapsed = Math.round(performance.now() - startedAt);
+ const rtt = stats?.rtt != null ? ` · RTT ${Math.round(stats.rtt)} ms` : '';
+ return { ok: true, label: `PASS · ${elapsed} ms${rtt}` };
+ } catch (error) {
+ return { ok: false, label: `FAIL · ${error.message || 'Unknown error'}` };
+ } finally {
+ try { channel?.close(); } catch {}
+ try { pc1?.close(); } catch {}
+ try { pc2?.close(); } catch {}
+ }
+ }
+
+ async function runRelayTests() {
+ if (relayTestRunning) return;
+ relayTestRunning = true;
+ const button = document.getElementById('diagnostics-test-relay');
+ const originalLabel = button.textContent;
+ button.disabled = true;
+ button.textContent = 'Testing relays...';
+ relayTestResults.turnix = { ok: false, label: 'Testing...' };
+ relayTestResults.expressturn = { ok: false, label: 'Testing...' };
+ renderRelayTestRows();
+ addDiagnosticsLog('Relay test: starting relay-only loopback tests...');
+ try {
+ const providers = [
+ ['turnix', 'Turnix', `${RTC_WORKER_URL}/api/turn`],
+ ['expressturn', 'ExpressTURN', `${RTC_WORKER_URL}/api/spectator/turn`],
+ ];
+ for (const [key, name, url] of providers) {
+ addDiagnosticsLog(`Relay test: fetching ${name} credentials...`);
+ try {
+ const iceServers = await fetchRelayIceServers(url);
+ relayTestResults[key] = { ok: false, label: 'Testing relay path...' };
+ renderRelayTestRows();
+ const result = await testRelayProvider(name, iceServers);
+ relayTestResults[key] = result;
+ addDiagnosticsLog(`Relay test: ${name}: ${result.label}`);
+ } catch (error) {
+ relayTestResults[key] = { ok: false, label: `FAIL · ${error.message || 'Unknown error'}` };
+ addDiagnosticsLog(`Relay test: ${name}: ${relayTestResults[key].label}`);
+ }
+ renderRelayTestRows();
+ }
+ } finally {
+ button.disabled = false;
+ button.textContent = originalLabel;
+ relayTestRunning = false;
+ }
+ }
+
  async function collectDiagnosticReport() {
  const canvas = screenContainer.querySelector('canvas');
  const canvasRect = canvas?.getBoundingClientRect();
@@ -4490,6 +4687,10 @@
  ['Spectator viewer route', spectatorViewerRoute],
  ['Spectator transport config', 'Direct WebRTC (STUN + ExpressTURN relay fallback)']
  ];
+ const relayRows = [
+ ['Turnix relay test', relayTestResults.turnix.label],
+ ['ExpressTURN relay test', relayTestResults.expressturn.label]
+ ];
 
  setDiagnosticRows('diagnostics-runtime', report);
  setDiagnosticRows('diagnostics-emulator', emulatorRows);
@@ -4498,8 +4699,9 @@
  setDiagnosticRows('diagnostics-input', inputRows);
  setDiagnosticRows('diagnostics-browser', browserRows);
  setDiagnosticRows('diagnostics-services', servicesRows);
+ renderRelayTestRows();
 
- const allRows = [...report, ...emulatorRows, ...performanceRows, ...mediaRows, ...inputRows, ...browserRows, ...servicesRows];
+ const allRows = [...report, ...emulatorRows, ...performanceRows, ...mediaRows, ...inputRows, ...browserRows, ...servicesRows, ...relayRows];
  return [
  'GBA Emulator Diagnostics',
  `Generated: ${new Date().toISOString()}`,
@@ -4715,6 +4917,7 @@
  document.getElementById('diagnostics-modal-backdrop').classList.remove('open');
  });
  document.getElementById('diagnostics-rerun').addEventListener('click', openDiagnosticsModal);
+ document.getElementById('diagnostics-test-relay').addEventListener('click', runRelayTests);
 
  document.getElementById('diagnostics-copy').addEventListener('click', async () => {
  const report = await collectDiagnosticReport();
@@ -5036,7 +5239,7 @@
  bodyObserver.observe(document.body, { childList: true, subtree: true });
 
  const OFFLINE_ROM_CACHE = 'gbaemu-roms-v1';
- const OFFLINE_APP_CACHE = 'gbaemu-v9';
+ const OFFLINE_APP_CACHE = 'gbaemu-v11';
 
  async function readCachedRomBlob(romUrl) {
  if (!('caches' in window)) return null;
@@ -6763,11 +6966,13 @@
  const spectatorHostCodeRow = document.getElementById('spectator-host-code-row');
  const spectatorHostCode = document.getElementById('spectator-host-code');
  const spectatorHostStatus = document.getElementById('spectator-host-status');
+ const spectatorHostStats = document.getElementById('spectator-host-stats');
  const spectatorJoinCode = document.getElementById('spectator-join-code');
  const spectatorWatchButton = document.getElementById('spectator-watch');
  const spectatorStopWatchingButton = document.getElementById('spectator-stop-watching');
  const spectatorVideo = document.getElementById('spectator-video');
  const spectatorViewerStatus = document.getElementById('spectator-viewer-status');
+ const spectatorViewerStats = document.getElementById('spectator-viewer-stats');
 
  let spectatorHostCodeValue = null;
  let spectatorHostToken = null;
@@ -6776,6 +6981,7 @@
  let spectatorHdCanvas = null;
  let spectatorHdTimerId = null;
  let spectatorHostPeers = new Map();
+ let spectatorHostStatsTimerId = null;
 
  let spectatorViewerCodeValue = null;
  let spectatorViewerId = null;
@@ -6783,6 +6989,8 @@
  let spectatorViewerPeer = null;
  let spectatorViewerIceQueue = [];
  let spectatorViewerRoute = 'Not connected';
+ let spectatorViewerStatsTimerId = null;
+ let spectatorViewerStatsPrev = null;
 
  const SPECTATOR_QUALITY_PRESETS = {
  crisp60: { fps: 60, scale: 1, maxBitrate: 1_200_000, label: '60 FPS · Native Res' },
@@ -6890,6 +7098,164 @@
  return 'Connected (route unknown) · watching live gameplay';
  }
 
+ function formatSpectatorBitrate(bps) {
+ if (bps == null) return '';
+ if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2)} Mbps`;
+ if (bps >= 1_000) return `${Math.round(bps / 1_000)} kbps`;
+ return `${Math.round(bps)} bps`;
+ }
+
+ async function collectPeerConnectionStats(pc, previousBytes = null) {
+ if (!pc) return null;
+ const stats = await pc.getStats();
+ let pair = null;
+ let outboundVideo = null;
+ let inboundVideo = null;
+ let remoteInboundVideo = null;
+
+ stats.forEach((r) => {
+ if (r.type === 'transport' && r.selectedCandidatePairId) {
+ const selected = stats.get(r.selectedCandidatePairId);
+ if (selected) pair = selected;
+ }
+ });
+ if (!pair) {
+ stats.forEach((r) => {
+ if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) pair = r;
+ });
+ }
+ stats.forEach((r) => {
+ if (r.type === 'outbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ outboundVideo = r;
+ } else if (r.type === 'inbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ inboundVideo = r;
+ } else if (r.type === 'remote-inbound-rtp' && (r.kind === 'video' || r.mediaType === 'video')) {
+ remoteInboundVideo = r;
+ }
+ });
+
+ let route = 'unknown';
+ if (pair) {
+ const local = stats.get(pair.localCandidateId);
+ const remote = stats.get(pair.remoteCandidateId);
+ const localType = local?.candidateType || '';
+ const remoteType = remote?.candidateType || '';
+ if (localType === 'relay' || remoteType === 'relay') route = 'relay';
+ else if (localType || remoteType) route = localType || remoteType;
+ }
+
+ const media = outboundVideo || inboundVideo;
+ const bytes = outboundVideo && Number.isFinite(outboundVideo.bytesSent)
+ ? outboundVideo.bytesSent
+ : inboundVideo && Number.isFinite(inboundVideo.bytesReceived)
+ ? inboundVideo.bytesReceived
+ : null;
+ const now = Date.now();
+ let bitrate = null;
+ if (bytes != null && previousBytes && Number.isFinite(previousBytes.bytes) && now > previousBytes.at) {
+ bitrate = Math.max(0, ((bytes - previousBytes.bytes) * 8 * 1000) / (now - previousBytes.at));
+ }
+ const fps = media && Number.isFinite(media.framesPerSecond) ? media.framesPerSecond : null;
+ const width = media && Number.isFinite(media.frameWidth) ? media.frameWidth : null;
+ const height = media && Number.isFinite(media.frameHeight) ? media.frameHeight : null;
+
+ let rtt = null;
+ if (pair && Number.isFinite(pair.currentRoundTripTime)) {
+ rtt = pair.currentRoundTripTime * 1000;
+ } else if (remoteInboundVideo && Number.isFinite(remoteInboundVideo.roundTripTime)) {
+ rtt = remoteInboundVideo.roundTripTime * 1000;
+ }
+
+ let lossPct = null;
+ if (inboundVideo && Number.isFinite(inboundVideo.packetsLost) && Number.isFinite(inboundVideo.packetsReceived)) {
+ const total = inboundVideo.packetsLost + inboundVideo.packetsReceived;
+ if (total > 0) lossPct = Math.max(0, (inboundVideo.packetsLost / total) * 100);
+ } else if (remoteInboundVideo && Number.isFinite(remoteInboundVideo.fractionLost)) {
+ lossPct = Math.max(0, remoteInboundVideo.fractionLost * 100);
+ }
+
+ return { route, bytes, bitrate, fps, width, height, rtt, lossPct, sampledAt: now };
+ }
+
+ function formatSpectatorStatsLine(stats) {
+ const parts = [formatIceRoute(stats.route, 'ExpressTURN')];
+ if (stats.width && stats.height) parts.push(`${stats.width}×${stats.height}`);
+ if (stats.fps != null) parts.push(`${Math.round(stats.fps)} fps`);
+ const bitrate = formatSpectatorBitrate(stats.bitrate);
+ if (bitrate) parts.push(bitrate);
+ if (stats.rtt != null) parts.push(`RTT ${Math.round(stats.rtt)} ms`);
+ if (stats.lossPct != null) parts.push(`loss ${stats.lossPct.toFixed(1)}%`);
+ if (stats.bytes != null) parts.push(formatBytes(stats.bytes));
+ return parts.join(' · ');
+ }
+
+ async function refreshSpectatorHostStats() {
+ if (!spectatorHostCodeValue || document.hidden) return;
+ const connected = [...spectatorHostPeers.entries()].filter(
+ ([, entry]) => entry.pc.connectionState === 'connected'
+ );
+ if (!connected.length) {
+ spectatorHostStats.hidden = true;
+ spectatorHostStats.textContent = '';
+ return;
+ }
+ const lines = [];
+ for (const [viewerId, entry] of connected) {
+ try {
+ const stats = await collectPeerConnectionStats(entry.pc, entry.lastStats);
+ if (!stats || spectatorHostPeers.get(viewerId) !== entry || entry.pc.connectionState !== 'connected') continue;
+ if (stats.bytes != null) entry.lastStats = { bytes: stats.bytes, at: stats.sampledAt };
+ lines.push(`Viewer ${viewerId.slice(0, 6)} · ${formatSpectatorStatsLine(stats)}`);
+ } catch {}
+ }
+ if (!spectatorHostCodeValue || !lines.length) return;
+ spectatorHostStats.textContent = lines.join('\n');
+ spectatorHostStats.hidden = false;
+ }
+
+ function startSpectatorHostStatsLoop() {
+ if (spectatorHostStatsTimerId !== null) return;
+ spectatorHostStatsTimerId = setInterval(refreshSpectatorHostStats, 1000);
+ refreshSpectatorHostStats();
+ }
+
+ function stopSpectatorHostStatsLoop() {
+ if (spectatorHostStatsTimerId !== null) {
+ clearInterval(spectatorHostStatsTimerId);
+ spectatorHostStatsTimerId = null;
+ }
+ for (const entry of spectatorHostPeers.values()) entry.lastStats = null;
+ spectatorHostStats.hidden = true;
+ spectatorHostStats.textContent = '';
+ }
+
+ async function refreshSpectatorViewerStats(pc) {
+ if (!pc || pc !== spectatorViewerPeer || pc.connectionState !== 'connected' || document.hidden) return;
+ try {
+ const stats = await collectPeerConnectionStats(pc, spectatorViewerStatsPrev);
+ if (!stats || pc !== spectatorViewerPeer || pc.connectionState !== 'connected') return;
+ if (stats.bytes != null) spectatorViewerStatsPrev = { bytes: stats.bytes, at: stats.sampledAt };
+ spectatorViewerStats.textContent = formatSpectatorStatsLine(stats);
+ spectatorViewerStats.hidden = false;
+ } catch {}
+ }
+
+ function startSpectatorViewerStatsLoop(pc) {
+ stopSpectatorViewerStatsLoop();
+ spectatorViewerStatsTimerId = setInterval(() => refreshSpectatorViewerStats(pc), 1000);
+ refreshSpectatorViewerStats(pc);
+ }
+
+ function stopSpectatorViewerStatsLoop() {
+ if (spectatorViewerStatsTimerId !== null) {
+ clearInterval(spectatorViewerStatsTimerId);
+ spectatorViewerStatsTimerId = null;
+ }
+ spectatorViewerStatsPrev = null;
+ spectatorViewerStats.hidden = true;
+ spectatorViewerStats.textContent = '';
+ }
+
  function summarizeSpectatorHostRoute() {
  const connected = [...spectatorHostPeers.values()].filter((entry) => entry.pc.connectionState === 'connected');
  if (!connected.length) return '';
@@ -6959,7 +7325,7 @@
  if (spectatorHostPeers.has(viewerId)) return;
 
  const pc = await createSpectatorPeer();
- const peerState = { pc, iceQueue: [], route: 'checking' };
+ const peerState = { pc, iceQueue: [], route: 'checking', lastStats: null };
  spectatorHostPeers.set(viewerId, peerState);
 
  for (const track of spectatorCaptureStream.getVideoTracks()) {
@@ -7112,6 +7478,7 @@
  spectatorStartButton.hidden = true;
  buildSpectatorCaptureStream(canvas);
  setSpectatorHostStatus('Stream is live · waiting for viewers');
+ startSpectatorHostStatsLoop();
  pollSpectatorHost();
  } catch (error) {
  spectatorStartButton.disabled = false;
@@ -7138,6 +7505,7 @@
  }
  for (const entry of spectatorHostPeers.values()) entry.pc.close();
  spectatorHostPeers.clear();
+ stopSpectatorHostStatsLoop();
  stopSpectatorCapturePipeline();
  spectatorHostCodeRow.hidden = true;
  spectatorStartButton.hidden = false;
@@ -7226,6 +7594,7 @@
  spectatorWatchButton.disabled = true;
  spectatorViewerIceQueue = [];
  spectatorViewerRoute = 'Checking...';
+ stopSpectatorViewerStatsLoop();
  const pc = await createSpectatorPeer();
  spectatorViewerPeer = pc;
 
@@ -7251,11 +7620,14 @@
  spectatorViewerRoute = 'Checking...';
  setSpectatorViewerStatus(formatSpectatorRouteStatus('checking'));
  reportSpectatorViewerRoute(pc);
+ startSpectatorViewerStatsLoop(pc);
  } else if (pc.connectionState === 'failed') {
  spectatorViewerRoute = 'Connection failed';
+ stopSpectatorViewerStatsLoop();
  setSpectatorViewerStatus('Connection failed (direct and ExpressTURN relay unreachable).');
  } else if (pc.connectionState === 'disconnected') {
  spectatorViewerRoute = 'Connection interrupted';
+ stopSpectatorViewerStatsLoop();
  setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...');
  }
  });
@@ -7289,6 +7661,7 @@
  pc.close();
  spectatorViewerPeer = null;
  spectatorViewerRoute = 'Not connected';
+ stopSpectatorViewerStatsLoop();
  spectatorWatchButton.disabled = false;
  setSpectatorViewerStatus(`Could not connect to spectator signaling: ${error.message}`);
  }
@@ -7300,6 +7673,7 @@
  spectatorViewerCodeValue = null;
  spectatorViewerId = null;
  spectatorViewerRoute = 'Not connected';
+ stopSpectatorViewerStatsLoop();
  if (spectatorViewerPollTimer !== null) {
  clearTimeout(spectatorViewerPollTimer);
  spectatorViewerPollTimer = null;
