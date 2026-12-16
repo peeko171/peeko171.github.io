@@ -5286,16 +5286,14 @@
  });
  bodyObserver.observe(document.body, { childList: true, subtree: true });
 
- const OFFLINE_ROM_CACHE = 'gbaemu-roms-v1';
- const OFFLINE_APP_CACHE = 'gbaemu-v12';
-
+ // Offline cache names and asset lists live in gbaemu-sw.js. The page only
+ // reads (caches.match searches every cache) and asks the worker to write.
  async function readCachedRomBlob(romUrl) {
  if (!('caches' in window)) return null;
  try {
  const cleanUrl = new URL(romUrl, window.location.href);
  cleanUrl.search = '';
- const cache = await caches.open(OFFLINE_ROM_CACHE);
- const match = await cache.match(cleanUrl.href, { ignoreSearch: true }) || await caches.match(cleanUrl.href, { ignoreSearch: true });
+ const match = await caches.match(cleanUrl.href, { ignoreSearch: true });
  if (match && match.ok) {
  return await match.blob();
  }
@@ -5305,19 +5303,30 @@
  return null;
  }
 
+ function postToServiceWorker(message, timeoutMs = 5000) {
+ if (!('serviceWorker' in navigator)) return Promise.resolve(false);
+ return Promise.race([
+ navigator.serviceWorker.ready.then((registration) => {
+ const worker = navigator.serviceWorker.controller || registration.active;
+ if (!worker) return false;
+ worker.postMessage(message);
+ return true;
+ }),
+ new Promise((resolve) => setTimeout(() => resolve(false), timeoutMs))
+ ]).catch(() => false);
+ }
+
  async function writeCachedRomBlob(romUrl, blob, contentType = 'application/octet-stream') {
- if (!('caches' in window) || !(blob instanceof Blob)) return;
+ if (!(blob instanceof Blob)) return;
  try {
  const cleanUrl = new URL(romUrl, window.location.href);
  cleanUrl.search = '';
- const cache = await caches.open(OFFLINE_ROM_CACHE);
- await cache.put(cleanUrl.href, new Response(blob, {
- status: 200,
- headers: { 'Content-Type': contentType }
- }));
- refreshOfflineCacheStatus();
- renderOfflineQueueUI();
- flushOfflineSaveQueue(false);
+ await postToServiceWorker({
+ type: 'CACHE_ROM',
+ url: cleanUrl.href,
+ blob,
+ contentType
+ });
  } catch (err) {
  console.warn('Cache write failed:', err);
  }
@@ -5341,7 +5350,7 @@
  if (romSource instanceof Blob) {
  currentRomBlob = romSource;
  // Also cache local ROMs by filename so they can be played offline later
- await writeCachedRomBlob(new URL(`/${encodeURIComponent(romFileName)}`, window.location.href).href, romSource);
+ writeCachedRomBlob(new URL(`/${encodeURIComponent(romFileName)}`, window.location.href).href, romSource);
  } else {
  // Check cache FIRST before hitting network
  const cachedBlob = await readCachedRomBlob(romSource);
@@ -5379,7 +5388,7 @@
  currentRomBlob = new Blob(chunks, { type: contentType });
  }
  // Save downloaded ROM into offline cache automatically
- await writeCachedRomBlob(romSource, currentRomBlob, contentType);
+ writeCachedRomBlob(romSource, currentRomBlob, contentType);
  }
  }
  currentRomName = romFileName;
@@ -6257,6 +6266,13 @@
  const btnSyncQueueNow = document.getElementById('btn-sync-queue-now');
  const btnClearQueue = document.getElementById('btn-clear-queue');
  let queueSyncInProgress = false;
+ const QUEUE_SYNC_TAG = 'gbaemu-save-queue';
+ // Passwords are kept in memory for this tab and also handed to the service
+ // worker, which stores them AES-GCM encrypted so background sync can run
+ // after the tab closes. storedCredentialIds only tracks which queued items
+ // have a credential, never the secret itself.
+ const queuedSavePasswords = new Map();
+ const storedCredentialIds = new Set();
 
  function openOfflineQueueDb() {
  return new Promise((resolve, reject) => {
@@ -6276,25 +6292,93 @@
  });
  }
 
+ async function persistQueuedCredential(id, password) {
+ queuedSavePasswords.set(id, password);
+ const sent = await postToServiceWorker({ type: 'QUEUE_SET_PASSWORD', id, password });
+ if (sent) storedCredentialIds.add(id);
+ }
+
+ async function registerQueueBackgroundSync() {
+ if (!('serviceWorker' in navigator)) return false;
+ try {
+ const registration = await Promise.race([
+ navigator.serviceWorker.ready,
+ new Promise((resolve) => setTimeout(() => resolve(null), 5000))
+ ]);
+ if (!registration?.sync) return false;
+ await registration.sync.register(QUEUE_SYNC_TAG);
+ return true;
+ } catch (err) {
+ console.warn('Background sync registration failed:', err);
+ return false;
+ }
+ }
+
  async function enqueueOfflineSave(item) {
+ // Strip the password from the record stored in IndexedDB; hand it to the
+ // worker separately so it is only persisted encrypted.
+ const { password, ...payload } = item;
  const db = await openOfflineQueueDb();
- return new Promise((resolve, reject) => {
+ const id = await new Promise((resolve, reject) => {
  const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
  const store = tx.objectStore(OFFLINE_QUEUE_STORE);
  const addReq = store.add({
- ...item,
+ ...payload,
  queuedAt: new Date().toISOString()
  });
- addReq.onsuccess = () => resolve(addReq.result);
+ let newId = null;
+ addReq.onsuccess = () => {
+ newId = addReq.result;
+ };
  tx.oncomplete = () => {
  db.close();
- renderOfflineQueueUI();
+ resolve(newId);
  };
  tx.onerror = () => {
  db.close();
  reject(tx.error || new Error('Failed to enqueue offline save'));
  };
  });
+ if (password) await persistQueuedCredential(id, password);
+ await registerQueueBackgroundSync();
+ renderOfflineQueueUI();
+ return id;
+ }
+
+ // Move any plaintext passwords left by older builds out of IndexedDB,
+ // rewriting records without the password and re-persisting encrypted copies
+ // via the service worker.
+ async function scrubLegacyQueuedPasswords() {
+ const legacy = [];
+ try {
+ const db = await openOfflineQueueDb();
+ await new Promise((resolve) => {
+ const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
+ const store = tx.objectStore(OFFLINE_QUEUE_STORE);
+ const req = store.getAll();
+ req.onsuccess = () => {
+ for (const item of req.result || []) {
+ if (typeof item.password !== 'string' || !item.password) continue;
+ legacy.push({ id: item.id, password: item.password });
+ const { password, ...clean } = item;
+ store.put(clean);
+ }
+ };
+ tx.oncomplete = () => {
+ db.close();
+ resolve();
+ };
+ tx.onerror = () => {
+ db.close();
+ resolve();
+ };
+ tx.onabort = () => {
+ db.close();
+ resolve();
+ };
+ });
+ } catch {}
+ for (const entry of legacy) await persistQueuedCredential(entry.id, entry.password);
  }
 
  async function getAllQueuedSaves() {
@@ -6320,6 +6404,9 @@
  return new Promise((resolve, reject) => {
  const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
  tx.objectStore(OFFLINE_QUEUE_STORE).delete(id);
+ queuedSavePasswords.delete(id);
+ storedCredentialIds.delete(id);
+ postToServiceWorker({ type: 'QUEUE_CLEAR_PASSWORD', id });
  tx.oncomplete = () => {
  db.close();
  renderOfflineQueueUI();
@@ -6337,6 +6424,9 @@
  return new Promise((resolve, reject) => {
  const tx = db.transaction(OFFLINE_QUEUE_STORE, 'readwrite');
  tx.objectStore(OFFLINE_QUEUE_STORE).clear();
+ queuedSavePasswords.clear();
+ storedCredentialIds.clear();
+ postToServiceWorker({ type: 'QUEUE_CLEAR_PASSWORDS' });
  tx.oncomplete = () => {
  db.close();
  renderOfflineQueueUI();
@@ -6349,6 +6439,19 @@
  });
  }
 
+ function getQueuedSavePassword(item) {
+ if (queuedSavePasswords.has(item.id)) return queuedSavePasswords.get(item.id);
+ if (item.auto && autoSavePassword && item.displaySlot === autoSaveSlot) return autoSavePassword;
+ return null;
+ }
+
+ function hasQueuedCredential(item) {
+ if (storedCredentialIds.has(item.id)) return true;
+ if (queuedSavePasswords.has(item.id)) return true;
+ if (item.auto && autoSavePassword && item.displaySlot === autoSaveSlot) return true;
+ return false;
+ }
+
  async function renderOfflineQueueUI() {
  const items = await getAllQueuedSaves();
  if (!items.length) {
@@ -6358,14 +6461,17 @@
  }
  offlineQueueBar.hidden = false;
  offlineQueueCount.textContent = `${items.length} pending`;
+ const lockedCount = items.filter((item) => !hasQueuedCredential(item)).length;
  btnSyncQueueNow.disabled = !navigator.onLine || queueSyncInProgress;
+ btnSyncQueueNow.textContent = lockedCount > 0 ? 'Unlock & Sync' : 'Sync Now';
  offlineQueueList.innerHTML = '';
  items.forEach((item) => {
  const row = document.createElement('div');
  row.className = 'offline-queue-item';
  const info = document.createElement('span');
  const noteLabel = item.note ? ` · "${item.note}"` : '';
- info.textContent = `${item.gameKey} (${item.displaySlot})${noteLabel} — ${formatDate(item.queuedAt)}`;
+ const passwordLabel = hasQueuedCredential(item) ? '' : ' · Needs password';
+ info.textContent = `${item.gameKey} (${item.displaySlot})${noteLabel} — ${formatDate(item.queuedAt)}${passwordLabel}`;
  const removeBtn = document.createElement('button');
  removeBtn.type = 'button';
  removeBtn.className = 'secondary small-btn';
@@ -6373,6 +6479,58 @@
  removeBtn.addEventListener('click', () => deleteQueuedSave(item.id));
  row.append(info, removeBtn);
  offlineQueueList.appendChild(row);
+ });
+ }
+
+ async function promptOfflineQueuePassword(count) {
+ return new Promise((resolve) => {
+ const backdrop = document.getElementById('pwd-modal-backdrop');
+ const title = document.getElementById('pwd-modal-title');
+ const slotField = document.getElementById('slot-select-field');
+ const pwdInput = document.getElementById('pwd-input');
+ const noteField = document.getElementById('note-field');
+ const error = document.getElementById('pwd-error');
+ const btnCancel = document.getElementById('pwd-cancel');
+ const btnConfirm = document.getElementById('pwd-confirm');
+
+ title.textContent = `Unlock ${count} queued save${count === 1 ? '' : 's'}`;
+ slotField.style.display = 'none';
+ noteField.style.display = 'none';
+ btnConfirm.textContent = 'Sync';
+ pwdInput.value = '';
+ error.textContent = '';
+ backdrop.classList.add('open');
+ setTimeout(() => pwdInput.focus(), 30);
+
+ const cleanup = (result) => {
+ backdrop.classList.remove('open');
+ btnCancel.removeEventListener('click', onCancel);
+ btnConfirm.removeEventListener('click', onConfirm);
+ pwdInput.removeEventListener('keydown', onKeyDown);
+ resolve(result);
+ };
+ const onCancel = () => cleanup(null);
+ const onConfirm = () => {
+ if (!pwdInput.value) {
+ error.textContent = 'Please enter a password.';
+ pwdInput.focus();
+ return;
+ }
+ cleanup(pwdInput.value);
+ };
+ const onKeyDown = (e) => {
+ if (e.key === 'Enter') {
+ e.preventDefault();
+ onConfirm();
+ } else if (e.key === 'Escape') {
+ e.preventDefault();
+ onCancel();
+ }
+ };
+
+ btnCancel.addEventListener('click', onCancel);
+ btnConfirm.addEventListener('click', onConfirm);
+ pwdInput.addEventListener('keydown', onKeyDown);
  });
  }
 
@@ -6388,17 +6546,42 @@
  return;
  }
 
+ const lockedItems = items.filter((item) => !hasQueuedCredential(item));
+ if (lockedItems.length && manualTrigger) {
+ const password = await promptOfflineQueuePassword(lockedItems.length);
+ if (!password) {
+ setStatus('Queued save sync cancelled — enter the password to upload queued saves.');
+ return;
+ }
+ for (const item of lockedItems) await persistQueuedCredential(item.id, password);
+ renderOfflineQueueUI();
+ }
+
+ // Prefer the service worker so uploads continue in the background (even if
+ // this tab closes); fall back to the in-page loop when no worker is active.
+ const delegated = await postToServiceWorker({ type: 'QUEUE_SYNC_NOW' });
+ if (delegated) {
+ setCloudSyncState('syncing', `Syncing (${items.length})`);
+ return;
+ }
+
  queueSyncInProgress = true;
  btnSyncQueueNow.disabled = true;
  setCloudSyncState('syncing', `Syncing (${items.length})`);
  let syncedCount = 0;
+ let skippedCount = 0;
 
  try {
  for (const item of items) {
+ const password = getQueuedSavePassword(item);
+ if (!password) {
+ skippedCount++;
+ continue;
+ }
  const form = new FormData();
  form.append('slot', item.slot);
  if (item.auto) form.append('auto', 'true');
- form.append('password', item.password);
+ form.append('password', password);
  form.append('gameKey', item.gameKey);
  form.append('note', item.note || '');
  form.append('file', item.blob, item.fileName);
@@ -6432,6 +6615,14 @@
  setStatus(`Synced ${syncedCount} offline save(s) to cloud!`);
  await refreshSaveDates();
  }
+ if (skippedCount > 0) {
+ setCloudSyncState('offline', `${skippedCount} need password`);
+ setStatus(
+ syncedCount > 0
+ ? `Synced ${syncedCount} offline save(s); ${skippedCount} still need a password (click Unlock & Sync).`
+ : `${skippedCount} queued save(s) need a password. Click Unlock & Sync to upload them.`
+ );
+ }
  } catch (err) {
  console.warn('Offline queue sync paused:', err);
  setCloudSyncState(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Queue retry pending' : 'Offline');
@@ -6442,11 +6633,50 @@
  }
  }
 
+ function applyQueuedSyncResults(summary) {
+ queueSyncInProgress = false;
+ const synced = summary?.synced || 0;
+ const skipped = summary?.skipped || 0;
+ for (const result of summary?.results || []) {
+ if (result.id != null) {
+ queuedSavePasswords.delete(result.id);
+ storedCredentialIds.delete(result.id);
+ }
+ if (result.invalidPassword) {
+ addDiagnosticsLog(`Removed queued save (${result.gameKey}/${result.displaySlot}) due to invalid password.`);
+ continue;
+ }
+ if (result.gameKey === getGameKey()) {
+ if (result.gameRecord) renderBackupHistory(result.gameRecord);
+ if (!result.auto && result.entry) {
+ updateLatestSummary(result.displaySlot === 'peeko' ? peekoDateEl : peekiDateEl, result.entry);
+ }
+ }
+ }
+ if (synced > 0) {
+ setCloudSyncState('saved', 'Synced');
+ setStatus(`Synced ${synced} offline save(s) to cloud!`);
+ refreshSaveDates();
+ }
+ if (skipped > 0) {
+ setCloudSyncState('offline', `${skipped} need password`);
+ setStatus(
+ synced > 0
+ ? `Synced ${synced} offline save(s); ${skipped} still need a password (click Unlock & Sync).`
+ : `${skipped} queued save(s) need a password. Click Unlock & Sync to upload them.`
+ );
+ }
+ renderOfflineQueueUI();
+ }
+
  btnSyncQueueNow.addEventListener('click', () => flushOfflineSaveQueue(true));
  btnClearQueue.addEventListener('click', async () => {
  await clearAllQueuedSaves();
  setStatus('Cleared offline save queue.');
  });
+ scrubLegacyQueuedPasswords()
+ .then(() => postToServiceWorker({ type: 'QUEUE_GET_CREDENTIAL_IDS' }))
+ .then(() => renderOfflineQueueUI());
 
  // Auto-Save Control Functions
  function updateAutoSaveUI() {
@@ -6830,27 +7060,37 @@
  offlineCacheStatus.textContent = 'Cache unsupported';
  return;
  }
- try {
- const [pokemonBlob, minishBlob] = await Promise.all([
- readCachedRomBlob(PRESET_ROMS.pokemon),
- readCachedRomBlob(PRESET_ROMS.minishcap)
- ]);
+ const sent = await postToServiceWorker({
+ type: 'CACHE_STATUS',
+ roms: [PRESET_ROMS.pokemon, PRESET_ROMS.minishcap]
+ });
+ if (!sent) {
+ offlineCacheStatus.textContent = 'Cache unavailable';
+ }
+ }
+
+ function renderOfflineCacheStatus(status) {
+ if (!status) {
+ offlineCacheStatus.textContent = 'Cache check failed';
+ return;
+ }
+ const roms = status.roms || {};
+ const pokemonCached = Boolean(roms[new URL(PRESET_ROMS.pokemon, window.location.href).href]);
+ const minishCached = Boolean(roms[new URL(PRESET_ROMS.minishcap, window.location.href).href]);
  if (offlineTagPokemon) {
- offlineTagPokemon.textContent = pokemonBlob ? 'Cached offline' : 'Not cached';
- offlineTagPokemon.style.color = pokemonBlob ? '#86efac' : '';
+ offlineTagPokemon.textContent = pokemonCached ? 'Cached offline' : 'Not cached';
+ offlineTagPokemon.style.color = pokemonCached ? '#86efac' : '';
  }
  if (offlineTagMinishcap) {
- offlineTagMinishcap.textContent = minishBlob ? 'Cached offline' : 'Not cached';
- offlineTagMinishcap.style.color = minishBlob ? '#86efac' : '';
+ offlineTagMinishcap.textContent = minishCached ? 'Cached offline' : 'Not cached';
+ offlineTagMinishcap.style.color = minishCached ? '#86efac' : '';
  }
- const appCache = await caches.open(OFFLINE_APP_CACHE);
- const appKeys = await appCache.keys();
- const cachedGames = [pokemonBlob, minishBlob].filter(Boolean).length;
- if (appKeys.length > 0 && cachedGames === 2) {
+ const cachedGames = [pokemonCached, minishCached].filter(Boolean).length;
+ if (status.appCached && cachedGames === 2) {
  offlineCacheStatus.textContent = 'Offline Ready (All)';
  offlineCacheStatus.classList.add('cached');
  btnCacheOffline.textContent = 'Update Offline Cache';
- } else if (appKeys.length > 0 || cachedGames > 0) {
+ } else if (status.appCached || cachedGames > 0) {
  offlineCacheStatus.textContent = `Offline Ready (${cachedGames}/2 ROMs)`;
  offlineCacheStatus.classList.add('cached');
  btnCacheOffline.textContent = 'Cache Offline';
@@ -6859,97 +7099,65 @@
  offlineCacheStatus.classList.remove('cached');
  btnCacheOffline.textContent = 'Cache Offline';
  }
- } catch (err) {
- offlineCacheStatus.textContent = 'Cache check failed';
  }
+
+ function finishOfflineCaching(summary) {
+ btnCacheOffline.disabled = false;
+ btnCacheOffline.textContent = 'Update Offline Cache';
+ setStatus(`Cached ${summary.cachedCount}/${summary.total} files for offline play!`);
+ refreshOfflineCacheStatus();
+ }
+
+ function handleServiceWorkerMessage(event) {
+ const data = event.data || {};
+ if (data.type === 'CACHE_STATUS') {
+ renderOfflineCacheStatus(data.status);
+ } else if (data.type === 'CACHE_PROGRESS') {
+ const label = data.phase === 'roms' ? 'Caching preset games' : 'Caching app & cores';
+ showRomLoadingProgress(`${label} (${data.done}/${data.total})...`, data.done, data.total);
+ } else if (data.type === 'CACHE_DONE') {
+ finishOfflineCaching(data);
+ } else if (data.type === 'CACHE_ROM_DONE') {
+ refreshOfflineCacheStatus();
+ } else if (data.type === 'QUEUE_CREDENTIAL_IDS') {
+ storedCredentialIds.clear();
+ for (const id of data.ids || []) storedCredentialIds.add(Number(id));
+ renderOfflineQueueUI();
+ } else if (data.type === 'QUEUE_SYNC_PROGRESS') {
+ queueSyncInProgress = true;
+ btnSyncQueueNow.disabled = true;
+ setCloudSyncState('syncing', `Syncing (${data.done || 0}/${data.total || 0})`);
+ } else if (data.type === 'QUEUE_SYNC_DONE') {
+ applyQueuedSyncResults(data.summary);
+ } else if (data.type === 'QUEUE_SYNC_FAILED') {
+ applyQueuedSyncResults(data.summary);
+ setCloudSyncState(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Queue retry pending' : 'Offline');
+ setStatus(`Queued save sync paused: ${data.error || 'network error'}`);
+ }
+ }
+
+ if ('serviceWorker' in navigator) {
+ navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
  }
 
  async function cacheEverythingOffline() {
-  if (!('caches' in window)) {
-    setStatus('Offline Cache API is not supported in this browser.');
-    return;
-  }
-
-  btnCacheOffline.disabled = true;
-  btnCacheOffline.textContent = 'Caching...';
-  offlineCacheStatus.textContent = 'Caching...';
-
-  const appAssets = [
-    '/gbaemu.html',
-    '/gbaemu-control.html',
-    '/gbaemu.webmanifest',
-    '/gbaemu-icon-192.png',
-    '/gbaemu-icon-512.png',
-    '/packages/gba/pkg/gba_core.js',
-    '/packages/gba/pkg/gba_core_bg.wasm',
-    'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
-  ];
-
-  const romAssets = [
-    { name: 'pokemon.gba', url: PRESET_ROMS.pokemon },
-    { name: 'minishcap.gba', url: PRESET_ROMS.minishcap }
-  ];
-
-  let cachedCount = 0;
-  let successCount = 0;
-  const totalSteps = appAssets.length + romAssets.length;
-
-  try {
-    const appCache = await caches.open(OFFLINE_APP_CACHE);
-
-    for (const asset of appAssets) {
-      cachedCount++;
-      showRomLoadingProgress(`Caching app & cores (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
-      try {
-        const isCrossOrigin = asset.startsWith('http');
-        const req = new Request(asset, {
-          mode: isCrossOrigin ? 'cors' : 'same-origin',
-          cache: 'reload'
-        });
-        const res = await fetch(req);
-        if (res.ok) {
-          await appCache.put(asset, res.clone());
-          await appCache.put(req, res);
-          successCount++;
-        }
-      } catch (err) {
-        console.warn(`Skipped caching ${asset}:`, err);
-      }
-    }
-
-    for (const rom of romAssets) {
-      cachedCount++;
-      showRomLoadingProgress(`Caching ${rom.name} for offline play (${cachedCount}/${totalSteps})...`, cachedCount, totalSteps);
-      try {
-        const cleanUrl = new URL(rom.url, window.location.href);
-        cleanUrl.search = '';
-        const res = await fetch(cleanUrl.href, { cache: 'reload' });
-        if (res.ok) {
-          const blob = await res.blob();
-          await writeCachedRomBlob(
-            cleanUrl.href,
-            blob,
-            res.headers.get('content-type') || 'application/octet-stream'
-          );
-          successCount++;
-        }
-      } catch (err) {
-        console.warn(`Failed caching ${rom.name}:`, err);
-      }
-    }
-
-    // Also ask active service worker to sync its cache
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({ type: 'CACHE_NOW' });
-    }
-
-    await refreshOfflineCacheStatus();
-    setStatus(`Cached ${successCount}/${totalSteps} files for offline play!`);
-  } catch (err) {
-    setStatus(`Offline caching failed: ${err.message}`);
-  } finally {
-    btnCacheOffline.disabled = false;
-  }
+ if (!('caches' in window)) {
+ setStatus('Offline Cache API is not supported in this browser.');
+ return;
+ }
+ btnCacheOffline.disabled = true;
+ btnCacheOffline.textContent = 'Caching...';
+ offlineCacheStatus.textContent = 'Caching...';
+ const sent = await postToServiceWorker({
+ type: 'CACHE_NOW',
+ roms: [PRESET_ROMS.pokemon, PRESET_ROMS.minishcap]
+ });
+ if (!sent) {
+ btnCacheOffline.disabled = false;
+ btnCacheOffline.textContent = 'Cache Offline';
+ offlineCacheStatus.textContent = 'Cache unavailable';
+ setStatus('Offline caching needs the service worker. Reload and try again.');
+ }
  }
 
  btnCacheOffline.addEventListener('click', cacheEverythingOffline);

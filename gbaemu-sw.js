@@ -1,6 +1,15 @@
 const CACHE_NAME = 'gbaemu-v12';
 const ROM_CACHE_NAME = 'gbaemu-roms-v1';
 
+// Offline save queue + background upload
+const SAVE_WORKER_URL = 'https://gba.peeko171.workers.dev';
+const QUEUE_DB_NAME = 'gbaemu-offline-save-queue';
+const QUEUE_STORE_NAME = 'pending_saves';
+const CRED_DB_NAME = 'gbaemu-offline-save-creds';
+const CRED_STORE_NAME = 'credentials';
+const CRED_KEY_STORE_NAME = 'keys';
+const QUEUE_SYNC_TAG = 'gbaemu-save-queue';
+
 const APP_SHELL = [
   '/gbaemu.html',
   '/gbaemu-control.html',
@@ -12,8 +21,18 @@ const APP_SHELL = [
   'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
 ];
 
-async function cacheAllAppShell() {
+// The cache names and asset lists live only here. gbaemu.html never opens a
+// named cache itself; it asks the worker to cache/query over postMessage so the
+// two files can never drift apart.
+function broadcast(message) {
+  return self.clients.matchAll({ type: 'window' }).then((clients) => {
+    for (const client of clients) client.postMessage(message);
+  });
+}
+
+async function cacheAllAppShell(onProgress) {
   const cache = await caches.open(CACHE_NAME);
+  let finished = 0;
   const results = await Promise.allSettled(
     APP_SHELL.map(async (url) => {
       const isCrossOrigin = url.startsWith('http');
@@ -24,12 +43,389 @@ async function cacheAllAppShell() {
       const res = await fetch(req);
       if (!res.ok) throw new Error(`${url} (${res.status})`);
       await cache.put(url, res);
+      onProgress?.(++finished, APP_SHELL.length, url);
       return url;
     })
   );
   const cachedCount = results.filter((r) => r.status === 'fulfilled').length;
   return { cachedCount, total: APP_SHELL.length };
 }
+
+function normalizeRomUrl(url) {
+  const parsed = new URL(url, self.location.origin);
+  parsed.search = '';
+  return parsed.href;
+}
+
+async function cacheRoms(urls, onProgress) {
+  const cache = await caches.open(ROM_CACHE_NAME);
+  const unique = [...new Set(urls.map(normalizeRomUrl))];
+  let cachedCount = 0;
+
+  for (let index = 0; index < unique.length; index++) {
+    const href = unique[index];
+    try {
+      const cached = await cache.match(href, { ignoreSearch: true });
+      if (!cached) {
+        const res = await fetch(href, { cache: 'reload' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        await cache.put(href, res);
+      }
+      cachedCount++;
+    } catch (err) {
+      console.warn(`Could not cache ROM ${href}:`, err);
+    }
+    onProgress?.(index + 1, unique.length, href);
+  }
+
+  return { cachedCount, total: unique.length };
+}
+
+async function storeRom(url, blob, contentType) {
+  const cache = await caches.open(ROM_CACHE_NAME);
+  const href = normalizeRomUrl(url);
+  await cache.put(
+    href,
+    new Response(blob, {
+      status: 200,
+      headers: { 'Content-Type': contentType || 'application/octet-stream' }
+    })
+  );
+  return href;
+}
+
+async function cacheStatus(urls = []) {
+  const appCache = await caches.open(CACHE_NAME);
+  const appKeys = await appCache.keys();
+  const romCache = await caches.open(ROM_CACHE_NAME);
+  const roms = {};
+
+  for (const href of [...new Set(urls.map(normalizeRomUrl))]) {
+    roms[href] = Boolean(await romCache.match(href, { ignoreSearch: true }));
+  }
+
+  return {
+    appCached: appKeys.length > 0,
+    appEntries: appKeys.length,
+    roms,
+    cachedRoms: Object.values(roms).filter(Boolean).length,
+    totalRoms: Object.keys(roms).length
+  };
+}
+
+// ---- Offline save queue (background sync) ----
+
+function openDb(name, version, upgrade) {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(name, version);
+    req.onupgradeneeded = () => upgrade?.(req.result);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error(`Could not open ${name}`));
+  });
+}
+
+function openQueueDb() {
+  return openDb(QUEUE_DB_NAME, 1, (db) => {
+    if (!db.objectStoreNames.contains(QUEUE_STORE_NAME)) {
+      db.createObjectStore(QUEUE_STORE_NAME, { keyPath: 'id', autoIncrement: true });
+    }
+  });
+}
+
+function openCredsDb() {
+  return openDb(CRED_DB_NAME, 1, (db) => {
+    if (!db.objectStoreNames.contains(CRED_STORE_NAME)) {
+      db.createObjectStore(CRED_STORE_NAME);
+    }
+    if (!db.objectStoreNames.contains(CRED_KEY_STORE_NAME)) {
+      db.createObjectStore(CRED_KEY_STORE_NAME);
+    }
+  });
+}
+
+async function readAllQueueItems() {
+  try {
+    const db = await openQueueDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(QUEUE_STORE_NAME, 'readonly');
+        const req = tx.objectStore(QUEUE_STORE_NAME).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+async function deleteQueueItem(id) {
+  const db = await openQueueDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(QUEUE_STORE_NAME, 'readwrite');
+      tx.objectStore(QUEUE_STORE_NAME).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+// Credentials are AES-GCM encrypted before being written to IndexedDB. The raw
+// key lives in the same origin's IndexedDB; this keeps plaintext passwords off
+// disk but is obfuscation rather than protection from same-origin script.
+async function getCredentialKey() {
+  const db = await openCredsDb();
+  try {
+    const stored = await new Promise((resolve, reject) => {
+      const tx = db.transaction(CRED_KEY_STORE_NAME, 'readonly');
+      const req = tx.objectStore(CRED_KEY_STORE_NAME).get('aes-gcm');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (stored) {
+      return await crypto.subtle.importKey('raw', stored, 'AES-GCM', false, ['encrypt', 'decrypt']);
+    }
+    const key = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 },
+      true,
+      ['encrypt', 'decrypt']
+    );
+    const raw = await crypto.subtle.exportKey('raw', key);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(CRED_KEY_STORE_NAME, 'readwrite');
+      tx.objectStore(CRED_KEY_STORE_NAME).put(raw, 'aes-gcm');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    return key;
+  } finally {
+    db.close();
+  }
+}
+
+async function saveStoredPassword(id, password) {
+  if (!self.crypto?.subtle || typeof password !== 'string') return false;
+  try {
+    const key = await getCredentialKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      new TextEncoder().encode(password)
+    );
+    const db = await openCredsDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(CRED_STORE_NAME, 'readwrite');
+        tx.objectStore(CRED_STORE_NAME).put({ iv, cipher }, id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+    return true;
+  } catch (err) {
+    console.warn('Could not store queued save credential:', err);
+    return false;
+  }
+}
+
+async function readStoredPassword(id) {
+  if (!self.crypto?.subtle) return null;
+  try {
+    const db = await openCredsDb();
+    let record;
+    try {
+      record = await new Promise((resolve, reject) => {
+        const tx = db.transaction(CRED_STORE_NAME, 'readonly');
+        const req = tx.objectStore(CRED_STORE_NAME).get(id);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+    if (!record?.iv || !record?.cipher) return null;
+    const key = await getCredentialKey();
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: record.iv },
+      key,
+      record.cipher
+    );
+    return new TextDecoder().decode(plain);
+  } catch (err) {
+    console.warn('Could not read queued save credential:', err);
+    return null;
+  }
+}
+
+async function deleteStoredPassword(id) {
+  try {
+    const db = await openCredsDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(CRED_STORE_NAME, 'readwrite');
+        tx.objectStore(CRED_STORE_NAME).delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {}
+}
+
+async function clearStoredPasswords() {
+  try {
+    const db = await openCredsDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(CRED_STORE_NAME, 'readwrite');
+        tx.objectStore(CRED_STORE_NAME).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {}
+}
+
+async function listStoredPasswordIds() {
+  try {
+    const db = await openCredsDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(CRED_STORE_NAME, 'readonly');
+        const req = tx.objectStore(CRED_STORE_NAME).getAllKeys();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
+  } catch {
+    return [];
+  }
+}
+
+let queueSyncPromise = null;
+let credentialWriteChain = Promise.resolve();
+
+function queueCredentialWrite(task) {
+  credentialWriteChain = credentialWriteChain.then(task, task).catch(() => {});
+  return credentialWriteChain;
+}
+
+function syncOfflineQueue() {
+  if (!queueSyncPromise) {
+    queueSyncPromise = runQueueSync().finally(() => {
+      queueSyncPromise = null;
+    });
+  }
+  return queueSyncPromise;
+}
+
+async function runQueueSync() {
+  // Make sure a credential posted just before the sync trigger has landed.
+  await credentialWriteChain;
+  const items = await readAllQueueItems();
+  if (!items.length) {
+    broadcast({
+      type: 'QUEUE_SYNC_DONE',
+      summary: { total: 0, synced: 0, skipped: 0, removed: 0, results: [] }
+    });
+    return;
+  }
+
+  broadcast({ type: 'QUEUE_SYNC_PROGRESS', done: 0, total: items.length });
+  let synced = 0;
+  let skipped = 0;
+  let removed = 0;
+  const results = [];
+
+  try {
+    for (let index = 0; index < items.length; index++) {
+      const item = items[index];
+      const password = await readStoredPassword(item.id);
+      if (!password) {
+        skipped++;
+        broadcast({ type: 'QUEUE_SYNC_PROGRESS', done: index + 1, total: items.length });
+        continue;
+      }
+
+      const form = new FormData();
+      form.append('slot', item.slot);
+      if (item.auto) form.append('auto', 'true');
+      form.append('password', password);
+      form.append('gameKey', item.gameKey);
+      form.append('note', item.note || '');
+      form.append('file', item.blob, item.fileName);
+
+      const res = await fetch(`${SAVE_WORKER_URL}/save`, {
+        method: 'POST',
+        body: form
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401) {
+          await deleteQueueItem(item.id);
+          await deleteStoredPassword(item.id);
+          removed++;
+          results.push({
+            id: item.id,
+            gameKey: item.gameKey,
+            displaySlot: item.displaySlot,
+            auto: Boolean(item.auto),
+            invalidPassword: true
+          });
+          broadcast({ type: 'QUEUE_SYNC_PROGRESS', done: index + 1, total: items.length });
+          continue;
+        }
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+
+      await deleteQueueItem(item.id);
+      await deleteStoredPassword(item.id);
+      synced++;
+      results.push({
+        id: item.id,
+        slot: item.slot,
+        displaySlot: item.displaySlot,
+        auto: Boolean(item.auto),
+        gameKey: item.gameKey,
+        entry: data.entry || null,
+        gameRecord: data.gameRecord || null
+      });
+      broadcast({ type: 'QUEUE_SYNC_PROGRESS', done: index + 1, total: items.length });
+    }
+
+    broadcast({
+      type: 'QUEUE_SYNC_DONE',
+      summary: { total: items.length, synced, skipped, removed, results }
+    });
+    broadcast({ type: 'QUEUE_CREDENTIAL_IDS', ids: await listStoredPasswordIds() });
+  } catch (err) {
+    broadcast({
+      type: 'QUEUE_SYNC_FAILED',
+      error: err?.message || 'Sync failed',
+      summary: { total: items.length, synced, skipped, removed, results }
+    });
+    throw err;
+  }
+}
+
+self.addEventListener('sync', (event) => {
+  if (event.tag === QUEUE_SYNC_TAG) {
+    event.waitUntil(syncOfflineQueue());
+  }
+});
 
 self.addEventListener('install', (event) => {
   event.waitUntil(cacheAllAppShell());
@@ -56,18 +452,91 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('message', (event) => {
-  if (event.data?.type === 'SKIP_WAITING') {
+  const data = event.data || {};
+
+  if (data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+    return;
   }
-  if (event.data?.type === 'CACHE_NOW') {
+
+  const romUrls = Array.isArray(data.roms) ? data.roms : [];
+
+  // Cache the app shell plus the ROMs the page asked for, reporting progress
+  // and a final summary back to every open window.
+  if (data.type === 'CACHE_NOW') {
     event.waitUntil(
-      cacheAllAppShell().then(async (summary) => {
-        const clients = await self.clients.matchAll({ type: 'window' });
-        for (const client of clients) {
-          client.postMessage({ type: 'CACHE_DONE', ...summary });
-        }
-      })
+      (async () => {
+        const app = await cacheAllAppShell((done, total, url) =>
+          broadcast({ type: 'CACHE_PROGRESS', phase: 'app', done, total, url })
+        );
+        const roms = await cacheRoms(romUrls, (done, total, url) =>
+          broadcast({ type: 'CACHE_PROGRESS', phase: 'roms', done, total, url })
+        );
+        broadcast({
+          type: 'CACHE_DONE',
+          cachedCount: app.cachedCount + roms.cachedCount,
+          total: app.total + roms.total,
+          app,
+          roms
+        });
+        broadcast({ type: 'CACHE_STATUS', status: await cacheStatus(romUrls) });
+      })()
     );
+    return;
+  }
+
+  if (data.type === 'CACHE_STATUS') {
+    event.waitUntil(
+      cacheStatus(romUrls).then((status) =>
+        broadcast({ type: 'CACHE_STATUS', status })
+      )
+    );
+    return;
+  }
+
+  // Cache a ROM the page already has in memory (e.g. a local file pick).
+  if (data.type === 'CACHE_ROM' && data.url && data.blob) {
+    event.waitUntil(
+      storeRom(data.url, data.blob, data.contentType).then((href) =>
+        broadcast({ type: 'CACHE_ROM_DONE', url: href })
+      )
+    );
+    return;
+  }
+
+  const queueId = data.id == null ? null : Number(data.id);
+  if (data.type === 'QUEUE_SET_PASSWORD' && Number.isFinite(queueId) && typeof data.password === 'string') {
+    event.waitUntil(
+      queueCredentialWrite(() =>
+        saveStoredPassword(queueId, data.password).then(async (saved) => {
+          if (saved) {
+            broadcast({ type: 'QUEUE_CREDENTIAL_IDS', ids: await listStoredPasswordIds() });
+          }
+        })
+      )
+    );
+    return;
+  }
+
+  if (data.type === 'QUEUE_CLEAR_PASSWORD' && Number.isFinite(queueId)) {
+    event.waitUntil(queueCredentialWrite(() => deleteStoredPassword(queueId)));
+    return;
+  }
+
+  if (data.type === 'QUEUE_CLEAR_PASSWORDS') {
+    event.waitUntil(queueCredentialWrite(() => clearStoredPasswords()));
+    return;
+  }
+
+  if (data.type === 'QUEUE_GET_CREDENTIAL_IDS') {
+    event.waitUntil(
+      listStoredPasswordIds().then((ids) => broadcast({ type: 'QUEUE_CREDENTIAL_IDS', ids }))
+    );
+    return;
+  }
+
+  if (data.type === 'QUEUE_SYNC_NOW') {
+    event.waitUntil(syncOfflineQueue().catch(() => {}));
   }
 });
 
@@ -107,13 +576,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Serve cached ROMs from gbaemu-roms-v1 if present, otherwise fetch from network
+  // Serve cached ROMs from gbaemu-roms-v1 if present, otherwise fetch from
+  // network and remember the response for offline play.
   if (/\.(?:gb|gbc|gba)$/i.test(url.pathname)) {
     event.respondWith(
       caches.open(ROM_CACHE_NAME).then(async (romCache) => {
         const cachedRom = await romCache.match(url.href, { ignoreSearch: true });
         if (cachedRom) return cachedRom;
-        return fetch(request);
+        const response = await fetch(request);
+        if (response.ok) await romCache.put(url.href, response.clone());
+        return response;
       })
     );
     return;
