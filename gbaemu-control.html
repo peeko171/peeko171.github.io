@@ -313,7 +313,7 @@
  max-height: 360px;
  }
 
- /* Direct P2P Spectator Stream Viewport (matching host spectator player) */
+ /* Turnix Relay Spectator Stream Viewport (matching host spectator player) */
  #spectator-video {
  display: block;
  width: 100%;
@@ -557,9 +557,9 @@
  </section>
 
  <div class="stage-layout">
- <!-- Direct P2P Spectator Stream (identical pipeline to host spectator stream) -->
+ <!-- Turnix Relay Spectator Stream (identical pipeline to host spectator stream) -->
  <section class="panel" id="spectator-panel" aria-label="Spectator Stream">
- <div class="panel-title">2. Spectator Streaming · Direct P2P</div>
+ <div class="panel-title">2. Spectator Streaming · Turnix Relay</div>
  <div class="row">
  <input id="spectator-join-code" type="text" maxlength="6" autocomplete="off"
  spellcheck="false" placeholder="ABC234" aria-label="Spectator code" />
@@ -568,7 +568,7 @@
  </div>
  <video id="spectator-video" playsinline autoplay muted controls hidden></video>
  <div id="spectator-viewer-status" class="status-text" role="status" aria-live="polite">
- Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is peer-to-peer with ExpressTURN relay fallback.
+ Enter the 6-character Watch code from the host's Spectator Streaming panel. Video is relayed through Turnix (no direct P2P connection).
  </div>
  <div id="spectator-viewer-stats" class="status-text spectator-stats" role="status" aria-live="off" hidden></div>
  </section>
@@ -1277,13 +1277,9 @@
 
  rtcChatInput.addEventListener('blur', stopTyping);
 
- // --- Direct P2P Spectator Stream Viewer (HTTP polling — zero WebSockets) ---
- // Spectator uses ExpressTURN as relay fallback; chat/link keep using /api/turn.
- const SPECTATOR_STUN_SERVERS = [
- { urls: 'stun:stun.l.google.com:19302' }
- ];
- // ExpressTURN credentials are provided by the RTC Worker (/api/spectator/turn)
- // from Cloudflare secrets EXPRESSTURN_USERNAME / EXPRESSTURN_PASSWORD.
+ // --- Turnix Relay Spectator Stream Viewer (HTTP polling — zero WebSockets) ---
+ // Spectator uses Turnix relay only (no direct P2P); chat/link share the same /api/turn config.
+ // Turnix credentials are provided by the RTC Worker (/api/turn).
  var spectatorTurnCache = { servers: null, fetchedAt: 0, pending: null };
  async function loadSpectatorTurnServers() {
  if (spectatorTurnCache.servers && Date.now() - spectatorTurnCache.fetchedAt < 5 * 60 * 1000) {
@@ -1292,7 +1288,7 @@
  if (spectatorTurnCache.pending) return spectatorTurnCache.pending;
  spectatorTurnCache.pending = (async () => {
  try {
- const res = await fetch(`${RTC_WORKER_URL}/api/spectator/turn`, { method: 'POST' });
+ const res = await fetch(`${RTC_WORKER_URL}/api/turn`, { method: 'POST' });
  if (!res.ok) throw new Error(`HTTP ${res.status}`);
  const data = await res.json();
  const list = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
@@ -1300,7 +1296,7 @@
  ...s,
  urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
  })).filter((s) => s.urls.length && s.username && s.credential);
- if (!turn.length) throw new Error('No ExpressTURN server returned');
+ if (!turn.length) throw new Error('No Turnix server returned');
  spectatorTurnCache.servers = turn;
  spectatorTurnCache.fetchedAt = Date.now();
  return turn;
@@ -1311,14 +1307,7 @@
  return spectatorTurnCache.pending;
  }
  async function getSpectatorIceServers() {
- const servers = [...SPECTATOR_STUN_SERVERS];
- try {
- const turn = await loadSpectatorTurnServers();
- servers.push(...turn);
- } catch (error) {
- console.warn('Spectator ExpressTURN unavailable; using STUN only:', error);
- }
- return servers;
+ return loadSpectatorTurnServers();
  }
  const spectatorJoinCode = document.getElementById('spectator-join-code');
  const spectatorWatchButton = document.getElementById('spectator-watch');
@@ -1347,12 +1336,8 @@
  }
 
  function formatSpectatorRouteStatus(route) {
- if (route === 'relay') return 'Connected via ExpressTURN relay · watching live gameplay';
- if (route === 'host') return 'Connected directly (host) · watching live gameplay';
- if (route === 'srflx') return 'Connected directly (STUN) · watching live gameplay';
- if (route === 'prflx') return 'Connected directly (peer reflexive) · watching live gameplay';
- if (route === 'checking') return 'Connected · checking route...';
- return 'Connected (route unknown) · watching live gameplay';
+ if (route === 'checking') return 'Connected · checking Turnix route...';
+ return 'Connected via Turnix relay · watching live gameplay';
  }
 
  async function reportSpectatorViewerRoute(pc) {
@@ -1450,7 +1435,7 @@
  }
 
  function formatSpectatorStatsLine(stats) {
- const parts = [formatIceRoute(stats.route, 'ExpressTURN')];
+ const parts = [formatIceRoute(stats.route, 'Turnix')];
  if (stats.width && stats.height) parts.push(`${stats.width}×${stats.height}`);
  if (stats.fps != null) parts.push(`${Math.round(stats.fps)} fps`);
  const bitrate = formatSpectatorBitrate(stats.bitrate);
@@ -1491,7 +1476,7 @@
  async function createSpectatorPeer() {
  return new RTCPeerConnection({
  iceServers: await getSpectatorIceServers(),
- iceTransportPolicy: 'all'
+ iceTransportPolicy: 'relay'
  });
  }
 
@@ -1516,8 +1501,8 @@
 
  async function handleSpectatorViewerMessage(data) {
  if (data.type === 'offer') {
- if (!spectatorViewerPeer) spectatorViewerPeer = await createSpectatorPeer();
  try {
+ if (!spectatorViewerPeer) spectatorViewerPeer = await createSpectatorPeer();
  await spectatorViewerPeer.setRemoteDescription(data.description);
  await flushSpectatorIce(spectatorViewerPeer, spectatorViewerIceQueue);
  const answer = await spectatorViewerPeer.createAnswer();
@@ -1529,7 +1514,7 @@
  description: spectatorViewerPeer.localDescription
  });
  } catch (error) {
- setSpectatorViewerStatus(`Could not accept direct stream: ${error.message}`, 'warn');
+ setSpectatorViewerStatus(`Could not accept Turnix relay stream: ${error.message}`, 'warn');
  }
  return;
  }
@@ -1596,7 +1581,15 @@
  spectatorViewerIceQueue = [];
  spectatorViewerRoute = 'Checking...';
  stopSpectatorViewerStatsLoop();
- const pc = await createSpectatorPeer();
+ let pc;
+ try {
+ pc = await createSpectatorPeer();
+ } catch (error) {
+ spectatorViewerRoute = 'Not connected';
+ spectatorWatchButton.disabled = false;
+ setSpectatorViewerStatus(`Could not connect to Turnix relay: ${error.message}`, 'warn');
+ return;
+ }
  spectatorViewerPeer = pc;
 
  pc.addEventListener('track', (event) => {
@@ -1625,7 +1618,7 @@
  } else if (pc.connectionState === 'failed') {
  spectatorViewerRoute = 'Connection failed';
  stopSpectatorViewerStatsLoop();
- setSpectatorViewerStatus('Connection failed (direct and ExpressTURN relay unreachable).', 'warn');
+ setSpectatorViewerStatus('Connection failed (Turnix relay unreachable).', 'warn');
  } else if (pc.connectionState === 'disconnected') {
  spectatorViewerRoute = 'Connection interrupted';
  stopSpectatorViewerStatsLoop();
@@ -1656,7 +1649,7 @@
  spectatorViewerId = data.viewerId;
  spectatorStopWatchingButton.hidden = false;
  spectatorWatchButton.disabled = false;
- setSpectatorViewerStatus('Joined spectator room · establishing direct connection...');
+ setSpectatorViewerStatus('Joined spectator room · establishing Turnix relay connection...');
  pollSpectatorViewer();
  } catch (error) {
  pc.close();
