@@ -2408,7 +2408,7 @@
  <div class="row">
  <button id="spectator-start" class="secondary" type="button">Start Spectator Stream</button>
  <select id="spectator-quality" aria-label="Spectator stream quality">
- <option value="crisp60" selected>60 FPS · Crisp</option>
+ <option value="crisp60" selected>60 FPS · Native Res</option>
  <option value="smooth30">30 FPS · Balanced</option>
  <option value="saver15">15 FPS · Data Saver</option>
  </select>
@@ -2427,7 +2427,7 @@
  </div>
  <video id="spectator-video" playsinline autoplay muted controls hidden></video>
  <div id="spectator-viewer-status" class="spectator-status" role="status" aria-live="polite">
- Video is peer-to-peer. The Worker only exchanges connection messages; TURN relay is disabled.
+ Video is peer-to-peer with an ExpressTURN relay fallback when direct connection fails. The Worker only exchanges connection messages.
  </div>
  </div>
  </div>
@@ -3283,17 +3283,18 @@
  return rtcIceReady;
  }
 
- // Reports how the peers are really connected (relay vs direct) from ICE stats.
- async function reportRtcRoute() {
- const pc = rtcPeerConnection;
- if (!pc) return;
- let route = 'unknown';
+ // Reads the selected ICE candidate pair from getStats().
+ // Retries briefly because stats can lag behind connectionstatechange.
+ async function detectIceRoute(pc, attempts = 5) {
+ for (let attempt = 0; attempt < attempts; attempt++) {
+ if (!pc || pc.connectionState === 'failed' || pc.connectionState === 'closed') return 'unknown';
  try {
  const stats = await pc.getStats();
  let pair = null;
  stats.forEach((r) => {
  if (r.type === 'transport' && r.selectedCandidatePairId) {
- pair = stats.get(r.selectedCandidatePairId);
+ const selected = stats.get(r.selectedCandidatePairId);
+ if (selected) pair = selected;
  }
  });
  if (!pair) {
@@ -3301,18 +3302,47 @@
  if (r.type === 'candidate-pair' && (r.selected || (r.nominated && r.state === 'succeeded'))) pair = r;
  });
  }
- const local = pair && stats.get(pair.localCandidateId);
- if (local?.candidateType) route = local.candidateType;
+ if (pair) {
+ const local = stats.get(pair.localCandidateId);
+ const remote = stats.get(pair.remoteCandidateId);
+ const localType = local?.candidateType || '';
+ const remoteType = remote?.candidateType || '';
+ if (localType === 'relay' || remoteType === 'relay') return 'relay';
+ if (localType || remoteType) return localType || remoteType;
+ }
  } catch {}
+ if (attempt < attempts - 1) await new Promise((resolve) => setTimeout(resolve, 150));
+ }
+ return 'unknown';
+ }
+
+ function formatIceRoute(route, relayProvider) {
+ if (route === 'relay') return `${relayProvider} relay`;
+ if (route === 'host') return 'direct (host)';
+ if (route === 'srflx') return 'direct (STUN)';
+ if (route === 'prflx') return 'direct (peer reflexive)';
+ if (route === 'checking') return 'checking route...';
+ return 'route unknown';
+ }
+
+ function formatIceRouteStatus(route, relayProvider) {
+ if (route === 'relay') return `Connected via ${relayProvider} relay.`;
+ if (route === 'host') return 'Connected directly (host).';
+ if (route === 'srflx') return 'Connected directly (STUN).';
+ if (route === 'prflx') return 'Connected directly (peer reflexive).';
+ return 'Connected (route unknown).';
+ }
+
+ // Reports how the peers are really connected (Turnix relay vs direct).
+ async function reportRtcRoute() {
+ const pc = rtcPeerConnection;
+ if (!pc) return;
+ rtcLastRoute = 'Checking...';
+ const route = await detectIceRoute(pc);
  if (pc !== rtcPeerConnection || !isRtcChatOpen()) return;
- rtcLastRoute = route === 'relay' ? 'TURN relay' : route === 'unknown' ? 'Unknown route' : `${route} (direct)`;
- const label = route === 'relay'
- ? 'Connected via TURN relay.'
- : route === 'unknown'
- ? 'Connected (route unknown).'
- : `Connected (${route}, not relayed).`;
- setRtcStatus(label, true);
- addDiagnosticsLog(`RTC route: ${route}`);
+ rtcLastRoute = formatIceRoute(route, 'Turnix');
+ setRtcStatus(formatIceRouteStatus(route, 'Turnix'), true);
+ addDiagnosticsLog(`RTC route: ${rtcLastRoute}`);
  }
 
  function setupRtcPeerConnection() {
@@ -3336,13 +3366,15 @@
  announceRtcGbaReady();
  updateRtcLink();
  } else if (rtcPeerConnection.connectionState === 'disconnected') {
+ rtcLastRoute = 'Not connected';
  setRtcStatus('Peer connection interrupted.');
  resetHotseatState();
  setRtcComposerEnabled(false);
  rtcPeerRomId = null;
  updateRtcLink();
  } else if (rtcPeerConnection.connectionState === 'failed') {
- setRtcStatus('Connection failed (TURN relay unreachable?).');
+ rtcLastRoute = 'Connection failed';
+ setRtcStatus('Connection failed (Turnix relay unreachable?).');
  resetHotseatState();
  setRtcComposerEnabled(false);
  rtcPeerRomId = null;
@@ -4449,10 +4481,14 @@
  ['RTC peer connection', rtcPeerState],
  ['RTC chat data channel', chatState],
  ['RTC selected route', rtcLastRoute],
+ ['Spectator TURN provider', rtcHealth.data?.spectatorTurnProvider || 'ExpressTURN'],
+ ['Spectator TURN credentials configured', rtcHealth.data ? yesNo(rtcHealth.data.spectatorTurnConfigured) : 'Not checked'],
  ['Spectator host signaling', spectatorHostState],
  ['Spectator viewer signaling', spectatorViewerState],
+ ['Spectator host routes', summarizeSpectatorHostRoute().replace(/^ · /, '') || 'None'],
  ['Spectator viewer peer', spectatorViewerPeer?.connectionState || 'Not connected'],
- ['Spectator transport', 'Direct WebRTC (STUN only; no TURN relay)']
+ ['Spectator viewer route', spectatorViewerRoute],
+ ['Spectator transport config', 'Direct WebRTC (STUN + ExpressTURN relay fallback)']
  ];
 
  setDiagnosticRows('diagnostics-runtime', report);
@@ -5000,7 +5036,7 @@
  bodyObserver.observe(document.body, { childList: true, subtree: true });
 
  const OFFLINE_ROM_CACHE = 'gbaemu-roms-v1';
- const OFFLINE_APP_CACHE = 'gbaemu-v7';
+ const OFFLINE_APP_CACHE = 'gbaemu-v9';
 
  async function readCachedRomBlob(romUrl) {
  if (!('caches' in window)) return null;
@@ -6676,11 +6712,50 @@
  }
  
 // Spectator streaming is deliberately separate from link-cable/chat RTC.
- // It uses STUN only (no TURN) and short-lived HTTP polling instead of WebSockets,
- // so Durable Objects never stay open during streams and video runs 100% peer-to-peer.
+ // It uses ExpressTURN as a relay fallback (STUN first, TURN when direct P2P fails)
+ // and short-lived HTTP polling instead of WebSockets, so Durable Objects never
+ // stay open during streams. Chat/link/hot-seat keep using the existing /api/turn config.
  const SPECTATOR_STUN_SERVERS = [
  { urls: 'stun:stun.l.google.com:19302' }
  ];
+ // ExpressTURN credentials are provided by the RTC Worker (/api/spectator/turn)
+ // from Cloudflare secrets EXPRESSTURN_USERNAME / EXPRESSTURN_PASSWORD.
+ var spectatorTurnCache = { servers: null, fetchedAt: 0, pending: null };
+ async function loadSpectatorTurnServers() {
+ if (spectatorTurnCache.servers && Date.now() - spectatorTurnCache.fetchedAt < 5 * 60 * 1000) {
+ return spectatorTurnCache.servers;
+ }
+ if (spectatorTurnCache.pending) return spectatorTurnCache.pending;
+ spectatorTurnCache.pending = (async () => {
+ try {
+ const res = await fetch(`${RTC_WORKER_URL}/api/spectator/turn`, { method: 'POST' });
+ if (!res.ok) throw new Error(`HTTP ${res.status}`);
+ const data = await res.json();
+ const list = Array.isArray(data.iceServers) ? data.iceServers : [data.iceServers];
+ const turn = list.filter(Boolean).map((s) => ({
+ ...s,
+ urls: [].concat(s.urls).filter((u) => /^turns?:/i.test(u))
+ })).filter((s) => s.urls.length && s.username && s.credential);
+ if (!turn.length) throw new Error('No ExpressTURN server returned');
+ spectatorTurnCache.servers = turn;
+ spectatorTurnCache.fetchedAt = Date.now();
+ return turn;
+ } finally {
+ spectatorTurnCache.pending = null;
+ }
+ })();
+ return spectatorTurnCache.pending;
+ }
+ async function getSpectatorIceServers() {
+ const servers = [...SPECTATOR_STUN_SERVERS];
+ try {
+ const turn = await loadSpectatorTurnServers();
+ servers.push(...turn);
+ } catch (error) {
+ console.warn('Spectator ExpressTURN unavailable; using STUN only:', error);
+ }
+ return servers;
+ }
  const spectatorStartButton = document.getElementById('spectator-start');
  const spectatorQualitySelect = document.getElementById('spectator-quality');
  const spectatorStopButton = document.getElementById('spectator-stop');
@@ -6707,9 +6782,10 @@
  let spectatorViewerPollTimer = null;
  let spectatorViewerPeer = null;
  let spectatorViewerIceQueue = [];
+ let spectatorViewerRoute = 'Not connected';
 
  const SPECTATOR_QUALITY_PRESETS = {
- crisp60: { fps: 60, scale: 3, maxBitrate: 3_500_000, label: '60 FPS · Crisp' },
+ crisp60: { fps: 60, scale: 1, maxBitrate: 1_200_000, label: '60 FPS · Native Res' },
  smooth30: { fps: 30, scale: 2, maxBitrate: 1_800_000, label: '30 FPS · Balanced' },
  saver15: { fps: 15, scale: 1, maxBitrate: 750_000, label: '15 FPS · Data Saver' }
  };
@@ -6805,10 +6881,47 @@
  addDiagnosticsLog(`Spectator viewer: ${message}`);
  }
 
- function createSpectatorPeer() {
- // No TURN URLs or relay credentials are configured here.
+ function formatSpectatorRouteStatus(route) {
+ if (route === 'relay') return 'Connected via ExpressTURN relay · watching live gameplay';
+ if (route === 'host') return 'Connected directly (host) · watching live gameplay';
+ if (route === 'srflx') return 'Connected directly (STUN) · watching live gameplay';
+ if (route === 'prflx') return 'Connected directly (peer reflexive) · watching live gameplay';
+ if (route === 'checking') return 'Connected · checking route...';
+ return 'Connected (route unknown) · watching live gameplay';
+ }
+
+ function summarizeSpectatorHostRoute() {
+ const connected = [...spectatorHostPeers.values()].filter((entry) => entry.pc.connectionState === 'connected');
+ if (!connected.length) return '';
+ let relay = 0;
+ let direct = 0;
+ let checking = 0;
+ let unknown = 0;
+ for (const entry of connected) {
+ if (entry.route === 'relay') relay++;
+ else if (entry.route === 'host' || entry.route === 'srflx' || entry.route === 'prflx') direct++;
+ else if (!entry.route || entry.route === 'checking') checking++;
+ else unknown++;
+ }
+ const parts = [];
+ if (relay) parts.push(`${relay} via ExpressTURN`);
+ if (direct) parts.push(`${direct} direct`);
+ if (checking) parts.push(`${checking} checking route`);
+ if (unknown) parts.push(`${unknown} route unknown`);
+ return parts.length ? ` · ${parts.join(', ')}` : '';
+ }
+
+ async function reportSpectatorViewerRoute(pc) {
+ const route = await detectIceRoute(pc);
+ if (pc !== spectatorViewerPeer || pc.connectionState !== 'connected') return;
+ spectatorViewerRoute = route;
+ setSpectatorViewerStatus(formatSpectatorRouteStatus(route));
+ addDiagnosticsLog(`Spectator viewer route: ${formatIceRoute(route, 'ExpressTURN')}`);
+ }
+
+ async function createSpectatorPeer() {
  return new RTCPeerConnection({
- iceServers: SPECTATOR_STUN_SERVERS,
+ iceServers: await getSpectatorIceServers(),
  iceTransportPolicy: 'all'
  });
  }
@@ -6832,12 +6945,21 @@
  });
  }
 
+ async function reportSpectatorHostPeerRoute(viewerId, peerState) {
+ const pc = peerState.pc;
+ const route = await detectIceRoute(pc);
+ if (spectatorHostPeers.get(viewerId) !== peerState || pc.connectionState !== 'connected') return;
+ peerState.route = route;
+ addDiagnosticsLog(`Spectator host viewer ${viewerId} route: ${formatIceRoute(route, 'ExpressTURN')}`);
+ setSpectatorHostStatus(`Streaming · ${spectatorHostPeers.size} viewer(s)${summarizeSpectatorHostRoute()}`);
+ }
+
  async function createSpectatorHostPeer(viewerId) {
  if (!spectatorCaptureStream || !spectatorHostCodeValue) return;
  if (spectatorHostPeers.has(viewerId)) return;
 
- const pc = createSpectatorPeer();
- const peerState = { pc, iceQueue: [] };
+ const pc = await createSpectatorPeer();
+ const peerState = { pc, iceQueue: [], route: 'checking' };
  spectatorHostPeers.set(viewerId, peerState);
 
  for (const track of spectatorCaptureStream.getVideoTracks()) {
@@ -6859,9 +6981,12 @@
 
  pc.addEventListener('connectionstatechange', () => {
  if (pc.connectionState === 'connected') {
- setSpectatorHostStatus(`Streaming · ${spectatorHostPeers.size} viewer connection(s)`);
+ peerState.route = 'checking';
+ setSpectatorHostStatus(`Streaming · ${spectatorHostPeers.size} viewer(s)${summarizeSpectatorHostRoute()}`);
+ reportSpectatorHostPeerRoute(viewerId, peerState);
  } else if (pc.connectionState === 'failed') {
- setSpectatorHostStatus('A viewer could not connect directly (TURN is disabled).');
+ peerState.route = 'failed';
+ setSpectatorHostStatus('A viewer could not connect (direct and ExpressTURN relay failed).');
  }
  });
 
@@ -6891,11 +7016,11 @@
  const entry = spectatorHostPeers.get(data.viewerId);
  if (entry) entry.pc.close();
  spectatorHostPeers.delete(data.viewerId);
- setSpectatorHostStatus(`Streaming · ${spectatorHostPeers.size} viewer connection(s)`);
+ setSpectatorHostStatus(`Streaming · ${spectatorHostPeers.size} viewer(s)${summarizeSpectatorHostRoute()}`);
  return;
  }
  if (data.type === 'spectator-count') {
- setSpectatorHostStatus(`Streaming · ${data.viewerCount || 0} viewer(s)`);
+ setSpectatorHostStatus(`Streaming · ${data.viewerCount || 0} viewer(s)${summarizeSpectatorHostRoute()}`);
  return;
  }
  if (data.type === 'answer') {
@@ -7022,7 +7147,7 @@
 
  async function handleSpectatorViewerMessage(data) {
  if (data.type === 'offer') {
- if (!spectatorViewerPeer) spectatorViewerPeer = createSpectatorPeer();
+ if (!spectatorViewerPeer) spectatorViewerPeer = await createSpectatorPeer();
  try {
  await spectatorViewerPeer.setRemoteDescription(data.description);
  await flushSpectatorIce(spectatorViewerPeer, spectatorViewerIceQueue);
@@ -7100,7 +7225,8 @@
 
  spectatorWatchButton.disabled = true;
  spectatorViewerIceQueue = [];
- const pc = createSpectatorPeer();
+ spectatorViewerRoute = 'Checking...';
+ const pc = await createSpectatorPeer();
  spectatorViewerPeer = pc;
 
  pc.addEventListener('track', (event) => {
@@ -7111,7 +7237,9 @@
  spectatorVideo.srcObject = stream;
  spectatorVideo.hidden = false;
  spectatorVideo.play().catch(() => {});
- setSpectatorViewerStatus('Connected directly · watching live gameplay');
+ if (spectatorViewerPeer === pc && (spectatorViewerRoute === 'Checking...' || spectatorViewerRoute === 'Not connected')) {
+ setSpectatorViewerStatus(formatSpectatorRouteStatus('checking'));
+ }
  });
 
  pc.addEventListener('connectionstatechange', () => {
@@ -7120,10 +7248,14 @@
  clearTimeout(spectatorViewerPollTimer);
  spectatorViewerPollTimer = null;
  }
- setSpectatorViewerStatus('Connected directly · watching live gameplay');
+ spectatorViewerRoute = 'Checking...';
+ setSpectatorViewerStatus(formatSpectatorRouteStatus('checking'));
+ reportSpectatorViewerRoute(pc);
  } else if (pc.connectionState === 'failed') {
- setSpectatorViewerStatus('Direct connection failed. This stream does not use TURN relays.');
+ spectatorViewerRoute = 'Connection failed';
+ setSpectatorViewerStatus('Connection failed (direct and ExpressTURN relay unreachable).');
  } else if (pc.connectionState === 'disconnected') {
+ spectatorViewerRoute = 'Connection interrupted';
  setSpectatorViewerStatus('Connection interrupted. Waiting for recovery...');
  }
  });
@@ -7156,6 +7288,7 @@
  } catch (error) {
  pc.close();
  spectatorViewerPeer = null;
+ spectatorViewerRoute = 'Not connected';
  spectatorWatchButton.disabled = false;
  setSpectatorViewerStatus(`Could not connect to spectator signaling: ${error.message}`);
  }
@@ -7166,6 +7299,7 @@
  const viewerId = spectatorViewerId;
  spectatorViewerCodeValue = null;
  spectatorViewerId = null;
+ spectatorViewerRoute = 'Not connected';
  if (spectatorViewerPollTimer !== null) {
  clearTimeout(spectatorViewerPollTimer);
  spectatorViewerPollTimer = null;

@@ -1,444 +1,452 @@
-// RTC signaling + TURN credentials worker (Cloudflare Workers + Durable Objects)
-//
-// Existing link-cable/chat routes remain unchanged:
-//   POST /api/rooms
-//   GET  /api/rooms/:code?role=host|join
-//   POST /api/turn
-//
-// Direct spectator streaming routes:
-//   POST /api/spectator/rooms
-//   GET  /api/spectator/rooms/:code?role=host|viewer
-//
-// Spectator signaling uses this Worker only for small SDP/ICE messages.
-// Video is sent peer-to-peer by WebRTC. Spectator PCs use STUN only (no TURN).
-//
-// Secret: TURNIX_API_TOKEN (Turnix credentials API)
-// Durable Object binding: ROOMS (class Room)
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
+const TURNIX_ICE_URL = 'https://turnix.io/api/v1/credentials/ice';
+const TURNIX_EU_REGION = 'eu-central';
+const EXPRESSTURN_URLS = [
+  'turn:free.expressturn.com:3478?transport=udp',
+  'turn:free.expressturn.com:3478?transport=tcp',
+];
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-const CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
-const ROOM_IDLE_MS = 30 * 60 * 1000;
-const MAX_SPECTATORS = 8;
-const ALLOWED_ORIGIN = "*";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-  "Access-Control-Max-Age": "86400"
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
 
-function json(body, status = 200) {
-  return new Response(JSON.stringify(body), {
+function jsonResponse(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json", ...corsHeaders }
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...CORS_HEADERS,
+      ...extraHeaders,
+    },
   });
 }
 
-function randomCode() {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  let code = "";
-  for (const byte of bytes) code += CODE_ALPHABET[byte % CODE_ALPHABET.length];
+function generateRoomCode() {
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  let code = '';
+  for (let i = 0; i < 6; i++) {
+    code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  }
   return code;
 }
 
-async function createRoom(env, spectator = false) {
-  if (!env.ROOMS) throw new Error("Missing Durable Object binding: ROOMS");
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const code = randomCode();
-    const idName = spectator ? `spectator-${code}` : code;
-    const stub = env.ROOMS.get(env.ROOMS.idFromName(idName));
-    const path = spectator ? "/spectator/init" : "/init";
-    const res = await stub.fetch(`https://room${path}`, { method: "POST" });
-    if (res.status === 200) return code;
-    if (res.status !== 409) break;
-  }
-  return null;
+function randomToken(bytesLen = 16) {
+  const bytes = new Uint8Array(bytesLen);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function turnCredentials(env, request) {
+async function handleTurnRequest(request, env) {
   if (!env.TURNIX_API_TOKEN) {
-    return json({ error: "TURN is not configured" }, 500);
+    return jsonResponse({ error: 'TURNIX_API_TOKEN is not configured' }, 500);
   }
+
+  const region = env.TURNIX_REGION || TURNIX_EU_REGION;
+  const clientIp =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    '';
 
   const headers = {
-    "Authorization": `Bearer ${env.TURNIX_API_TOKEN}`,
-    "Content-Type": "application/json"
+    Authorization: `Bearer ${env.TURNIX_API_TOKEN}`,
+    'Content-Type': 'application/json',
   };
-  const clientIp = request.headers.get("CF-Connecting-IP");
-  if (clientIp) headers["X-TURN-CLIENT-IP"] = clientIp;
+  if (clientIp) {
+    headers['X-TURN-CLIENT-IP'] = clientIp;
+  }
 
-  const response = await fetch("https://turnix.io/api/v1/credentials/ice", {
-    method: "POST",
+  const turnRes = await fetch(TURNIX_ICE_URL, {
+    method: 'POST',
     headers,
-    body: JSON.stringify({ ttl: 3600 })
+    body: JSON.stringify({
+      ttl: 3600,
+      fixed_region: region,
+      preferred_region: region,
+    }),
   });
-  if (!response.ok) {
-    return json({ error: "Could not get Turnix credentials" }, 502);
+
+  const rawText = await turnRes.text();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    parsed = null;
   }
-  const data = await response.json();
-  if (!Array.isArray(data.iceServers) || data.iceServers.length === 0) {
-    return json({ error: "Turnix returned no ICE servers" }, 502);
+
+  if (!turnRes.ok || !parsed?.iceServers) {
+    return jsonResponse(
+      {
+        error: parsed?.error || parsed?.message || `Turnix API error (HTTP ${turnRes.status})`,
+      },
+      502
+    );
   }
-  return json({ iceServers: data.iceServers });
+
+  return jsonResponse({
+    region,
+    iceServers: parsed.iceServers,
+    expiresAt: parsed.expiresAt ?? null,
+  });
 }
 
-const worker_default = {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders });
-    }
-
-    if (url.pathname === "/api/turn" && request.method === "POST") {
-      try {
-        return await turnCredentials(env, request);
-      } catch {
-        return json({ error: "Could not get TURN credentials" }, 502);
-      }
-    }
-
-    if (url.pathname === "/api/rooms" && request.method === "POST") {
-      try {
-        const code = await createRoom(env, false);
-        if (!code) return json({ error: "Could not create room" }, 500);
-        return json({ code });
-      } catch (error) {
-        return json({ error: error?.message || "Could not create room" }, 500);
-      }
-    }
-
-    if (url.pathname === "/api/spectator/rooms" && request.method === "POST") {
-      try {
-        const code = await createRoom(env, true);
-        if (!code) return json({ error: "Could not create spectator room" }, 500);
-        return json({ code });
-      } catch (error) {
-        return json({ error: error?.message || "Could not create spectator room" }, 500);
-      }
-    }
-
-    const spectatorMatch = url.pathname.match(/^\/api\/spectator\/rooms\/([A-Za-z0-9]{6})$/);
-    if (spectatorMatch) {
-      const code = spectatorMatch[1].toUpperCase();
-      if (!CODE_PATTERN.test(code)) return json({ error: "Invalid spectator code" }, 400);
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-        return json({ error: "Expected a WebSocket upgrade" }, 426);
-      }
-      const role = url.searchParams.get("role");
-      if (role !== "host" && role !== "viewer") {
-        return json({ error: "Invalid spectator role" }, 400);
-      }
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(`spectator-${code}`));
-      return stub.fetch(request);
-    }
-
-    const match = url.pathname.match(/^\/api\/rooms\/([A-Za-z0-9]{6})$/);
-    if (match) {
-      const code = match[1].toUpperCase();
-      if (!CODE_PATTERN.test(code)) return json({ error: "Invalid room code" }, 400);
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-        return json({ error: "Expected a WebSocket upgrade" }, 426);
-      }
-      const role = url.searchParams.get("role");
-      if (role !== "host" && role !== "join") {
-        return json({ error: "Invalid role" }, 400);
-      }
-      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
-      return stub.fetch(request);
-    }
-
-    if ((url.pathname === "/" || url.pathname === "/health") && request.method === "GET") {
-      return json({
-        ok: true,
-        service: "GBA Emulator RTC Worker",
-        turnProvider: "Turnix",
-        turnConfigured: Boolean(env.TURNIX_API_TOKEN),
-        features: {
-          roomSignaling: true,
-          turnCredentials: true,
-          spectatorSignaling: true,
-          spectatorVideo: "direct-webrtc-p2p-only",
-          spectatorTurnRelay: false
-        },
-        spectator: "signaling only; video is direct peer-to-peer; TURN is disabled for spectators",
-        timestamp: new Date().toISOString()
-      });
-    }
-
-    return json({ error: "Not found" }, 404);
+function handleSpectatorTurnRequest(env) {
+  const username = env.EXPRESSTURN_USERNAME;
+  const password = env.EXPRESSTURN_PASSWORD;
+  if (!username || !password) {
+    return jsonResponse(
+      { error: 'EXPRESSTURN_USERNAME / EXPRESSTURN_PASSWORD is not configured' },
+      500
+    );
   }
-};
 
-class Room {
+  return jsonResponse({
+    provider: 'expressturn',
+    iceServers: [
+      {
+        urls: EXPRESSTURN_URLS,
+        username,
+        credential: password,
+      },
+    ],
+  });
+}
+
+export class RoomDurableObject {
   constructor(state, env) {
     this.state = state;
     this.env = env;
+
+    // WebRTC signaling sockets
+    this.hostSocket = null;
+    this.joinSocket = null;
+
+    // Spectator state (HTTP polling)
+    this.spectatorActive = false;
+    this.spectatorHostToken = null;
+    this.spectatorHostQueue = [];
+    this.spectatorViewers = new Map(); // viewerId -> { queue: [] }
+  }
+
+  sendSocket(ws, payload) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {}
+  }
+
+  pushHostSpectatorMsg(msg) {
+    this.spectatorHostQueue.push(msg);
+  }
+
+  pushViewerSpectatorMsg(viewerId, msg) {
+    const viewer = this.spectatorViewers.get(viewerId);
+    if (viewer) viewer.queue.push(msg);
   }
 
   async fetch(request) {
     const url = new URL(request.url);
+    const path = url.pathname;
 
-    if (url.pathname === "/init") {
-      if (await this.state.storage.get("created")) {
-        return new Response("exists", { status: 409 });
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // --- WebSocket Signaling for Room Chat / Hot-Seat / Link Cable ---
+    if (path.endsWith('/ws')) {
+      if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
+        return new Response('Expected WebSocket', { status: 426, headers: CORS_HEADERS });
       }
-      await this.state.storage.put("created", true);
-      await this.state.storage.put("roomType", "normal");
-      await this.state.storage.setAlarm(Date.now() + ROOM_IDLE_MS);
-      return new Response("ok");
-    }
 
-    if (url.pathname === "/spectator/init") {
-      if (await this.state.storage.get("created")) {
-        return new Response("exists", { status: 409 });
+      const role = url.searchParams.get('role');
+      if (role !== 'host' && role !== 'join') {
+        return new Response('Invalid role', { status: 400, headers: CORS_HEADERS });
       }
-      await this.state.storage.put("created", true);
-      await this.state.storage.put("roomType", "spectator");
-      await this.state.storage.setAlarm(Date.now() + ROOM_IDLE_MS);
-      return new Response("ok");
-    }
 
-    if (!(await this.state.storage.get("created"))) {
-      return new Response("Room not found", { status: 404 });
-    }
+      if (role === 'host' && this.hostSocket) {
+        return new Response('Host already connected', { status: 409, headers: CORS_HEADERS });
+      }
+      if (role === 'join' && this.joinSocket) {
+        return new Response('Room already has a peer', { status: 409, headers: CORS_HEADERS });
+      }
 
-    if (url.pathname.startsWith("/api/spectator/")) {
-      return this.acceptSpectatorSocket(request, url);
-    }
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
 
-    return this.acceptNormalSocket(request, url);
-  }
-
-  acceptNormalSocket(request, url) {
-    const role = url.searchParams.get("role");
-    if (role !== "host" && role !== "join") {
-      return new Response("Invalid role", { status: 400 });
-    }
-    if (this.state.getWebSockets(role).length > 0) {
-      return new Response(role === "host" ? "Room already has a host" : "Room is full", { status: 409 });
-    }
-
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    this.state.acceptWebSocket(server, [role]);
-    server.serializeAttachment({ mode: "normal", role });
-
-    if (role === "host") {
-      this.safeSend(server, { type: "waiting" });
-    } else {
-      const hosts = this.state.getWebSockets("host");
-      if (!hosts.length) {
-        this.safeSend(server, { type: "error", error: "Other player is not connected yet" });
+      if (role === 'host') {
+        this.hostSocket = server;
+        this.sendSocket(server, { type: 'waiting' });
+        if (this.joinSocket) {
+          this.sendSocket(server, { type: 'peer-joined' });
+        }
       } else {
-        this.safeSend(server, { type: "joined" });
-        for (const host of hosts) this.safeSend(host, { type: "peer-joined" });
+        this.joinSocket = server;
+        this.sendSocket(server, { type: 'joined' });
+        if (this.hostSocket) {
+          this.sendSocket(this.hostSocket, { type: 'peer-joined' });
+        }
       }
+
+      server.addEventListener('message', (event) => {
+        let data;
+        try {
+          data = JSON.parse(event.data);
+        } catch {
+          return;
+        }
+        if (data?.type === 'leave') {
+          server.close(1000, 'Left room');
+          return;
+        }
+        const peer = role === 'host' ? this.joinSocket : this.hostSocket;
+        this.sendSocket(peer, data);
+      });
+
+      const onClose = () => {
+        if (role === 'host' && this.hostSocket === server) {
+          this.hostSocket = null;
+          this.sendSocket(this.joinSocket, { type: 'peer-left' });
+        } else if (role === 'join' && this.joinSocket === server) {
+          this.joinSocket = null;
+          this.sendSocket(this.hostSocket, { type: 'peer-left' });
+        }
+      };
+
+      server.addEventListener('close', onClose);
+      server.addEventListener('error', onClose);
+
+      return new Response(null, { status: 101, webSocket: client });
     }
 
-    this.touchRoom();
-    return new Response(null, { status: 101, webSocket: client });
-  }
-
-  acceptSpectatorSocket(request, url) {
-    const role = url.searchParams.get("role");
-    if (role !== "host" && role !== "viewer") {
-      return new Response("Invalid spectator role", { status: 400 });
+    // --- Spectator HTTP Polling Endpoints ---
+    if (path.endsWith('/spectator/create') && request.method === 'POST') {
+      this.spectatorActive = true;
+      this.spectatorHostToken = randomToken(16);
+      this.spectatorHostQueue = [];
+      this.spectatorViewers.clear();
+      return jsonResponse({
+        ok: true,
+        hostToken: this.spectatorHostToken,
+      });
     }
 
-    if (role === "host" && this.state.getWebSockets("spectator-host").length > 0) {
-      return new Response("Spectator stream already has a host", { status: 409 });
+    if (path.endsWith('/spectator/join') && request.method === 'POST') {
+      if (!this.spectatorActive) {
+        return jsonResponse({ error: 'Spectator stream is not live' }, 404);
+      }
+      const viewerId = randomToken(8);
+      this.spectatorViewers.set(viewerId, { queue: [] });
+      this.pushHostSpectatorMsg({
+        type: 'spectator-viewer-joined',
+        viewerId,
+      });
+      this.pushHostSpectatorMsg({
+        type: 'spectator-count',
+        viewerCount: this.spectatorViewers.size,
+      });
+      return jsonResponse({ viewerId });
     }
-    if (role === "viewer" && this.state.getWebSockets("spectator-viewer").length >= MAX_SPECTATORS) {
-      return new Response(`Spectator room is full (maximum ${MAX_SPECTATORS})`, { status: 409 });
+
+    if (path.endsWith('/spectator/signal') && request.method === 'POST') {
+      if (!this.spectatorActive) {
+        return jsonResponse({ error: 'Spectator stream is not live' }, 404);
+      }
+      let payload;
+      try {
+        payload = await request.json();
+      } catch {
+        return jsonResponse({ error: 'Invalid JSON' }, 400);
+      }
+
+      if (payload?.role === 'host') {
+        if (!payload.token || payload.token !== this.spectatorHostToken) {
+          return jsonResponse({ error: 'Unauthorized host token' }, 403);
+        }
+        if (!payload.to || !this.spectatorViewers.has(payload.to)) {
+          return jsonResponse({ error: 'Unknown viewerId' }, 404);
+        }
+        this.pushViewerSpectatorMsg(payload.to, {
+          type: payload.type,
+          description: payload.description,
+          candidate: payload.candidate,
+        });
+        return jsonResponse({ ok: true });
+      }
+
+      if (payload?.role === 'viewer') {
+        if (!payload.viewerId || !this.spectatorViewers.has(payload.viewerId)) {
+          return jsonResponse({ error: 'Unknown viewerId' }, 404);
+        }
+        this.pushHostSpectatorMsg({
+          type: payload.type,
+          viewerId: payload.viewerId,
+          description: payload.description,
+          candidate: payload.candidate,
+        });
+        return jsonResponse({ ok: true });
+      }
+
+      return jsonResponse({ error: 'Invalid signal role' }, 400);
     }
 
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    const viewerId = role === "viewer" ? crypto.randomUUID() : null;
-    const tag = role === "host" ? "spectator-host" : "spectator-viewer";
+    if (path.endsWith('/spectator/poll') && request.method === 'GET') {
+      const role = url.searchParams.get('role');
+      if (role === 'host') {
+        const token = url.searchParams.get('token');
+        if (!this.spectatorActive) {
+          return jsonResponse({ error: 'Spectator room closed' }, 404);
+        }
+        if (!token || token !== this.spectatorHostToken) {
+          return jsonResponse({ error: 'Forbidden' }, 403);
+        }
+        const messages = this.spectatorHostQueue.splice(0, this.spectatorHostQueue.length);
+        return jsonResponse({ messages });
+      }
 
-    this.state.acceptWebSocket(server, [tag]);
-    server.serializeAttachment({ mode: "spectator", role, viewerId });
+      if (role === 'viewer') {
+        const viewerId = url.searchParams.get('viewerId');
+        if (!this.spectatorActive) {
+          return jsonResponse({ error: 'Spectator room closed' }, 404);
+        }
+        const viewer = viewerId ? this.spectatorViewers.get(viewerId) : null;
+        if (!viewer) {
+          return jsonResponse({ error: 'Viewer session not found' }, 404);
+        }
+        const messages = viewer.queue.splice(0, viewer.queue.length);
+        return jsonResponse({ messages });
+      }
 
-    if (role === "host") {
-      this.safeSend(server, { type: "spectator-waiting", viewerCount: 0 });
-    } else {
-      const hosts = this.state.getWebSockets("spectator-host");
-      if (!hosts.length) {
-        this.safeSend(server, { type: "error", error: "The streamer is not online" });
-        try { server.close(4404, "Streamer is offline"); } catch {}
-      } else {
-        this.safeSend(server, { type: "spectator-ready", viewerId });
-        for (const host of hosts) {
-          this.safeSend(host, { type: "spectator-viewer-joined", viewerId });
-          this.safeSend(host, {
-            type: "spectator-count",
-            viewerCount: this.state.getWebSockets("spectator-viewer").length
+      return jsonResponse({ error: 'Invalid poll role' }, 400);
+    }
+
+    if (path.endsWith('/spectator/leave') && request.method === 'POST') {
+      let payload = {};
+      try {
+        payload = await request.json();
+      } catch {
+        payload = {};
+      }
+
+      if (payload?.role === 'host') {
+        if (payload.token && payload.token === this.spectatorHostToken) {
+          for (const viewer of this.spectatorViewers.values()) {
+            viewer.queue.push({ type: 'spectator-ended' });
+          }
+          this.spectatorActive = false;
+          this.spectatorHostToken = null;
+          this.spectatorHostQueue = [];
+        }
+        return jsonResponse({ ok: true });
+      }
+
+      if (payload?.role === 'viewer' && payload.viewerId) {
+        if (this.spectatorViewers.delete(payload.viewerId)) {
+          this.pushHostSpectatorMsg({
+            type: 'spectator-viewer-left',
+            viewerId: payload.viewerId,
+          });
+          this.pushHostSpectatorMsg({
+            type: 'spectator-count',
+            viewerCount: this.spectatorViewers.size,
           });
         }
+        return jsonResponse({ ok: true });
       }
+
+      return jsonResponse({ ok: true });
     }
 
-    this.touchRoom();
-    return new Response(null, { status: 101, webSocket: client });
-  }
-
-  async webSocketMessage(socket, message) {
-    const attachment = socket.deserializeAttachment() || {};
-    if (attachment.mode === "spectator") {
-      await this.handleSpectatorMessage(socket, attachment, message);
-      return;
-    }
-
-    const role = attachment.role;
-    if (!role) return;
-    const targetRole = role === "host" ? "join" : "host";
-
-    let data;
-    try {
-      data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message));
-    } catch {
-      return;
-    }
-    if (!data || typeof data.type !== "string") return;
-
-    if (data.type === "leave") {
-      this.notifyPeer(role, { type: "peer-left" });
-      try { socket.close(1000, "Left room"); } catch {}
-      return;
-    }
-
-    if (!["offer", "answer", "ice"].includes(data.type)) return;
-    const relay = { type: data.type, from: role };
-
-    if (data.type === "offer" || data.type === "answer") {
-      if (!data.description || typeof data.description.sdp !== "string") return;
-      relay.description = data.description;
-    } else {
-      relay.candidate = data.candidate ?? null;
-    }
-
-    const peers = this.state.getWebSockets(targetRole);
-    if (!peers.length) {
-      this.safeSend(socket, { type: "error", error: "Other player is not connected yet" });
-      return;
-    }
-    for (const peer of peers) this.safeSend(peer, relay);
-    this.touchRoom();
-  }
-
-  async handleSpectatorMessage(socket, attachment, message) {
-    const { role, viewerId } = attachment;
-    let data;
-    try {
-      data = JSON.parse(typeof message === "string" ? message : new TextDecoder().decode(message));
-    } catch {
-      return;
-    }
-    if (!data || typeof data.type !== "string") return;
-
-    if (data.type === "keepalive") {
-      await this.touchRoom();
-      return;
-    }
-
-    if (data.type === "leave") {
-      if (role === "host") {
-        for (const viewer of this.state.getWebSockets("spectator-viewer")) {
-          this.safeSend(viewer, { type: "spectator-ended" });
-          try { viewer.close(1000, "Stream ended"); } catch {}
-        }
-      } else {
-        this.notifySpectatorHost({ type: "spectator-viewer-left", viewerId });
-      }
-      try { socket.close(1000, "Left spectator room"); } catch {}
-      return;
-    }
-
-    if (!["offer", "answer", "ice"].includes(data.type)) return;
-
-    const relay = { type: data.type, from: role, viewerId: role === "viewer" ? viewerId : data.to };
-    if (data.type === "offer" || data.type === "answer") {
-      if (!data.description || typeof data.description.sdp !== "string") return;
-      relay.description = data.description;
-    } else {
-      relay.candidate = data.candidate ?? null;
-    }
-
-    if (role === "host") {
-      const targetId = typeof data.to === "string" ? data.to : "";
-      if (!targetId) return;
-      const viewer = this.state.getWebSockets("spectator-viewer")
-        .find((ws) => ws.deserializeAttachment()?.viewerId === targetId);
-      if (!viewer) {
-        this.safeSend(socket, { type: "error", error: "Spectator disconnected during setup" });
-        return;
-      }
-      this.safeSend(viewer, relay);
-    } else {
-      this.notifySpectatorHost(relay);
-    }
-    this.touchRoom();
-  }
-
-  notifySpectatorHost(data) {
-    for (const host of this.state.getWebSockets("spectator-host")) {
-      this.safeSend(host, data);
-    }
-  }
-
-  notifyPeer(fromRole, message) {
-    const targetRole = fromRole === "host" ? "join" : "host";
-    for (const peer of this.state.getWebSockets(targetRole)) this.safeSend(peer, message);
-  }
-
-  webSocketClose(socket, code, reason) {
-    const attachment = socket.deserializeAttachment() || {};
-    if (attachment.mode === "spectator") {
-      if (attachment.role === "host") {
-        for (const viewer of this.state.getWebSockets("spectator-viewer")) {
-          this.safeSend(viewer, { type: "spectator-ended" });
-          try { viewer.close(1000, "Stream ended"); } catch {}
-        }
-      } else {
-        this.notifySpectatorHost({
-          type: "spectator-viewer-left",
-          viewerId: attachment.viewerId
-        });
-        this.notifySpectatorHost({
-          type: "spectator-count",
-          viewerCount: Math.max(0, this.state.getWebSockets("spectator-viewer").length - 1)
-        });
-      }
-      try { socket.close(code === 1005 || code === 1006 ? 1000 : code, reason || "closed"); } catch {}
-      return;
-    }
-
-    const role = attachment.role;
-    if (role) this.notifyPeer(role, { type: "peer-left" });
-    try { socket.close(code === 1005 || code === 1006 ? 1000 : code, reason || "closed"); } catch {}
-  }
-
-  webSocketError(socket) {
-    this.webSocketClose(socket, 1006, "socket error");
-  }
-
-  async alarm() {
-    for (const socket of this.state.getWebSockets()) {
-      try { socket.close(4000, "Room expired"); } catch {}
-    }
-    await this.state.storage.deleteAll();
-  }
-
-  async touchRoom() {
-    await this.state.storage.setAlarm(Date.now() + ROOM_IDLE_MS);
-  }
-
-  safeSend(socket, data) {
-    try { socket.send(JSON.stringify(data)); } catch {}
+    return new Response('Not found', { status: 404, headers: CORS_HEADERS });
   }
 }
 
-export { Room, worker_default as default };
+export { RoomDurableObject as Room };
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    if (path === '/health' && request.method === 'GET') {
+      const region = env.TURNIX_REGION || TURNIX_EU_REGION;
+      return jsonResponse({
+        ok: true,
+        service: 'gbaemu-rtc-worker',
+        turnProvider: 'turnix',
+        turnRegion: region,
+        turnConfigured: Boolean(env.TURNIX_API_TOKEN),
+        spectatorTurnProvider: 'expressturn',
+        spectatorTurnConfigured: Boolean(env.EXPRESSTURN_USERNAME && env.EXPRESSTURN_PASSWORD),
+        features: {
+          roomSignaling: true,
+          spectatorSignaling: true,
+          spectatorTurnRelay: true,
+        },
+      });
+    }
+
+    // Turnix credentials for chat / hot-seat / link-cable (unchanged).
+    if (path === '/api/turn' && request.method === 'POST') {
+      return handleTurnRequest(request, env);
+    }
+
+    // ExpressTURN credentials for spectator streaming only.
+    if (path === '/api/spectator/turn' && request.method === 'POST') {
+      return handleSpectatorTurnRequest(env);
+    }
+
+    if (path === '/api/rooms' && request.method === 'POST') {
+      const code = generateRoomCode();
+      return jsonResponse({ code });
+    }
+
+    const roomWsMatch = path.match(/^\/api\/rooms\/([A-Z2-9]{6})$/i);
+    if (roomWsMatch) {
+      const code = roomWsMatch[1].toUpperCase();
+      if (!CODE_REGEX.test(code)) {
+        return jsonResponse({ error: 'Invalid room code' }, 400);
+      }
+      const id = env.ROOMS.idFromName(`room:${code}`);
+      const stub = env.ROOMS.get(id);
+      const doUrl = new URL(request.url);
+      doUrl.pathname = `/room/${code}/ws`;
+      return stub.fetch(new Request(doUrl.toString(), request));
+    }
+
+    if (path === '/api/spectator/rooms' && request.method === 'POST') {
+      const code = generateRoomCode();
+      const id = env.ROOMS.idFromName(`room:${code}`);
+      const stub = env.ROOMS.get(id);
+      const res = await stub.fetch(
+        new Request(`${url.origin}/room/${code}/spectator/create`, { method: 'POST' })
+      );
+      const data = await res.json();
+      if (!res.ok) return jsonResponse(data, res.status);
+      return jsonResponse({ code, hostToken: data.hostToken });
+    }
+
+    const specMatch = path.match(/^\/api\/spectator\/rooms\/([A-Z2-9]{6})\/(join|signal|poll|leave)$/i);
+    if (specMatch) {
+      const code = specMatch[1].toUpperCase();
+      const action = specMatch[2].toLowerCase();
+      if (!CODE_REGEX.test(code)) {
+        return jsonResponse({ error: 'Invalid spectator code' }, 400);
+      }
+      const id = env.ROOMS.idFromName(`room:${code}`);
+      const stub = env.ROOMS.get(id);
+      const doUrl = new URL(request.url);
+      doUrl.pathname = `/room/${code}/spectator/${action}`;
+      return stub.fetch(new Request(doUrl.toString(), request));
+    }
+
+    return jsonResponse({ error: 'Not found' }, 404);
+  },
+};
