@@ -175,8 +175,11 @@ pub struct WirelessAdapter {
     // order so a burst (multiple packets between two game polls) never drops an
     // earlier packet — overwriting a single slot desynced trade handshakes.
     rx: VecDeque<Vec<u8>>,
-    // A packet the game queued via CMD_SEND_DATA(W), awaiting `take_outgoing`.
-    tx: Option<Vec<u8>>,
+    // Packets queued by CMD_SEND_DATA(W), awaiting `take_outgoing`.
+    // A queue is required because the CPU can complete multiple RFU sends
+    // between host-side polling slices; a single Option silently overwrites
+    // earlier trade-protocol packets.
+    tx: VecDeque<Vec<u8>>,
     // The last data bytes sent via CMD_SEND_DATA, for "ghost sends" (a header
     // with no data words resends the last N bytes — how a host lets a client
     // take the initiative). Per the spec, capped at 4 bytes.
@@ -243,7 +246,7 @@ impl WirelessAdapter {
             broadcast: [0; 6],
             scanned: Vec::new(),
             rx: VecDeque::new(),
-            tx: None,
+            tx: VecDeque::new(),
             last_sent: Vec::new(),
             event: None,
             reverse: Vec::new(),
@@ -708,7 +711,7 @@ impl WirelessAdapter {
             CMD_RTX_WAIT => {
                 if self.is_host() || self.wifi == Wifi::Client {
                     if !self.last_sent.is_empty() {
-                        self.tx = Some(self.last_sent.clone());
+                        self.tx.push_back(self.last_sent.clone());
                     }
                     Ok(vec![])
                 } else {
@@ -776,7 +779,7 @@ impl WirelessAdapter {
                 let start = self.last_sent.len() - 4;
                 self.last_sent.drain(..start);
             }
-            self.tx = Some(bytes);
+            self.tx.push_back(bytes);
         } else {
             // GHOST SEND: a header declaring N bytes with no data words. Per the
             // spec this "resends the last N bytes (up to 4) — garbage that stays
@@ -792,7 +795,7 @@ impl WirelessAdapter {
             if have > 0 {
                 g[want - have..].copy_from_slice(&self.last_sent[self.last_sent.len() - have..]);
             }
-            self.tx = Some(g);
+            self.tx.push_back(g);
         }
     }
 
@@ -882,7 +885,7 @@ impl WirelessAdapter {
     /// Take the packet the game queued via CMD_SEND_DATA(W), if any, for the
     /// transport to relay to the peer. Take-once semantics.
     pub fn take_outgoing(&mut self) -> Option<Vec<u8>> {
-        self.tx.take()
+        self.tx.pop_front()
     }
 
     /// Add a host the transport discovered, so it appears in scan results and a
@@ -1358,6 +1361,22 @@ mod tests {
         // non-empty, so the peer still gets a tick to talk back.
         send_cmd(&mut a, CMD_SEND_DATA, &[0x0000_0001]);
         assert_eq!(a.take_outgoing(), Some(vec![0xDD]));
+    }
+
+    #[test]
+    fn multiple_outgoing_packets_are_queued_in_order() {
+        let mut a = WirelessAdapter::new();
+        run_handshake(&mut a);
+        send_cmd(&mut a, CMD_HOST_START, &[]);
+        a.host_add_client();
+
+        // Two sends can happen before the JS host gets another polling slice.
+        send_cmd(&mut a, CMD_SEND_DATA, &[0x0000_0002, 0x0000_BBAA]);
+        send_cmd(&mut a, CMD_SEND_DATA, &[0x0000_0002, 0x0000_DDCC]);
+
+        assert_eq!(a.take_outgoing(), Some(vec![0xAA, 0xBB]));
+        assert_eq!(a.take_outgoing(), Some(vec![0xCC, 0xDD]));
+        assert_eq!(a.take_outgoing(), None);
     }
 
     #[test]
