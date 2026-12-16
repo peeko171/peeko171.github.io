@@ -40,6 +40,7 @@
 //! the values are what real adapters emit.
 
 use crate::sio::{LinkTransport, MultiplayResult};
+use std::collections::VecDeque;
 
 // ---- Command IDs (GBA -> adapter), `0x9966LLCC` low byte. ----
 const CMD_HELLO: u8 = 0x10; // First command after the handshake.
@@ -170,8 +171,10 @@ pub struct WirelessAdapter {
     // Hosts the transport has discovered for us to list during a scan and to
     // resolve a CONNECT against: (devid, 6-word broadcast payload).
     scanned: Vec<(u16, [u32; 6])>,
-    // A packet received from the peer, awaiting CMD_RECV_DATA.
-    rx: Option<Vec<u8>>,
+    // Packets received from the peer, awaiting CMD_RECV_DATA. Queued in arrival
+    // order so a burst (multiple packets between two game polls) never drops an
+    // earlier packet — overwriting a single slot desynced trade handshakes.
+    rx: VecDeque<Vec<u8>>,
     // A packet the game queued via CMD_SEND_DATA(W), awaiting `take_outgoing`.
     tx: Option<Vec<u8>>,
     // The last data bytes sent via CMD_SEND_DATA, for "ghost sends" (a header
@@ -239,7 +242,7 @@ impl WirelessAdapter {
             peer_devid: 0,
             broadcast: [0; 6],
             scanned: Vec::new(),
-            rx: None,
+            rx: VecDeque::new(),
             tx: None,
             last_sent: Vec::new(),
             event: None,
@@ -328,7 +331,7 @@ impl WirelessAdapter {
             self.wait_ticks,
             self.com,
             self.event.is_some(),
-            self.rx.is_some(),
+            !self.rx.is_empty(),
         )
     }
 
@@ -716,7 +719,7 @@ impl WirelessAdapter {
             // Poll received data. First word is the per-slot byte-count header;
             // the rest are the packet's little-endian words. No packet → header 0.
             CMD_RECV_DATA => {
-                let pkt = self.rx.take();
+                let pkt = self.rx.pop_front();
                 Ok(if self.is_host() {
                     recv_response(pkt.as_deref(), true)
                 } else if self.wifi == Wifi::Client {
@@ -803,6 +806,18 @@ impl WirelessAdapter {
         }
     }
 
+    // Wait timeout in frames, widened while a peer session is active so a
+    // browser round-trip (or a brief frame burst) doesn't trip the hardware
+    // timeout and surface as "Busy" in librfu.
+    fn effective_timeout(&self) -> u32 {
+        let peer_active = self.peer_devid != 0 || self.wifi == Wifi::Client;
+        if peer_active {
+            (self.timeout as u32).saturating_mul(4)
+        } else {
+            self.timeout as u32
+        }
+    }
+
     /// Register the (single) connected client on the host side and return the
     /// device ID assigned to it. The transport calls this when a peer's connect
     /// request arrives.
@@ -851,7 +866,13 @@ impl WirelessAdapter {
     /// next CMD_RECV_DATA, and wakes a parked wait via a data-available event.
     pub fn deliver_packet(&mut self, bytes: &[u8]) {
         self.diag_deliver = self.diag_deliver.wrapping_add(1);
-        self.rx = Some(bytes.to_vec());
+        // Preserve ordering: queue behind any unread packet instead of
+        // overwriting it. Cap the backlog so a stalled game can't grow memory
+        // without bound (oldest drop).
+        if self.rx.len() >= 64 {
+            self.rx.pop_front();
+        }
+        self.rx.push_back(bytes.to_vec());
         // Every delivery (including an empty heartbeat) raises a data-available
         // event so the peer's parked WAIT wakes this frame and the session keeps
         // advancing instead of timing out and giving up.
@@ -867,7 +888,11 @@ impl WirelessAdapter {
     /// Add a host the transport discovered, so it appears in scan results and a
     /// CONNECT to its device ID succeeds.
     pub fn add_scanned_host(&mut self, devid: u16, data: [u32; 6]) {
-        if !self.scanned.iter().any(|&(id, _)| id == devid) {
+        if let Some(idx) = self.scanned.iter().position(|&(id, _)| id == devid) {
+            // Refresh the payload in place: the host keeps a stable device ID
+            // while its broadcast data updates (e.g. Trading Board listings).
+            self.scanned[idx].1 = data;
+        } else {
             self.scanned.push((devid, data));
         }
     }
@@ -978,7 +1003,7 @@ impl LinkTransport for WirelessAdapter {
         self.com == Com::WaitEvent
             && (self.event.is_some()
                 || !self.reverse.is_empty()
-                || (self.timeout != 0 && self.wait_ticks >= self.timeout as u32))
+                || (self.timeout != 0 && self.wait_ticks >= self.effective_timeout()))
     }
 
     // Parked in a wait: the Sio parks slave-mode Normal-32 transfers while this
@@ -1001,7 +1026,7 @@ impl LinkTransport for WirelessAdapter {
         if self.reverse.is_empty() {
             if let Some(ev) = self.event.take() {
                 self.reverse = ev;
-            } else if self.timeout != 0 && self.wait_ticks >= self.timeout as u32 {
+            } else if self.timeout != 0 && self.wait_ticks >= self.effective_timeout() {
                 // Two words like the data-available event: the notification, then
                 // the idle word the GBA reads back while clocking its 0x996600A7
                 // ack. A 1-word timeout left the ack to be misparsed as a fresh
@@ -1399,6 +1424,33 @@ mod tests {
         let ev = drain_reverse(&mut a);
         assert_eq!(ev, vec![EVT_TIMEOUT, SPI_IDLE]);
         assert_eq!(a.com, Com::WaitCmd);
+    }
+
+    #[test]
+    fn received_packets_are_queued_in_order() {
+        let mut a = WirelessAdapter::new();
+        run_handshake(&mut a);
+        send_cmd(&mut a, CMD_HOST_START, &[]);
+        a.host_add_client();
+        a.deliver_packet(&[0x11, 0x22]);
+        a.deliver_packet(&[0x33, 0x44]);
+        let (_, first) = send_cmd(&mut a, CMD_RECV_DATA, &[]);
+        assert_eq!(first, vec![0x0000_0200, 0x0000_2211]);
+        let (_, second) = send_cmd(&mut a, CMD_RECV_DATA, &[]);
+        assert_eq!(second, vec![0x0000_0200, 0x0000_4433]);
+        let (_, empty) = send_cmd(&mut a, CMD_RECV_DATA, &[]);
+        assert_eq!(empty, vec![0]);
+    }
+
+    #[test]
+    fn scanned_host_broadcast_refreshes_in_place() {
+        let mut a = WirelessAdapter::new();
+        run_handshake(&mut a);
+        a.add_scanned_host(0xABCD, [1, 2, 3, 4, 5, 6]);
+        a.add_scanned_host(0xABCD, [9, 9, 9, 9, 9, 9]);
+        send_cmd(&mut a, CMD_BCRD_START, &[]);
+        let (_, resp) = send_cmd(&mut a, CMD_BCRD_FETCH, &[]);
+        assert_eq!(resp, vec![0xABCD, 9, 9, 9, 9, 9, 9]);
     }
 
     #[test]

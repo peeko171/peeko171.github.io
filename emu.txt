@@ -1,0 +1,109 @@
+# AI Coding Agent Prompt & Technical Guide: Fixing GBA Union Room Trading in ImLunaHey/emulators (Web App / WASM)
+
+## Objective
+Diagnose and fix GBA Wireless Adapter (RFU) Union Room trading in `ImLunaHey/emulators` (specifically targeting the `@emulators/web` WASM web app and the underlying Rust `gba-core` crate) so that **Pokémon Unbound v2.1.1.1** (and Gen 3 FireRed/Emerald ROMs) can successfully:
+1. Avoid getting stuck in a `"Busy"` state during direct player-to-player interaction (`A` button -> Trade) in the Union Room.
+2. Broadcast, relay, and display registered trade listings on the Union Room's **Trading Board** (`0x1D` / `0x1E` / `0x1F` beacon/broadcast commands).
+3. Complete the full RFU wireless trade handshake and packet exchange over browser peer-to-peer transport without dropping packets or desyncing.
+
+---
+
+## Repository Architecture Context
+- **Monorepo root:** `ImLunaHey/emulators` (`pnpm-workspace.yaml` with `packages/*` and `apps/*`)
+- **GBA Core (Rust -> WASM):** `packages/gba` (crate `gba-core`, built via `wasm-pack build . --target web --out-dir pkg`)
+  - Contains the Serial I/O (`SIO`) registers, GBA Wireless Adapter (RFU) state machine, command parser, and WASM bindings (`WasmGba` / wireless packet send/recv hooks).
+- **Web App (React + Vite + Cloudflare Worker):** `apps/web` (`@emulators/web`)
+  - Wraps the WASM GBA core, handles frame stepping (`requestAnimationFrame` / audio-driven stepping), and manages the host <-> client peer network transport (WebRTC / WebSocket relay) for wireless sessions.
+- **Relevant Historical Commits (Inspect via `git show` first):**
+  - `5b7bc4f`: `gba: emulate the Wireless Adapter (RFU) with a host<->client peer seam`
+  - `f186fb0`: `gba: expose wireless + multiboot via wasm and docs`
+  - `b27623a`: `fix(gba): complete wireless trade — SI handshake polarity + timeout`
+
+---
+
+## Step-by-Step Instructions for the AI Agent
+
+### Phase 1: Codebase Inspection & Baseline Audit
+1. **Inspect recent RFU commits:**
+   Run:
+   ```bash
+   git show 5b7bc4f f186fb0 b27623a
+   ```
+   Understand how the RFU state machine, SI handshake polarity, timeout constants, and WASM peer seam were implemented.
+2. **Locate all RFU / Wireless files:**
+   Search the repository for RFU command constants and wireless transport hooks:
+   ```bash
+   rg -i "rfu|wireless|0x9966|SIOCNT|RCNT" packages/ apps/
+   ```
+3. **Verify build pipeline:**
+   Ensure `wasm-pack` and `pnpm` build cleanly before making edits:
+   ```bash
+   pnpm --filter @emulators/gba build
+   pnpm --filter @emulators/web build
+   ```
+
+---
+
+### Phase 2: Root-Cause Analysis of the Observed Symptoms
+The user currently observes:
+- **Symptom A:** Both players enter the Union Room and **can see each other's trainer avatars** (meaning basic RFU discovery/beacon presence works).
+- **Symptom B:** Talking directly to the other player's sprite immediately yields `"Busy"` on the initiating player's screen.
+- **Symptom C:** Registering a Pokémon at the back-left receptionist succeeds locally, but **no listing appears on the other player's Trading Board**.
+
+Investigate these three specific failure points in `packages/gba` and `apps/web`:
+
+#### 1. Missing or Unrelayed Broadcast / Beacon Data (`0x1D` / `0x1E` / `0x1F` / `0x24` / `0x25` RFU Commands)
+- **How Gen 3 Union Room works:**
+  - Room presence uses short host/client discovery beacons (which is why avatars render).
+  - The **Trading Board** and **Union Room status flags** rely on the RFU **Broadcast Data** payload (typically `0x1D` Set Broadcast Data / `0x1E` Get Broadcast Data / `0x1F` or poll responses carrying the 20–28 byte Gen 3 `RfU_PlayerData` / `Uname` + `gname` + `activity` + `tradeSpecies` struct).
+  - If `gba-core` stubs out broadcast payload storage, truncates the payload length, or does not attach the host/client broadcast buffer to periodic network sync packets in `apps/web`, the remote peer never receives the registered trade listing.
+- **What to check & fix:**
+  - Verify that `Set Broadcast Data` (`0x1D`) stores the full payload buffer in the local RFU state.
+  - Ensure `apps/web` serializes and transmits this broadcast buffer alongside presence updates to all connected peers, and injects incoming peer broadcast buffers into the local `WasmGba` instance so `Get Broadcast Data` / poll commands return up-to-date peer payloads.
+  - Check whether Pokémon Unbound v2.1.1.1 sends extended or non-standard bytes in its `gname` / broadcast struct (e.g., species IDs > 386 in 16-bit fields) and ensure no strict Gen 3 bounds check discards the packet.
+
+#### 2. `"Busy"` Status Flag & Direct Link (`0x22` / `0x23` / `0x27` / `0x2F`) Race Conditions Over Web Latency
+- **Why `"Busy"` happens:**
+  - In FireRed/Emerald/Unbound's Union Room state machine (`librfu` / `union_room.c`), a player advertises an `activity` state in their broadcast data (`ACTIVITY_NONE`, `ACTIVITY_BUSY`, `ACTIVITY_TRADE`, etc.).
+  - Additionally, when Player A initiates a direct link (`Connect` / `Link` command to Player B's slot), `librfu` expects Player B's RFU adapter to acknowledge within a strict frame/VBlank window.
+  - Over browser networking (`apps/web`), round-trip latency (even 10–50ms) or slightly asynchronous frame execution between two browser tabs causes:
+    1. Player B's state to momentarily read as `BUSY` or unready if packets arrive out-of-order or stale.
+    2. The RFU connection handshake timeout in `packages/gba` (previously touched in commit `b27623a`) to expire before the WebRTC/WebSocket response arrives, causing `librfu` to report `"Busy"` and abort.
+- **What to check & fix:**
+  - Inspect the RFU command response timing and timeout counters in `packages/gba`. Ensure that asynchronous network round-trips do not trigger premature timeout/error status codes (`0x80` error bit or disconnected slot state) while a connection request is in flight.
+  - Check how `apps/web` pumps wireless packets: wireless packet send/receive should be flushed immediately at the end of each GBA frame (or on RFU command commit) rather than batched on a slow timer.
+
+#### 3. Frame-Pacing Drift & Tab Throttling in `apps/web`
+- **Why browser tabs desync:**
+  - Browsers throttle `requestAnimationFrame` or background timers when one tab is unfocused, or when audio buffer backpressure stalls emulation steps.
+  - During a Gen 3 RFU trade handshake, both GBA cores must exchange sequential `Send Data` (`0x24`) and `Recv Data` (`0x25` / `0x26`) packets per VBlank/SIO transfer. If one peer stalls for several frames, the RFU ring buffer overflows or drops sequence numbers.
+- **What to check & fix:**
+  - In `apps/web`, inspect the wireless multiplayer loop: ensure packet queues preserve strict ordering, handle burst catch-up gracefully without dropping RFU data frames, and avoid clearing unread receive buffers on poll.
+
+---
+
+### Phase 3: Concrete Implementation Checklist
+1. **In `packages/gba` (Rust RFU implementation):**
+   - [ ] Audit all RFU command IDs (`0x10` through `0x3D`) handled in the wireless adapter state machine.
+   - [ ] Confirm full read/write support for RFU **Broadcast Data** (`0x1D` / `0x1E` / poll data) so Trading Board registrations propagate.
+   - [ ] Review commit `b27623a`'s timeout and SI handshake polarity logic; widen network-tolerant timeout thresholds for connection establishment (`0x1F` / `0x20` / `0x22` / `0x23`) and data exchange (`0x24`–`0x27`) so browser RTT latency does not cause false `"Busy"` aborts.
+   - [ ] Ensure `WasmGba` exports clean methods to push/pop both **broadcast state** and **point-to-point RFU data packets** to/from JavaScript.
+2. **In `apps/web` (TypeScript WASM Host & Peer Transport):**
+   - [ ] Ensure the peer transport layer relays both **broadcast/beacon payloads** and **directed RFU link packets** immediately after each frame step.
+   - [ ] Add an optional debug flag (e.g., `localStorage.DEBUG_RFU = "1"`) that logs RFU command IDs, slot connection states, and broadcast payload hex dumps to the browser console for verification.
+3. **Build & Verify:**
+   - [ ] Rebuild WASM and web app:
+     ```bash
+     pnpm --filter @emulators/gba build
+     pnpm --filter @emulators/web dev
+     ```
+   - [ ] Test with two browser windows running **Pokémon Unbound v2.1.1.1** in the Union Room:
+     - Verify Player 1 registering a Pokémon at the corner receptionist appears on Player 2's Trading Board.
+     - Verify direct interaction (`A` button -> Trade) transitions cleanly into the party selection and trade confirmation screen without `"Busy"`.
+
+---
+
+## Constraints & Guardrails
+- Do not break existing single-player GBA SIO behavior or standard Link Cable (`MULTI` / `NORMAL` mode) emulation when the Wireless Adapter is disabled.
+- Keep all Rust changes compatible with `wasm32-unknown-unknown` (no `std::time::Instant` or blocking OS threads inside `gba-core`; drive timeouts using emulated GBA cycles/frames).
+- Preserve compatibility with both vanilla Gen 3 games (Pokémon FireRed/LeafGreen/Emerald) and ROM hacks using expanded species tables like **Pokémon Unbound v2.1.1.1**.

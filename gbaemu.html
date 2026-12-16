@@ -2720,6 +2720,8 @@
  let rtcWlRequestedHostDevid = 0;
  let rtcWlLastBeaconKey = '';
  let rtcWlLastBeaconAt = 0;
+ let rtcWlPendingOutgoing = [];
+ let rtcWlDebugFrame = 0;
  let rustGbaModulePromise = null;
 
  // Hot-Seat / Pass-the-Controller state
@@ -3102,6 +3104,24 @@
  rtcWlRequestedHostDevid = 0;
  rtcWlLastBeaconKey = '';
  rtcWlLastBeaconAt = 0;
+ rtcWlPendingOutgoing = [];
+ rtcWlDebugFrame = 0;
+ }
+
+ function rfuDebugEnabled() {
+ try {
+ return localStorage.getItem('DEBUG_RFU') === '1';
+ } catch {
+ return false;
+ }
+ }
+
+ function rfuDebugLog(...args) {
+ if (rfuDebugEnabled()) console.log('[RFU]', ...args);
+ }
+
+ function bytesToHex(bytes) {
+ return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
  }
 
  function updateRtcLink() {
@@ -3156,17 +3176,34 @@
  }
 
  function pumpRtcWireless(runtime = emulator) {
- if (!isRustGbaRuntime(runtime) || !rtcLinkActive) return;
+ if (!isRustGbaRuntime(runtime)) return;
+ if (!rtcLinkActive) {
+ rtcWlLastBeaconKey = '';
+ rtcWlLastBeaconAt = 0;
+ rtcWlPendingOutgoing = [];
+ return;
+ }
 
  const pendingConnect = runtime.core.sio_wl_pending_connect();
+ const outgoing = runtime.core.sio_wl_take_outgoing();
+
  if (pendingConnect >= 0) {
  rtcWlRequestedHostDevid = pendingConnect & 0xFFFF;
+ rfuDebugLog('connect request ->', rtcWlRequestedHostDevid.toString(16));
  sendRtcDataPacket({ type: 'gba-wl-connect', devid: rtcWlRequestedHostDevid });
  }
 
- const outgoing = runtime.core.sio_wl_take_outgoing();
  if (outgoing && outgoing.length) {
- sendRtcDataPacket({ type: 'gba-wl-data', data: encodeBytesBase64(outgoing) });
+ rfuDebugLog('tx', outgoing.length, bytesToHex(outgoing));
+ // Queue so a momentarily unavailable channel doesn't drop a packet.
+ rtcWlPendingOutgoing.push(outgoing);
+ if (rtcWlPendingOutgoing.length > 512) rtcWlPendingOutgoing.shift();
+ }
+ while (rtcWlPendingOutgoing.length) {
+ const bytes = rtcWlPendingOutgoing[0];
+ const sent = sendRtcDataPacket({ type: 'gba-wl-data', data: encodeBytesBase64(bytes) });
+ if (!sent) break;
+ rtcWlPendingOutgoing.shift();
  }
 
  const now = Date.now();
@@ -3177,15 +3214,21 @@
  const data = Array.from(broadcast.subarray(1, 7), (value) => value >>> 0);
  const key = `${devid}:${data.join(',')}`;
  if (key !== rtcWlLastBeaconKey || now - rtcWlLastBeaconAt >= 100) {
+ if (sendRtcDataPacket({ type: 'gba-wl-beacon', devid, data })) {
  rtcWlLastBeaconKey = key;
  rtcWlLastBeaconAt = now;
- sendRtcDataPacket({ type: 'gba-wl-beacon', devid, data });
+ }
  }
  } else if (rtcWlLastBeaconKey) {
+ if (sendRtcDataPacket({ type: 'gba-wl-beacon', devid: 0, data: [0, 0, 0, 0, 0, 0] })) {
  rtcWlLastBeaconKey = '';
  rtcWlLastBeaconAt = now;
- sendRtcDataPacket({ type: 'gba-wl-beacon', devid: 0, data: [0, 0, 0, 0, 0, 0] });
  }
+ }
+ }
+
+ if (rfuDebugEnabled() && (++rtcWlDebugFrame % 60) === 0) {
+ rfuDebugLog(runtime.core.sio_wl_diag());
  }
  }
 
@@ -3212,10 +3255,10 @@
  !Array.isArray(packet.data) || packet.data.length !== 6 ||
  !packet.data.every((value) => Number.isInteger(value) && value >= 0 && value <= 0xFFFFFFFF)
  ) return true;
- if (rtcWlPeerHostDevid !== devid) {
  rtcWlPeerHostDevid = devid;
- emulator.core.sio_wl_clear_scanned_hosts();
- }
+ rfuDebugLog('beacon rx', devid.toString(16), packet.data.map((v) => (v >>> 0).toString(16)).join(','));
+ // Refresh in place on the Rust side; clearing every beacon would drop the
+ // host while the game is mid-scan or resolving a CONNECT.
  emulator.core.sio_wl_add_scanned_host(devid, Uint32Array.from(packet.data));
  return true;
  }
@@ -3245,6 +3288,7 @@
  !Number.isInteger(clnum) || clnum < 0 || clnum > 3
  ) return true;
  if (rtcWlRequestedHostDevid && requestedDevid !== rtcWlRequestedHostDevid) return true;
+ rfuDebugLog('connect ack', clientDevid.toString(16), 'clnum', clnum);
  emulator.core.sio_wl_client_set_connected(clientDevid, clnum);
  return true;
  }
@@ -3257,7 +3301,12 @@
  } catch {
  return true;
  }
- if (bytes.length <= 256) emulator.core.sio_wl_deliver_packet(bytes);
+ rfuDebugLog('rx', bytes.length, bytesToHex(bytes));
+ if (bytes.length <= 256) {
+ emulator.core.sio_wl_deliver_packet(bytes);
+ } else {
+ rfuDebugLog('dropping oversized RFU packet', bytes.length);
+ }
  return true;
  }
  return false;
