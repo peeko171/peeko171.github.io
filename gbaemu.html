@@ -3203,11 +3203,13 @@
  rtcWlPendingOutgoing.push(outgoing);
  if (rtcWlPendingOutgoing.length > 512) rtcWlPendingOutgoing.shift();
  }
+ // Batch RFU packets into one ordered DataChannel message. Trading can
+ // generate many tiny packets in bursts; batching reduces per-message
+ // framing and send-queue overhead without changing emulated packet order.
  while (rtcWlPendingOutgoing.length) {
- const bytes = rtcWlPendingOutgoing[0];
- const sent = sendRtcDataPacket({ type: 'gba-wl-data', data: encodeBytesBase64(bytes) });
- if (!sent) break;
- rtcWlPendingOutgoing.shift();
+ const batch = rtcWlPendingOutgoing.slice(0, 64).map(encodeBytesBase64);
+ if (!sendRtcDataPacket({ type: 'gba-wl-batch', packets: batch })) break;
+ rtcWlPendingOutgoing.splice(0, batch.length);
  }
 
  const now = Date.now();
@@ -3317,7 +3319,28 @@
  emulator.core.sio_wl_client_set_connected(clientDevid, clnum);
  return true;
  }
+ if (packet.type === 'gba-wl-batch') {
+ if (!rtcLinkActive || !isRustGbaRuntime()) return true;
+ if (!Array.isArray(packet.packets) || packet.packets.length > 64) return true;
+ // Deliver each RFU datagram in FIFO order. Only the WebRTC framing is batched.
+ for (const encoded of packet.packets) {
+ if (typeof encoded !== 'string' || encoded.length > 344) continue;
+ try {
+ const bytes = decodeBytesBase64(encoded);
+ if (bytes.length <= 256) {
+ rfuDebugLog('rx', bytes.length, bytesToHex(bytes));
+ emulator.core.sio_wl_deliver_packet(bytes);
+ } else {
+ rfuDebugLog('dropping oversized RFU packet', bytes.length);
+ }
+ } catch {
+ // Ignore a malformed item without discarding the rest of the batch.
+ }
+ }
+ return true;
+ }
  if (packet.type === 'gba-wl-data') {
+ // Backward compatibility with peers still running the previous page version.
  if (!rtcLinkActive || !isRustGbaRuntime()) return true;
  if (typeof packet.data !== 'string' || packet.data.length > 4096) return true;
  let bytes;
