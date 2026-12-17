@@ -1778,6 +1778,33 @@
  min-width: 110px;
  }
 
+ .rtc-link-mode-row {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ flex-wrap: wrap;
+ background: var(--bg);
+ border: 1px solid var(--border);
+ border-radius: 8px;
+ padding: 7px 9px;
+ font-size: 0.78rem;
+ }
+
+ .rtc-link-mode-row label {
+ color: var(--text-muted);
+ font-weight: 700;
+ }
+
+ .rtc-link-mode-row select {
+ min-width: 150px;
+ }
+
+ .rtc-link-mode-hint {
+ color: var(--text-muted);
+ flex: 1;
+ min-width: 140px;
+ }
+
  .rtc-chat-status {
  color: var(--text-muted);
  font-size: 0.78rem;
@@ -2096,6 +2123,7 @@
   }
 
   .rtc-chat-toolbar,
+  .rtc-link-mode-row,
   .rtc-hotseat-bar,
   .spectator-panel,
   .spectator-panel .row {
@@ -2105,6 +2133,7 @@
   }
 
   .rtc-chat-toolbar > *,
+  .rtc-link-mode-row > *,
   .spectator-panel .row > * {
     max-width: 100%;
   }
@@ -2396,6 +2425,14 @@
  <span id="rtc-idle-countdown" class="rtc-idle-countdown" role="timer" aria-live="off" hidden></span>
  <span id="rtc-chat-status" class="rtc-chat-status">Use a room code to chat via relay.</span>
  <span id="rtc-link-status" class="rtc-chat-status">Wireless adapter: load the same GBA ROM on both sides.</span>
+ </div>
+ <div class="rtc-link-mode-row" id="rtc-link-mode-row">
+ <label for="rtc-link-mode">Link mode</label>
+ <select id="rtc-link-mode" aria-label="Link mode selected by host">
+ <option value="wireless">Wireless Adapter</option>
+ <option value="link">Link Cable</option>
+ </select>
+ <span class="rtc-link-mode-hint" id="rtc-link-mode-hint">Host chooses the wireless emulation transport.</span>
  </div>
  <div class="rtc-hotseat-bar" id="rtc-hotseat-bar" hidden>
  <span class="rtc-hotseat-status" id="rtc-hotseat-status">Hot-Seat: Local controls active</span>
@@ -2714,6 +2751,20 @@
  let rtcPingPendingAt = 0;
  let rtcPingTimeoutId = null;
  let rtcPeerRomId = null;
+ let rtcHostLinkMode = 'wireless';
+ try {
+ const savedLinkMode = localStorage.getItem('gbaemu-link-mode');
+ if (savedLinkMode === 'wireless' || savedLinkMode === 'link') rtcHostLinkMode = savedLinkMode;
+ } catch {}
+ let rtcLinkMode = rtcHostLinkMode;
+ let rtcHostLinkModeKnown = false;
+ let rtcAppliedLinkMode = null;
+ let rtcAppliedLinkConnected = false;
+ let rtcAppliedLinkMaster = false;
+ let rtcLinkMltPending = null;
+ let rtcLinkMltTimeoutId = null;
+ let rtcLinkMltNextId = 1;
+ let rtcLinkPaused = false;
  let rustGbaKeyBits = 0;
  const rustGbaPressedCodes = new Set();
  let rustGbaFrameRequest = null;
@@ -2788,6 +2839,8 @@
  const rtcTypingIndicator = document.getElementById('rtc-typing-indicator');
  const rtcIdleCountdown = document.getElementById('rtc-idle-countdown');
  const rtcLinkStatus = document.getElementById('rtc-link-status');
+ const rtcLinkModeSelect = document.getElementById('rtc-link-mode');
+ const rtcLinkModeHint = document.getElementById('rtc-link-mode-hint');
  const rtcHotseatBar = document.getElementById('rtc-hotseat-bar');
  const rtcHotseatStatus = document.getElementById('rtc-hotseat-status');
  const rtcHandoverBtn = document.getElementById('rtc-handover-btn');
@@ -3107,6 +3160,18 @@
  return runtime?.backend === 'rust-gba';
  }
 
+ function resetRtcLinkCableTransport() {
+ if (rtcLinkMltTimeoutId !== null) clearTimeout(rtcLinkMltTimeoutId);
+ rtcLinkMltTimeoutId = null;
+ const pending = rtcLinkMltPending;
+ rtcLinkMltPending = null;
+ if (pending && emulator && isRustGbaRuntime()) {
+ try { emulator.core.sio_deliver_multiplay(pending.m0, 0xFFFF, 0xFFFF, 0xFFFF, true); } catch {}
+ }
+ rtcLinkMltNextId = 1;
+ rtcLinkPaused = false;
+ }
+
  function resetRtcWirelessTransport() {
  rtcWlPeerHostDevid = 0;
  rtcWlRequestedHostDevid = 0;
@@ -3114,6 +3179,94 @@
  rtcWlLastBeaconAt = 0;
  rtcWlPendingOutgoing = [];
  rtcWlDebugFrame = 0;
+ resetRtcLinkCableTransport();
+ }
+
+ function normalizeRtcLinkMode(mode) {
+ return mode === 'link' ? 'link' : 'wireless';
+ }
+
+ function rtcLinkModeLabel(mode = rtcLinkMode) {
+ return normalizeRtcLinkMode(mode) === 'link' ? 'Link cable' : 'Wireless adapter';
+ }
+
+ function updateRtcLinkModeUI() {
+ const isJoiner = rtcRole === 'join';
+ rtcLinkModeSelect.value = isJoiner ? rtcLinkMode : rtcHostLinkMode;
+ rtcLinkModeSelect.disabled = isJoiner;
+ if (isJoiner) {
+ rtcLinkModeHint.textContent = rtcHostLinkModeKnown
+ ? `Host selected ${rtcLinkModeLabel()}.`
+ : 'Waiting for host to select the link mode...';
+ } else {
+ rtcLinkModeHint.textContent = 'Host chooses the wireless emulation transport.';
+ }
+ }
+
+ function applyRtcCoreLinkConfig(core) {
+ const master = rtcRole === 'host';
+ const connected = Boolean(rtcLinkActive) && rtcLinkMode === 'link';
+ if (rtcLinkMode === 'link') {
+ core.sio_set_wireless_adapter(false);
+ core.sio_set_link(connected, master);
+ } else {
+ core.sio_set_link(false, master);
+ core.sio_set_wireless_adapter(true);
+ }
+ rtcAppliedLinkMode = rtcLinkMode;
+ rtcAppliedLinkConnected = connected;
+ rtcAppliedLinkMaster = master;
+ }
+
+ function syncRtcCoreLinkRuntime() {
+ if (!emulator || !isRustGbaRuntime(emulator)) {
+ rtcAppliedLinkMode = null;
+ rtcAppliedLinkConnected = false;
+ rtcAppliedLinkMaster = false;
+ return;
+ }
+ const core = emulator.core;
+ const master = rtcRole === 'host';
+ const connected = Boolean(rtcLinkActive) && rtcLinkMode === 'link';
+ if (rtcAppliedLinkMode !== rtcLinkMode) {
+ applyRtcCoreLinkConfig(core);
+ return;
+ }
+ if (rtcLinkMode === 'link' && (rtcAppliedLinkConnected !== connected || rtcAppliedLinkMaster !== master)) {
+ core.sio_set_link(connected, master);
+ rtcAppliedLinkConnected = connected;
+ rtcAppliedLinkMaster = master;
+ }
+ }
+
+ function setEffectiveRtcLinkMode(mode) {
+ const next = normalizeRtcLinkMode(mode);
+ if (rtcLinkMode === next) {
+ updateRtcLinkModeUI();
+ return;
+ }
+ rtcLinkMode = next;
+ resetRtcWirelessTransport();
+ if (isRustGbaRuntime()) {
+ emulator.core.sio_wl_clear_scanned_hosts();
+ emulator.core.sio_wl_disconnect_peer();
+ emulator.core.sio_set_link(false, rtcRole === 'host');
+ }
+ addDiagnosticsLog(`Link mode: ${rtcLinkModeLabel()}.`);
+ updateRtcLinkModeUI();
+ updateRtcLink();
+ }
+
+ function setRtcHostLinkMode(mode) {
+ const next = normalizeRtcLinkMode(mode);
+ rtcHostLinkMode = next;
+ try { localStorage.setItem('gbaemu-link-mode', next); } catch {}
+ if (rtcRole !== 'join') {
+ setEffectiveRtcLinkMode(next);
+ if (rtcRole === 'host') sendRtcLinkMode();
+ } else {
+ updateRtcLinkModeUI();
+ }
  }
 
  function rfuDebugEnabled() {
@@ -3138,7 +3291,8 @@
  const channelOpen = isRtcChatOpen();
  const wirelessOpen = rtcWirelessDataChannel?.readyState === 'open';
  const matchingRoms = Boolean(localReady && remoteReady && localReady === remoteReady);
- const shouldConnect = channelOpen && wirelessOpen && matchingRoms && (rtcRole === 'host' || rtcRole === 'join');
+ const linkModeKnown = rtcRole === 'host' || (rtcRole === 'join' && rtcHostLinkModeKnown);
+ const shouldConnect = channelOpen && wirelessOpen && matchingRoms && linkModeKnown && (rtcRole === 'host' || rtcRole === 'join');
 
  if (rtcLinkActive !== shouldConnect) {
  const wasConnected = rtcLinkActive;
@@ -3148,20 +3302,25 @@
  emulator.core.sio_wl_clear_scanned_hosts();
  if (!shouldConnect && wasConnected) {
  emulator.core.sio_wl_disconnect_peer();
+ emulator.core.sio_set_link(false, rtcRole === 'host');
  }
  }
  }
+ syncRtcCoreLinkRuntime();
 
+ const label = rtcLinkModeLabel();
  if (shouldConnect) {
- setRtcLinkStatus('Wireless adapter connected · direct P2P', true);
+ setRtcLinkStatus(`${label} connected · direct P2P`, true);
+ } else if (channelOpen && rtcRole === 'join' && !rtcHostLinkModeKnown) {
+ setRtcLinkStatus('Link mode waiting · host is selecting wireless adapter or link cable');
  } else if (channelOpen && localReady && remoteReady && !matchingRoms) {
- setRtcLinkStatus('Wireless adapter unavailable · ROMs do not match');
+ setRtcLinkStatus(`${label} unavailable · ROMs do not match`);
  } else if (channelOpen && localReady) {
- setRtcLinkStatus('Wireless adapter waiting · peer must load the same GBA ROM');
+ setRtcLinkStatus(`${label} waiting · peer must load the same GBA ROM`);
  } else if (localReady) {
- setRtcLinkStatus('Wireless adapter ready · create or join a six-character room');
+ setRtcLinkStatus(`${label} ready · create or join a six-character room`);
  } else {
- setRtcLinkStatus('Wireless adapter: load the same GBA ROM on both sides.');
+ setRtcLinkStatus(`${label}: load the same GBA ROM on both sides.`);
  }
  }
 
@@ -3188,12 +3347,56 @@
  }
  }
 
+ function sendRtcLinkMode() {
+ if (rtcRole !== 'host') return false;
+ return sendRtcDataPacket({
+ type: 'gba-link-mode',
+ mode: normalizeRtcLinkMode(rtcHostLinkMode)
+ });
+ }
+
  function announceRtcGbaReady() {
- sendRtcDataPacket({
+ const packet = {
  type: 'gba-link-ready',
  version: 1,
  rom: isRustGbaRuntime() ? rustGbaRomId : null
- });
+ };
+ if (rtcRole === 'host') packet.linkMode = normalizeRtcLinkMode(rtcHostLinkMode);
+ sendRtcDataPacket(packet);
+ }
+
+ function pumpRtcLink(runtime = emulator) {
+ if (rtcLinkMode === 'link') pumpRtcLinkCable(runtime);
+ else pumpRtcWireless(runtime);
+ }
+
+ function pumpRtcLinkCable(runtime = emulator) {
+ if (!isRustGbaRuntime(runtime) || rtcLinkMode !== 'link' || !rtcLinkActive || rtcRole !== 'host') return;
+ if (rtcLinkMltPending) return;
+ const core = runtime.core;
+ const outgoing = core.sio_take_outgoing();
+ if (outgoing < 0) return;
+ const m0 = outgoing & 0xFFFF;
+ const id = rtcLinkMltNextId++ >>> 0;
+ rtcLinkMltPending = { id, m0 };
+ const sent = sendRtcWirelessPacket({ type: 'gba-link-mlt-req', id, data: m0 });
+ if (!sent) {
+ rtcLinkMltPending = null;
+ rtcLinkPaused = false;
+ core.sio_deliver_multiplay(m0, 0xFFFF, 0xFFFF, 0xFFFF, true);
+ return;
+ }
+ rtcLinkMltTimeoutId = setTimeout(() => {
+ rtcLinkMltTimeoutId = null;
+ if (!rtcLinkMltPending || rtcLinkMltPending.id !== id) return;
+ const pending = rtcLinkMltPending;
+ rtcLinkMltPending = null;
+ rtcLinkPaused = false;
+ if (rtcLinkMode === 'link' && rtcLinkActive && rtcRole === 'host' && isRustGbaRuntime()) {
+ addDiagnosticsLog('Link cable transfer timed out waiting for peer.');
+ emulator.core.sio_deliver_multiplay(pending.m0, 0xFFFF, 0xFFFF, 0xFFFF, true);
+ }
+ }, 250);
  }
 
  function pumpRtcWireless(runtime = emulator) {
@@ -3285,7 +3488,44 @@
  rtcPeerRomId = packet.version === 1 && typeof packet.rom === 'string'
  ? packet.rom
  : null;
+ if (rtcRole === 'join') {
+ rtcHostLinkModeKnown = true;
+ setEffectiveRtcLinkMode(normalizeRtcLinkMode(packet.linkMode));
+ } else if (rtcRole === 'host') {
+ sendRtcLinkMode();
+ }
+ updateRtcLinkModeUI();
  updateRtcLink();
+ return true;
+ }
+ if (packet.type === 'gba-link-mode') {
+ if (rtcRole !== 'join') return true;
+ rtcHostLinkModeKnown = true;
+ setEffectiveRtcLinkMode(normalizeRtcLinkMode(packet.mode));
+ updateRtcLinkModeUI();
+ updateRtcLink();
+ return true;
+ }
+ if (packet.type === 'gba-link-mlt-req') {
+ if (!rtcLinkActive || rtcLinkMode !== 'link' || !isRustGbaRuntime() || rtcRole !== 'join') return true;
+ if (!Number.isInteger(packet.id) || packet.id < 0 || packet.id > 0xFFFFFFFF) return true;
+ if (!Number.isInteger(packet.data) || packet.data < 0 || packet.data > 0xFFFF) return true;
+ const m0 = packet.data & 0xFFFF;
+ const m1 = emulator.core.sio_peek_mlt_send() & 0xFFFF;
+ emulator.core.sio_apply_remote_multiplay(m0, m1, 0xFFFF, 0xFFFF, false);
+ sendRtcWirelessPacket({ type: 'gba-link-mlt-res', id: packet.id, data: m1 });
+ return true;
+ }
+ if (packet.type === 'gba-link-mlt-res') {
+ if (!rtcLinkActive || rtcLinkMode !== 'link' || !isRustGbaRuntime() || rtcRole !== 'host') return true;
+ if (!rtcLinkMltPending || packet.id !== rtcLinkMltPending.id) return true;
+ if (!Number.isInteger(packet.data) || packet.data < 0 || packet.data > 0xFFFF) return true;
+ if (rtcLinkMltTimeoutId !== null) clearTimeout(rtcLinkMltTimeoutId);
+ rtcLinkMltTimeoutId = null;
+ const { m0 } = rtcLinkMltPending;
+ rtcLinkMltPending = null;
+ rtcLinkPaused = false;
+ emulator.core.sio_deliver_multiplay(m0, packet.data & 0xFFFF, 0xFFFF, 0xFFFF, false);
  return true;
  }
  if (packet.type === 'gba-wl-beacon') {
@@ -3429,6 +3669,12 @@
  rtcRoomCode = null;
  rtcOfferInProgress = false;
  rtcSignalingHandedOff = false;
+ rtcHostLinkModeKnown = false;
+ rtcLinkMode = normalizeRtcLinkMode(rtcHostLinkMode);
+ resetRtcWirelessTransport();
+ if (isRustGbaRuntime()) emulator.core.sio_set_link(false, false);
+ updateRtcLinkModeUI();
+ updateRtcLink();
  rtcRoomCodeInput.value = '';
  setRtcComposerEnabled(false);
  updateRtcRoomButtons(false);
@@ -3793,6 +4039,13 @@
  rtcRoomCode = code;
  rtcRole = role;
  rtcPeerRomId = null;
+ if (role === 'host') {
+ rtcHostLinkModeKnown = true;
+ setEffectiveRtcLinkMode(rtcHostLinkMode);
+ } else {
+ rtcHostLinkModeKnown = false;
+ updateRtcLinkModeUI();
+ }
  resetRtcWirelessTransport();
  updateRtcLink();
  rtcSignalingHandedOff = false;
@@ -4046,6 +4299,15 @@
  rtcRoomCodeInput.addEventListener('keydown', (event) => {
  if (event.key === 'Enter') rtcJoinRoomButton.click();
  });
+
+ rtcLinkModeSelect.addEventListener('change', () => {
+ if (rtcRole === 'join') {
+ updateRtcLinkModeUI();
+ return;
+ }
+ setRtcHostLinkMode(rtcLinkModeSelect.value);
+ });
+ updateRtcLinkModeUI();
 
  function getRtcUsername() {
  const username = rtcUsernameInput.value.trim().slice(0, 20);
@@ -5426,16 +5688,20 @@
  function drawRustFrame(runtime) {
  runtime.core.set_keys(rustGbaKeyBits);
  let frameDone = false;
- // While a wireless link is live, use short slices so each SEND leaves the
+ // While a link is live, use short slices so each transfer leaves the
  // emulator (and the reply can be generated) well inside the frame.
  const sliceCycles = rtcLinkActive ? 16384 : 65536;
  const maxSlices = rtcLinkActive ? 32 : 8;
+ const pausedOnLink = rtcLinkMode === 'link' && rtcLinkActive && rtcLinkPaused;
+ if (!pausedOnLink) {
  for (let slices = 0; slices < maxSlices; slices++) {
  const result = runtime.core.run_slice(sliceCycles);
- pumpRtcWireless(runtime);
+ pumpRtcLink(runtime);
  if (result !== 0) {
+ if (result === 2 && rtcLinkMode === 'link') rtcLinkPaused = true;
  frameDone = result === 1;
  break;
+ }
  }
  }
  if (frameDone) runtime.core.sio_wl_update(1);
@@ -5477,7 +5743,10 @@
 
  const romBytes = new Uint8Array(await romBlob.arrayBuffer());
  const core = new WasmGba();
- core.sio_set_wireless_adapter(true);
+ rtcAppliedLinkMode = null;
+ rtcAppliedLinkConnected = false;
+ rtcAppliedLinkMaster = false;
+ applyRtcCoreLinkConfig(core);
  core.load_rom(romBytes);
  const saveKey = `gba-rust-sav:${romName}:${romBytes.length}`;
  if (sramBlob) {
@@ -5543,7 +5812,11 @@
  persistRustBattery(runtime);
  rustGbaKeyBits = 0;
  rustGbaPressedCodes.clear();
+ core.sio_set_link(false, false);
  core.sio_set_wireless_adapter(false);
+ rtcAppliedLinkMode = null;
+ rtcAppliedLinkConnected = false;
+ rtcAppliedLinkMaster = false;
  core.free();
  if (audioContext && audioContext.state !== 'closed') await audioContext.close();
  canvas.remove();
