@@ -3419,6 +3419,7 @@
  }
 
  rtcSocket?.close();
+ closeRtcWirelessSignaling();
  rtcDataChannel?.close();
  rtcPeerConnection?.close();
  rtcSocket = null;
