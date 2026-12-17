@@ -2688,6 +2688,14 @@
  let rtcSocket = null;
  let rtcPeerConnection = null;
  let rtcDataChannel = null;
+ // Wireless RFU traffic uses its own direct-P2P connection; chat remains on Turnix.
+ let rtcWirelessSocket = null;
+ let rtcWirelessPeerConnection = null;
+ let rtcWirelessDataChannel = null;
+ let rtcWirelessIceServers = null;
+ let rtcWirelessOfferInProgress = false;
+ let rtcWirelessRemoteDescriptionSet = false;
+ const rtcWirelessPendingIce = [];
  let rtcRole = null;
  let rtcRoomCode = null;
  let rtcOfferInProgress = false;
@@ -3128,8 +3136,9 @@
  const localReady = isRustGbaRuntime() && rustGbaRomId;
  const remoteReady = rtcPeerRomId;
  const channelOpen = isRtcChatOpen();
+ const wirelessOpen = rtcWirelessDataChannel?.readyState === 'open';
  const matchingRoms = Boolean(localReady && remoteReady && localReady === remoteReady);
- const shouldConnect = channelOpen && matchingRoms && (rtcRole === 'host' || rtcRole === 'join');
+ const shouldConnect = channelOpen && wirelessOpen && matchingRoms && (rtcRole === 'host' || rtcRole === 'join');
 
  if (rtcLinkActive !== shouldConnect) {
  const wasConnected = rtcLinkActive;
@@ -3144,7 +3153,7 @@
  }
 
  if (shouldConnect) {
- setRtcLinkStatus('Wireless adapter connected · GBA Wireless', true);
+ setRtcLinkStatus('Wireless adapter connected · direct P2P', true);
  } else if (channelOpen && localReady && remoteReady && !matchingRoms) {
  setRtcLinkStatus('Wireless adapter unavailable · ROMs do not match');
  } else if (channelOpen && localReady) {
@@ -3163,6 +3172,18 @@
  return true;
  } catch (error) {
  console.warn('RTC data channel send failed:', error);
+ return false;
+ }
+ }
+
+ function sendRtcWirelessPacket(packet) {
+ const channel = rtcWirelessDataChannel;
+ if (!channel || channel.readyState !== 'open') return false;
+ try {
+ channel.send(JSON.stringify(packet));
+ return true;
+ } catch (error) {
+ console.warn('Wireless P2P send failed:', error);
  return false;
  }
  }
@@ -3188,7 +3209,7 @@
  if (pendingConnect >= 0) {
  rtcWlRequestedHostDevid = pendingConnect & 0xFFFF;
  rfuDebugLog('connect request ->', rtcWlRequestedHostDevid.toString(16));
- sendRtcDataPacket({ type: 'gba-wl-connect', devid: rtcWlRequestedHostDevid });
+ sendRtcWirelessPacket({ type: 'gba-wl-connect', devid: rtcWlRequestedHostDevid });
  }
 
  // Drain everything the game queued this slice. Taking only one packet per
@@ -3208,7 +3229,7 @@
  // framing and send-queue overhead without changing emulated packet order.
  while (rtcWlPendingOutgoing.length) {
  const batch = rtcWlPendingOutgoing.slice(0, 64).map(encodeBytesBase64);
- if (!sendRtcDataPacket({ type: 'gba-wl-batch', packets: batch })) break;
+ if (!sendRtcWirelessPacket({ type: 'gba-wl-batch', packets: batch })) break;
  rtcWlPendingOutgoing.splice(0, batch.length);
  }
 
@@ -3220,13 +3241,13 @@
  const data = Array.from(broadcast.subarray(1, 7), (value) => value >>> 0);
  const key = `${devid}:${data.join(',')}`;
  if (key !== rtcWlLastBeaconKey || now - rtcWlLastBeaconAt >= 100) {
- if (sendRtcDataPacket({ type: 'gba-wl-beacon', devid, data })) {
+ if (sendRtcWirelessPacket({ type: 'gba-wl-beacon', devid, data })) {
  rtcWlLastBeaconKey = key;
  rtcWlLastBeaconAt = now;
  }
  }
  } else if (rtcWlLastBeaconKey) {
- if (sendRtcDataPacket({ type: 'gba-wl-beacon', devid: 0, data: [0, 0, 0, 0, 0, 0] })) {
+ if (sendRtcWirelessPacket({ type: 'gba-wl-beacon', devid: 0, data: [0, 0, 0, 0, 0, 0] })) {
  rtcWlLastBeaconKey = '';
  rtcWlLastBeaconAt = now;
  }
@@ -3298,7 +3319,7 @@
  if (!hostDevid || hostDevid !== devid) return true;
  const clientDevid = emulator.core.sio_wl_host_add_client() >>> 0;
  if (!clientDevid) return true;
- sendRtcDataPacket({
+ sendRtcWirelessPacket({
  type: 'gba-wl-connect-ack',
  requestedDevid: hostDevid,
  clientDevid,
@@ -3716,6 +3737,7 @@
  if (rtcSignalingHandedOff || rtcDataChannel?.readyState === 'open') return;
  rtcDataChannel?.close();
  rtcPeerConnection?.close();
+ closeRtcWirelessSignaling();
  rtcDataChannel = null;
  rtcPeerConnection = null;
  rtcPeerRomId = null;
@@ -3765,6 +3787,7 @@
 
  function openRtcSignaling(code, role) {
  loadRtcIceServers();
+ closeRtcWirelessSignaling();
  closeRtcSignalingSocket();
  rtcRoomCode = code;
  rtcRole = role;
@@ -3776,6 +3799,7 @@
  const socket = new WebSocket(
  `${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/rooms/${code}?role=${role}`
  );
+ openRtcWirelessSignaling(code, role);
  rtcSocket = socket;
  socket.addEventListener('open', () => {
  clearRtcMessages();
@@ -3805,6 +3829,173 @@
  if (rtcSignalingHandedOff) return;
  setRtcStatus('Could not connect to room signaling.');
  });
+ }
+
+ function closeRtcWirelessSignaling() {
+ const socket = rtcWirelessSocket;
+ rtcWirelessSocket = null;
+ if (socket?.readyState === WebSocket.OPEN) {
+ try { socket.send(JSON.stringify({ type: 'leave' })); } catch {}
+ }
+ socket?.close();
+ rtcWirelessDataChannel?.close();
+ rtcWirelessPeerConnection?.close();
+ rtcWirelessDataChannel = null;
+ rtcWirelessPeerConnection = null;
+ rtcWirelessIceServers = null;
+ rtcWirelessRemoteDescriptionSet = false;
+ rtcWirelessOfferInProgress = false;
+ rtcWirelessPendingIce.length = 0;
+ updateRtcLink();
+ }
+
+ async function loadRtcWirelessIceServers() {
+ const response = await fetch(`${RTC_WORKER_URL}/api/wireless/ice`, { method: 'GET', cache: 'no-store' });
+ const data = await response.json();
+ if (!response.ok) throw new Error(data?.error || `HTTP ${response.status}`);
+ const servers = Array.isArray(data?.iceServers) ? data.iceServers : [];
+ const stunOnly = servers.filter((server) => server && [].concat(server.urls || []).some((url) => /^stun:/i.test(url)));
+ if (!stunOnly.length || servers.some((server) => [].concat(server?.urls || []).some((url) => /^turns?:/i.test(url)))) {
+ throw new Error('Worker did not return STUN-only ICE servers');
+ }
+ rtcWirelessIceServers = stunOnly;
+ }
+
+ function setupRtcWirelessDataChannel(channel) {
+ rtcWirelessDataChannel = channel;
+ channel.addEventListener('open', () => {
+ addDiagnosticsLog('Wireless P2P DataChannel connected (STUN-only; no TURN fallback).');
+ updateRtcLink();
+ });
+ channel.addEventListener('close', () => {
+ if (rtcWirelessDataChannel !== channel) return;
+ rtcWirelessDataChannel = null;
+ resetRtcWirelessTransport();
+ updateRtcLink();
+ setRtcLinkStatus('Wireless P2P disconnected · chat remains connected');
+ });
+ channel.addEventListener('error', () => {
+ addDiagnosticsLog('ERROR: Wireless P2P DataChannel error.');
+ });
+ channel.addEventListener('message', (event) => {
+ try {
+ const packet = JSON.parse(event.data);
+ if (handleRtcGbaPacket(packet)) resetRtcIdleTimer();
+ } catch (error) {
+ console.warn('Invalid wireless P2P packet:', error);
+ }
+ });
+ }
+
+ function setupRtcWirelessPeerConnection() {
+ rtcWirelessPeerConnection = new RTCPeerConnection({
+ iceServers: rtcWirelessIceServers,
+ iceTransportPolicy: 'all'
+ });
+ const pc = rtcWirelessPeerConnection;
+ pc.addEventListener('icecandidate', (event) => {
+ if (rtcWirelessSocket?.readyState === WebSocket.OPEN) {
+ rtcWirelessSocket.send(JSON.stringify({ type: 'ice', candidate: event.candidate }));
+ }
+ });
+ pc.addEventListener('connectionstatechange', () => {
+ if (pc !== rtcWirelessPeerConnection) return;
+ if (pc.connectionState === 'connected') {
+ detectIceRoute(pc).then((route) => {
+ if (pc === rtcWirelessPeerConnection) addDiagnosticsLog(`Wireless ICE route: ${formatIceRoute(route, 'none')} (direct-only)`);
+ });
+ } else if (pc.connectionState === 'failed') {
+ addDiagnosticsLog('ERROR: Wireless direct P2P failed. This network may require TURN; TURN fallback is intentionally disabled.');
+ setRtcLinkStatus('Wireless P2P failed · chat still connected');
+ resetRtcWirelessTransport();
+ updateRtcLink();
+ } else if (pc.connectionState === 'disconnected') {
+ setRtcLinkStatus('Wireless P2P interrupted · chat still connected');
+ updateRtcLink();
+ }
+ });
+ return pc;
+ }
+
+ async function createRtcWirelessOffer() {
+ if (rtcRole !== 'host' || rtcWirelessOfferInProgress || rtcWirelessDataChannel?.readyState === 'open') return;
+ rtcWirelessOfferInProgress = true;
+ try {
+ if (!rtcWirelessIceServers) await loadRtcWirelessIceServers();
+ const pc = rtcWirelessPeerConnection || setupRtcWirelessPeerConnection();
+ setupRtcWirelessDataChannel(pc.createDataChannel('gbaemu-wireless', { ordered: true }));
+ const offer = await pc.createOffer();
+ await pc.setLocalDescription(offer);
+ rtcWirelessSocket?.send(JSON.stringify({ type: 'offer', description: pc.localDescription }));
+ } catch (error) {
+ addDiagnosticsLog(`ERROR: Wireless P2P offer failed: ${error.message}`);
+ } finally {
+ rtcWirelessOfferInProgress = false;
+ }
+ }
+
+ async function handleRtcWirelessSignaling(data) {
+ if (data.type === 'peer-joined') {
+ await createRtcWirelessOffer();
+ return;
+ }
+ if (data.type === 'peer-left') {
+ rtcWirelessDataChannel?.close();
+ rtcWirelessPeerConnection?.close();
+ rtcWirelessDataChannel = null;
+ rtcWirelessPeerConnection = null;
+ resetRtcWirelessTransport();
+ updateRtcLink();
+ return;
+ }
+ if (data.type === 'offer') {
+ try {
+ if (!rtcWirelessIceServers) await loadRtcWirelessIceServers();
+ const pc = rtcWirelessPeerConnection || setupRtcWirelessPeerConnection();
+ pc.addEventListener('datachannel', (event) => setupRtcWirelessDataChannel(event.channel), { once: true });
+ await pc.setRemoteDescription(data.description);
+ rtcWirelessRemoteDescriptionSet = true;
+ while (rtcWirelessPendingIce.length) await pc.addIceCandidate(rtcWirelessPendingIce.shift());
+ const answer = await pc.createAnswer();
+ await pc.setLocalDescription(answer);
+ rtcWirelessSocket?.send(JSON.stringify({ type: 'answer', description: pc.localDescription }));
+ } catch (error) {
+ addDiagnosticsLog(`ERROR: Wireless P2P offer handling failed: ${error.message}`);
+ }
+ return;
+ }
+ if (data.type === 'answer') {
+ try {
+ await rtcWirelessPeerConnection?.setRemoteDescription(data.description);
+ rtcWirelessRemoteDescriptionSet = true;
+ while (rtcWirelessPendingIce.length) await rtcWirelessPeerConnection.addIceCandidate(rtcWirelessPendingIce.shift());
+ } catch (error) { addDiagnosticsLog(`ERROR: Wireless P2P answer failed: ${error.message}`); }
+ return;
+ }
+ if (data.type === 'ice' && data.candidate) {
+ try {
+ if (rtcWirelessPeerConnection?.remoteDescription) await rtcWirelessPeerConnection.addIceCandidate(data.candidate);
+ else rtcWirelessPendingIce.push(data.candidate);
+ } catch (error) { console.warn('Wireless ICE candidate rejected:', error); }
+ }
+ }
+
+ function openRtcWirelessSignaling(code, role) {
+ const socket = new WebSocket(`${RTC_WORKER_URL.replace(/^http/, 'ws')}/api/wireless/rooms/${code}?role=${role}`);
+ rtcWirelessSocket = socket;
+ socket.addEventListener('open', () => addDiagnosticsLog(`Wireless signaling connected for room ${code}; negotiating direct P2P.`));
+ socket.addEventListener('message', (event) => {
+ try { handleRtcWirelessSignaling(JSON.parse(event.data)); }
+ catch (error) { console.warn('Wireless signaling message failed:', error); }
+ });
+ socket.addEventListener('close', () => {
+ if (rtcWirelessSocket !== socket) return;
+ rtcWirelessSocket = null;
+ if (rtcWirelessDataChannel?.readyState !== 'open') {
+ addDiagnosticsLog('Wireless signaling socket closed before P2P connected.');
+ }
+ });
+ socket.addEventListener('error', () => addDiagnosticsLog('ERROR: Could not connect to wireless signaling endpoint.'));
  }
 
  function closeRtcSignalingSocket() {
