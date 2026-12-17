@@ -3185,15 +3185,19 @@
  }
 
  const pendingConnect = runtime.core.sio_wl_pending_connect();
- const outgoing = runtime.core.sio_wl_take_outgoing();
-
  if (pendingConnect >= 0) {
  rtcWlRequestedHostDevid = pendingConnect & 0xFFFF;
  rfuDebugLog('connect request ->', rtcWlRequestedHostDevid.toString(16));
  sendRtcDataPacket({ type: 'gba-wl-connect', devid: rtcWlRequestedHostDevid });
  }
 
- if (outgoing && outgoing.length) {
+ // Drain everything the game queued this slice. Taking only one packet per
+ // slice let the Rust-side tx queue grow during bursts, adding latency that
+ // the lockstep RFU protocol turns into multi-second stalls.
+ for (let drained = 0; drained < 256; drained++) {
+ const outgoing = runtime.core.sio_wl_take_outgoing();
+ if (!outgoing) break;
+ if (!outgoing.length) continue;
  rfuDebugLog('tx', outgoing.length, bytesToHex(outgoing));
  // Queue so a momentarily unavailable channel doesn't drop a packet.
  rtcWlPendingOutgoing.push(outgoing);
@@ -3231,6 +3235,27 @@
  rfuDebugLog(runtime.core.sio_wl_diag());
  }
  }
+
+ // Console helper: rfuCapture(ms) records packet flow + adapter diag, then
+ // prints a summary and the SPI word trace for the window.
+ window.rfuCapture = function rfuCapture(ms = 20000) {
+ const log = [];
+ const t0 = performance.now();
+ const rt = emulator;
+ if (!isRustGbaRuntime(rt)) return 'no rust gba runtime';
+ rt.core.sio_wl_trace();
+ const timer = setInterval(() => {
+ log.push({ t: Math.round(performance.now() - t0), diag: rt.core.sio_wl_diag(), pend: rtcWlPendingOutgoing.length });
+ }, 250);
+ setTimeout(() => {
+ clearInterval(timer);
+ const trace = JSON.parse(rt.core.sio_wl_trace());
+ window.rfuCaptureResult = { log, trace };
+ console.log('[RFU capture]', log.length, 'samples,', trace.length, 'SPI words; see window.rfuCaptureResult');
+ console.table(log.filter((_, i) => i % 4 === 0));
+ }, ms);
+ return `capturing ${ms}ms - start the trade now`;
+ };
 
  function handleRtcGbaPacket(packet) {
  if (packet.type === 'gba-link-ready') {
@@ -5186,8 +5211,12 @@
  function drawRustFrame(runtime) {
  runtime.core.set_keys(rustGbaKeyBits);
  let frameDone = false;
- for (let slices = 0; slices < 8; slices++) {
- const result = runtime.core.run_slice(65536);
+ // While a wireless link is live, use short slices so each SEND leaves the
+ // emulator (and the reply can be generated) well inside the frame.
+ const sliceCycles = rtcLinkActive ? 16384 : 65536;
+ const maxSlices = rtcLinkActive ? 32 : 8;
+ for (let slices = 0; slices < maxSlices; slices++) {
+ const result = runtime.core.run_slice(sliceCycles);
  pumpRtcWireless(runtime);
  if (result !== 0) {
  frameDone = result === 1;
