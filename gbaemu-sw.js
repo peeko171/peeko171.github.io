@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gbaemu-v12';
+const CACHE_NAME = 'gbaemu-v13';
 const ROM_CACHE_NAME = 'gbaemu-roms-v1';
 
 // Offline save queue + background upload
