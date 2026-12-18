@@ -1,5 +1,7 @@
-const CACHE_NAME = 'gbaemu-v14';
-const ROM_CACHE_NAME = 'gbaemu-roms-v1';
+// Bump either name to invalidate that cache: the activate handler deletes every
+// older gbaemu-* cache, so stale app files and ROMs are discarded on update.
+const CACHE_NAME = 'gbaemu-v15';
+const ROM_CACHE_NAME = 'gbaemu-roms-v2';
 
 // Offline save queue + background upload
 const SAVE_WORKER_URL = 'https://gba.peeko171.workers.dev';
@@ -576,7 +578,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Serve cached ROMs from gbaemu-roms-v1 if present, otherwise fetch from
+  // Serve cached ROMs from the ROM cache if present, otherwise fetch from
   // network and remember the response for offline play.
   if (/\.(?:gb|gbc|gba)$/i.test(url.pathname)) {
     event.respondWith(

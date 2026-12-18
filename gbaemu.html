@@ -148,15 +148,6 @@
  top: 16px;
  }
 
- @media (min-width: 861px) {
- .chat-column {
- max-height: calc(100dvh - 32px);
- overflow-y: auto;
- overscroll-behavior: contain;
- scrollbar-width: thin;
- }
- }
-
  .chat-column > .panel {
  display: flex;
  flex-direction: column;
@@ -447,43 +438,6 @@
  align-items: center;
  justify-content: space-between;
  gap: 8px;
- }
-
- .cloud-panel-toggle {
- flex: 1;
- min-width: 0;
- justify-content: flex-start;
- gap: 8px;
- padding: 2px 0;
- background: transparent;
- color: var(--text);
- text-align: left;
- }
-
- .cloud-panel-toggle:hover:not(:disabled) {
- background: transparent;
- }
-
- .cloud-panel-toggle::after {
- content: "▾";
- margin-left: auto;
- color: var(--text-muted);
- font-size: 1rem;
- transition: transform 0.15s ease;
- }
-
- #cloud-save-panel.collapsed .cloud-panel-toggle::after {
- transform: rotate(-90deg);
- }
-
- #cloud-save-panel.collapsed .cloud-panel-body {
- display: none;
- }
-
- .cloud-panel-body {
- display: flex;
- flex-direction: column;
- gap: 10px;
  }
 
  .cloud-sync-indicator {
@@ -2268,7 +2222,7 @@
   }
 }
 
-  /* ---- Settings, shortcuts, cheats and ROM info tools ---- */
+  /* ---- Settings, shortcuts and ROM info tools ---- */
   .tool-modal-backdrop {
   display: none;
   position: fixed;
@@ -2451,61 +2405,6 @@
   gap: 6px 14px;
   }
 
-  .cheat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  }
-
-  .cheat-item {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  padding: 8px;
-  }
-
-  .cheat-item > input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  margin: 2px 0 0;
-  accent-color: var(--accent);
-  }
-
-  .cheat-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  }
-
-  .cheat-fields input {
-  width: 100%;
-  }
-
-  .cheat-fields textarea {
-  min-height: 46px;
-  }
-
-  .cheat-meta {
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  line-height: 1.35;
-  }
-
-  .cheat-meta.good { color: #86efac; }
-  .cheat-meta.bad { color: #fca5a5; }
-
-  .cheat-empty {
-  color: var(--text-muted);
-  font-size: 0.82rem;
-  text-align: center;
-  padding: 10px;
-  }
-
   .rom-info-grid {
   display: grid;
   grid-template-columns: minmax(110px, 0.42fr) minmax(0, 1fr);
@@ -2607,7 +2506,6 @@
  <button id="btn-rtc-time" class="secondary" aria-haspopup="dialog">RTC Clock</button>
  <button id="btn-diagnostics" class="secondary" aria-haspopup="dialog">Diagnostics</button>
  <button id="btn-rom-info" class="secondary" aria-haspopup="dialog" disabled>ROM Info</button>
- <button id="btn-cheats" class="secondary" aria-haspopup="dialog" disabled>Cheats</button>
  <button id="btn-settings" class="secondary" aria-haspopup="dialog">⚙ Settings</button>
  <button id="btn-shortcuts" class="secondary" aria-label="Keyboard shortcuts" aria-haspopup="dialog">?</button>
  <span id="controller-status">No controller detected</span>
@@ -2689,6 +2587,65 @@
  </div>
  </div>
 
+ <!-- Cloud Save / Load (Cloudflare Worker -> Cloudinary + JSONBin, per game) -->
+ <div class="panel" id="cloud-save-panel">
+ <div class="cloud-panel-header">
+ <div class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</div>
+ <div class="cloud-sync-indicator" id="cloud-sync-indicator" role="status" aria-live="polite" title="Cloud status">
+ <span class="cloud-sync-dot" aria-hidden="true"></span>
+ <span id="cloud-sync-label">Ready</span>
+ </div>
+ </div>
+ <div class="save-dates">
+ <span>peeko latest: <strong id="peeko-date">Loading...</strong></span>
+ <span>peeki latest: <strong id="peeki-date">Loading...</strong></span>
+ </div>
+ <div class="row">
+ <button id="btn-save-peeko" disabled>save (peeko)</button>
+ <button id="btn-save-peeki" disabled>save (peeki)</button>
+ </div>
+
+ <!-- Auto-Save Bar -->
+ <div class="autosave-bar">
+ <div class="autosave-status">
+ Auto-Save (every 3m): <strong id="autosave-state-label">OFF</strong>
+ <span id="autosave-last-time"></span>
+ </div>
+ <button id="btn-toggle-autosave" class="secondary small-btn" disabled>Enable Auto-Save</button>
+ </div>
+
+ <!-- Offline Save Queue Bar -->
+ <div class="offline-queue-bar" id="offline-queue-bar" hidden>
+ <div class="offline-queue-header">
+ <span>Offline Save Queue: <strong id="offline-queue-count">0 pending</strong></span>
+ <div class="row" style="gap:6px;">
+ <button id="btn-sync-queue-now" class="small-btn" type="button">Sync Now</button>
+ <button id="btn-clear-queue" class="secondary small-btn" type="button">Clear</button>
+ </div>
+ </div>
+ <div class="offline-queue-list" id="offline-queue-list"></div>
+ </div>
+
+ <!-- Cloud Backup History List -->
+ <div class="history-header">
+ <span class="history-title">Cloud Saves &amp; Backup History</span>
+ <button id="btn-refresh-history" class="secondary small-btn">Refresh</button>
+ </div>
+ <div id="backup-history-list">
+ <div class="history-empty">Loading cloud saves...</div>
+ </div>
+
+ <div class="row" style="margin-top: 4px;">
+ <input type="text" id="manual-public-id" placeholder="Manual Cloudinary public ID or URL" />
+ <select id="manual-file-type">
+ <option value="state">Save state (.state)</option>
+ <option value="sav">Battery save (.sav)</option>
+ </select>
+ <button id="btn-load-manual" class="secondary" disabled>Load Selected File</button>
+ </div>
+ </div>
+
+
  <!-- Local Save State & Battery Save -->
  <div class="panel" id="local-save-panel">
  <div class="panel-title">Local Saves</div>
@@ -2705,68 +2662,6 @@
  </div>
 
  <aside class="chat-column" id="chat-column" aria-label="Room chat">
- <!-- Cloud Save / Load (Cloudflare Worker -> Cloudinary + JSONBin, per game) -->
- <div class="panel cloud-side-panel collapsed" id="cloud-save-panel">
- <div class="cloud-panel-header">
- <button id="cloud-panel-toggle" class="cloud-panel-toggle" type="button" aria-expanded="false" aria-controls="cloud-panel-body">
- <span class="panel-title" id="cloud-panel-title">Cloud Save States (pokemon)</span>
- </button>
- <div class="cloud-sync-indicator" id="cloud-sync-indicator" role="status" aria-live="polite" title="Cloud status">
- <span class="cloud-sync-dot" aria-hidden="true"></span>
- <span id="cloud-sync-label">Ready</span>
- </div>
- </div>
- <div class="cloud-panel-body" id="cloud-panel-body">
- <div class="save-dates">
- <span>peeko latest: <strong id="peeko-date">Loading...</strong></span>
- <span>peeki latest: <strong id="peeki-date">Loading...</strong></span>
- </div>
- <div class="row">
- <button id="btn-save-peeko" disabled>save (peeko)</button>
- <button id="btn-save-peeki" disabled>save (peeki)</button>
- </div>
- 
- <!-- Auto-Save Bar -->
- <div class="autosave-bar">
- <div class="autosave-status">
- Auto-Save (every 3m): <strong id="autosave-state-label">OFF</strong>
- <span id="autosave-last-time"></span>
- </div>
- <button id="btn-toggle-autosave" class="secondary small-btn" disabled>Enable Auto-Save</button>
- </div>
- 
- <!-- Offline Save Queue Bar -->
- <div class="offline-queue-bar" id="offline-queue-bar" hidden>
- <div class="offline-queue-header">
- <span>Offline Save Queue: <strong id="offline-queue-count">0 pending</strong></span>
- <div class="row" style="gap:6px;">
- <button id="btn-sync-queue-now" class="small-btn" type="button">Sync Now</button>
- <button id="btn-clear-queue" class="secondary small-btn" type="button">Clear</button>
- </div>
- </div>
- <div class="offline-queue-list" id="offline-queue-list"></div>
- </div>
- 
- <!-- Cloud Backup History List -->
- <div class="history-header">
- <span class="history-title">Cloud Saves &amp; Backup History</span>
- <button id="btn-refresh-history" class="secondary small-btn">Refresh</button>
- </div>
- <div id="backup-history-list">
- <div class="history-empty">Loading cloud saves...</div>
- </div>
- 
- <div class="row" style="margin-top: 4px;">
- <input type="text" id="manual-public-id" placeholder="Manual Cloudinary public ID or URL" />
- <select id="manual-file-type">
- <option value="state">Save state (.state)</option>
- <option value="sav">Battery save (.sav)</option>
- </select>
- <button id="btn-load-manual" class="secondary" disabled>Load Selected File</button>
- </div>
- </div>
- </div>
- 
  <!-- Direct WebRTC Room Chat -->
  <div class="panel">
  <div class="panel-title">Room Chat</div>
@@ -3132,7 +3027,6 @@
  <h3>Tools</h3>
  <div class="tool-actions">
  <button id="btn-open-rominfo" class="secondary" type="button">ROM Info</button>
- <button id="btn-open-cheats" class="secondary" type="button">Cheat Manager</button>
  <button id="btn-open-shortcuts" class="secondary" type="button">Shortcuts</button>
  </div>
  </div>
@@ -3150,33 +3044,6 @@
  <p class="tool-hint">These are the active bindings. Change them in Settings → Input → Map Keyboard.</p>
  <div class="shortcut-grid" id="shortcuts-grid"></div>
  <div class="tool-status">Press <span class="kbd">?</span> to toggle this panel · <span class="kbd">Esc</span> to close.</div>
- </section>
- </div>
-
- <!-- Cheat manager -->
- <div class="tool-modal-backdrop" id="cheats-modal-backdrop" aria-hidden="true">
- <section class="tool-modal wide" role="dialog" aria-modal="true" aria-labelledby="cheats-modal-title">
- <div class="tool-modal-header">
- <h2 id="cheats-modal-title">Cheat Manager</h2>
- <button id="cheats-close" class="tool-modal-close" type="button" aria-label="Close cheat manager">×</button>
- </div>
- <p class="tool-hint" id="cheats-game-label">Load a ROM to edit cheats for it.</p>
- <div class="tool-section">
- <h3>Codes</h3>
- <div class="cheat-list" id="cheat-list"></div>
- <div class="tool-actions"><button id="cheat-add" class="secondary" type="button">+ Add cheat</button></div>
- </div>
- <div class="tool-section">
- <h3>Bulk import</h3>
- <p class="tool-hint">One cheat per <code>Name | code</code> line, or put a name on its own line followed by code lines. Codes are <code>XXXXXXXX YYYYYYYY</code> (or 12-digit CodeBreaker style); join multiple lines for one cheat with <code>+</code>. <code>#</code> lines are ignored.</p>
- <textarea id="cheat-bulk-input" rows="3" placeholder="Walk through walls&#10;02025A44 00000001&#10;Infinite money | 020257D8 000F423F"></textarea>
- <div class="tool-actions"><button id="cheat-bulk-import" class="secondary" type="button">Import codes</button></div>
- </div>
- <div class="tool-status" id="cheats-status" role="status" aria-live="polite"></div>
- <div class="tool-actions">
- <button id="cheats-clear" class="danger" type="button">Clear all</button>
- <button id="cheats-apply" type="button">Apply &amp; close</button>
- </div>
  </section>
  </div>
 
@@ -6094,7 +5961,6 @@
  btnLoadManual.disabled = !enabled;
  btnExportState.disabled = !enabled;
  btnExportSav.disabled = !enabled;
- document.getElementById('btn-cheats').disabled = !enabled;
  document.getElementById('btn-rom-info').disabled = !enabled;
  backupHistoryList.querySelectorAll('button').forEach((btn) => {
  btn.disabled = !enabled;
@@ -6490,7 +6356,6 @@
  }
  currentRomName = romFileName;
  loadStoredRtcOffset(currentRomName);
- loadCheats();
  refreshRomInfo();
  updateCloudPanelHeader();
  refreshSaveDates();
@@ -6499,14 +6364,12 @@
  if (/\.gba$/i.test(currentRomName)) {
  emulator = await createRustGbaRuntime(currentRomBlob, currentRomName, sramBlob);
  startRustGbaRuntime(emulator);
- applyCheats(true);
  syncEmulatorRtc(emulator);
  } else {
  const rtcOffsetSec = Math.round(rtcTimeOffsetMs / 1000);
  const launchOpts = {
  core: 'mgba',
  rom: new File([currentRomBlob], currentRomName),
- cheats: nostalgistCheatObjects(),
  retroarchConfig: {
  input_player1_l: 'a',
  input_player1_r: 's',
@@ -9097,7 +8960,7 @@
  });
 
  // ---------------------------------------------------------------------------
- // Tool modals: settings, keyboard shortcuts, cheats and ROM metadata
+ // Tool modals: settings, keyboard shortcuts and ROM metadata
  // ---------------------------------------------------------------------------
  let toolModalReturnFocus = null;
 
@@ -9184,7 +9047,6 @@
 
  bindToolModal('btn-settings', 'settings-modal-backdrop', 'settings-close');
  bindToolModal('btn-shortcuts', 'shortcuts-modal-backdrop', 'shortcuts-close');
- bindToolModal('btn-cheats', 'cheats-modal-backdrop', 'cheats-close');
  bindToolModal('btn-rom-info', 'rominfo-modal-backdrop', 'rominfo-close');
 
  // Move the less-used toolbar controls into the settings panes. Their IDs and
@@ -9458,250 +9320,7 @@
  });
 
  // ---------------------------------------------------------------------------
- // Cheats: stored per game, applied to the Rust core or to Nostalgist/mGBA
- // ---------------------------------------------------------------------------
- let cheats = [];
- let cheatsLoadedKey = null;
- function cheatsStorageKey() {
- return `gbaemu-cheats:${currentRomName}:${currentRomBlob?.size || 0}`;
- }
- function loadCheats() {
- const key = cheatsStorageKey();
- if (cheatsLoadedKey === key) return;
- cheatsLoadedKey = key;
- try {
- const stored = JSON.parse(localStorage.getItem(key) || '[]');
- cheats = Array.isArray(stored)
- ? stored.filter((c) => c && typeof c.code === 'string').map((c) => ({
- name: String(c.name || ''),
- code: String(c.code),
- enabled: c.enabled !== false
- }))
- : [];
- } catch {
- cheats = [];
- }
- }
- function saveCheats() {
- try { localStorage.setItem(cheatsStorageKey(), JSON.stringify(cheats)); } catch {}
- }
- function normalizeCheatCode(code) {
- return String(code).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).join('+');
- }
- function activeCheats() {
- loadCheats();
- return cheats.filter((cheat) => cheat.enabled && cheat.code.trim());
- }
- function nostalgistCheatObjects() {
- return activeCheats().map((cheat) => ({
- code: normalizeCheatCode(cheat.code),
- description: cheat.name || 'Cheat',
- enabled: true
- }));
- }
- function applyCheats(announce = false) {
- saveCheats();
- const active = activeCheats();
- if (isRustGbaRuntime() && emulator?.core?.set_cheats) {
- try {
- emulator.core.set_cheats(active.map((cheat) => normalizeCheatCode(cheat.code)).join('\n'));
- } catch (error) {
- if (announce) setStatus(`Cheats could not be applied: ${error.message}`);
- }
- } else if (emulator && typeof emulator.setCheats === 'function') {
- try {
- emulator.setCheats(active.map((cheat) => ({
- code: normalizeCheatCode(cheat.code),
- description: cheat.name || 'Cheat',
- enabled: true
- })));
- } catch (error) {
- if (announce) setStatus(`Cheats could not be applied: ${error.message}`);
- }
- }
- if (announce && active.length) {
- setStatus(`Applied ${active.length} cheat${active.length === 1 ? '' : 's'} to ${currentRomName}.`);
- }
- }
 
- function setCheatStatus(message, kind = '') {
- const el = document.getElementById('cheats-status');
- el.textContent = message;
- el.className = `tool-status${kind ? ` ${kind}` : ''}`;
- }
- function updateCheatMeta(index = null) {
- const core = isRustGbaRuntime() ? emulator?.core : null;
- const indices = index === null ? cheats.map((_, i) => i) : [index];
- for (const i of indices) {
- const el = document.querySelector(`[data-cheat-meta="${i}"]`);
- if (!el) continue;
- if (core?.parse_cheat_summary) {
- try {
- const [supported, unsupported, total] = core.parse_cheat_summary(cheats[i].code);
- if (!total) {
- el.textContent = 'No code lines yet.';
- } else if (unsupported) {
- el.textContent = `${supported} usable · ${unsupported} unsupported code line(s).`;
- el.className = 'cheat-meta bad';
- } else {
- el.textContent = `${supported} code line(s) ready.`;
- el.className = 'cheat-meta good';
- }
- } catch (error) {
- el.textContent = `Validation failed: ${error.message}`;
- el.className = 'cheat-meta bad';
- }
- } else {
- el.textContent = 'Saved locally · validated when a GBA ROM is running.';
- el.className = 'cheat-meta';
- }
- }
- }
- function renderCheats() {
- loadCheats();
- const list = document.getElementById('cheat-list');
- list.textContent = '';
- if (!cheats.length) {
- const empty = document.createElement('div');
- empty.className = 'cheat-empty';
- empty.textContent = 'No cheats saved for this game yet. Add one below or import a list.';
- list.appendChild(empty);
- }
- cheats.forEach((cheat, index) => {
- const item = document.createElement('div');
- item.className = 'cheat-item';
- const check = document.createElement('input');
- check.type = 'checkbox';
- check.checked = cheat.enabled;
- check.setAttribute('aria-label', `Enable ${cheat.name || `cheat ${index + 1}`}`);
- check.addEventListener('change', () => {
- cheats[index].enabled = check.checked;
- applyCheats();
- updateCheatMeta(index);
- });
- const fields = document.createElement('div');
- fields.className = 'cheat-fields';
- const nameInput = document.createElement('input');
- nameInput.type = 'text';
- nameInput.value = cheat.name;
- nameInput.placeholder = 'Cheat name';
- nameInput.setAttribute('aria-label', 'Cheat name');
- nameInput.addEventListener('input', () => {
- cheats[index].name = nameInput.value;
- saveCheats();
- });
- const codeInput = document.createElement('textarea');
- codeInput.value = cheat.code;
- codeInput.placeholder = '02025A44 00000001';
- codeInput.setAttribute('aria-label', 'Cheat codes');
- codeInput.addEventListener('input', () => {
- cheats[index].code = codeInput.value;
- saveCheats();
- updateCheatMeta(index);
- });
- const meta = document.createElement('span');
- meta.className = 'cheat-meta';
- meta.dataset.cheatMeta = String(index);
- fields.append(nameInput, codeInput, meta);
- const remove = document.createElement('button');
- remove.className = 'secondary small-btn';
- remove.type = 'button';
- remove.textContent = 'Delete';
- remove.addEventListener('click', () => {
- cheats.splice(index, 1);
- applyCheats();
- renderCheats();
- });
- item.append(check, fields, remove);
- list.appendChild(item);
- updateCheatMeta(index);
- });
- }
- function importBulkCheats(text) {
- loadCheats();
- let current = null;
- let added = 0;
- for (const raw of text.split(/\r?\n/)) {
- const line = raw.trim();
- if (!line || line.startsWith('#') || line.startsWith('//')) continue;
- if (line.includes('|')) {
- const parts = line.split('|');
- current = { name: parts[0].trim(), code: parts.slice(1).join('|').trim(), enabled: true };
- cheats.push(current);
- added++;
- } else if (/^[0-9a-fA-F\s+]+$/.test(line) && (line.match(/[0-9a-fA-F]/g) || []).length >= 12) {
- if (!current) {
- current = { name: '', code: '', enabled: true };
- cheats.push(current);
- added++;
- }
- current.code = current.code ? `${current.code}+${line}` : line;
- } else {
- current = { name: line, code: '', enabled: true };
- cheats.push(current);
- added++;
- }
- }
- saveCheats();
- applyCheats();
- renderCheats();
- setCheatStatus(added ? `Imported ${added} cheat(s).` : 'Nothing to import.', added ? 'good' : '');
- document.getElementById('cheat-bulk-input').value = '';
- }
- function openCheatManager() {
- loadCheats();
- document.getElementById('cheats-game-label').textContent = currentRomBlob
- ? `Cheats for ${currentRomName} · stored locally per game.`
- : 'Load a ROM to edit cheats for it.';
- setCheatStatus('');
- renderCheats();
- openToolModal('cheats-modal-backdrop');
- }
- document.getElementById('btn-cheats').addEventListener('click', openCheatManager);
- document.getElementById('btn-open-cheats').addEventListener('click', () => document.getElementById('btn-cheats').click());
- document.getElementById('cheat-add').addEventListener('click', () => {
- loadCheats();
- cheats.push({ name: '', code: '', enabled: true });
- saveCheats();
- renderCheats();
- document.querySelector('.cheat-item:last-child input[type="text"]')?.focus();
- });
- document.getElementById('cheat-bulk-import').addEventListener('click', () => {
- importBulkCheats(document.getElementById('cheat-bulk-input').value);
- });
- document.getElementById('cheats-clear').addEventListener('click', () => {
- if (!cheats.length) return;
- if (!window.confirm(`Delete all ${cheats.length} cheat(s) for ${currentRomName}?`)) return;
- cheats = [];
- applyCheats();
- renderCheats();
- setCheatStatus('All cheats cleared.', 'good');
- });
- document.getElementById('cheats-apply').addEventListener('click', () => {
- applyCheats(true);
- closeToolModal(document.getElementById('cheats-modal-backdrop'));
- });
-
- // Collapsible cloud-save card in the side column (expanded inside the mobile sheet)
- const cloudPanelToggle = document.getElementById('cloud-panel-toggle');
- const cloudCollapseStorageKey = 'gba-cloud-panel-collapsed';
- function readCloudPanelCollapsed() {
- try { return localStorage.getItem(cloudCollapseStorageKey) !== 'false'; } catch { return true; }
- }
- function setCloudPanelCollapsed(collapsed, persist = true) {
- cloudSavePanel.classList.toggle('collapsed', collapsed);
- cloudPanelToggle.setAttribute('aria-expanded', String(!collapsed));
- if (persist) {
- try { localStorage.setItem(cloudCollapseStorageKey, String(collapsed)); } catch {}
- }
- }
- setCloudPanelCollapsed(mobileSheetMedia.matches ? false : readCloudPanelCollapsed(), false);
- cloudPanelToggle.addEventListener('click', () => {
- setCloudPanelCollapsed(!cloudSavePanel.classList.contains('collapsed'));
- });
- mobileSheetMedia.addEventListener?.('change', () => {
- setCloudPanelCollapsed(mobileSheetMedia.matches ? false : readCloudPanelCollapsed(), false);
- });
 </script>
 </body>
 </html>
