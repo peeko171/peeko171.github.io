@@ -3036,7 +3036,7 @@
  <div class="panel-title">AI Assistant</div>
  <div class="ai-chat" id="ai-chat">
  <div class="rtc-chat-toolbar ai-chat-toolbar">
- <span class="offline-badge" title="Model is chosen automatically by the Worker">Auto · free model</span>
+ <span class="offline-badge" title="Model used by the Worker: nvidia/nemotron-3.5-lightning:free via Kilo Gateway (free)">Nemotron 3.5 Lightning · free</span>
  <button id="ai-stop" class="secondary small-btn" type="button" hidden>Stop</button>
  <button id="ai-clear" class="secondary small-btn" type="button">Clear</button>
  <span id="ai-status" class="rtc-chat-status">Powered by your Worker — the API key stays server-side.</span>
@@ -3049,7 +3049,7 @@
  spellcheck="false" autocomplete="off" />
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
- <p class="tool-hint">The assistant chooses its own search terms and checks <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a> for Unbound questions, then cites the pages it used. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <p class="tool-hint">The <strong>Worker</strong> searches <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a> using a dictionary of all Pokémon, towns and locations, and falls back to a DuckDuckGo web search if the wiki has nothing. The model itself cannot browse — it only answers from the text the Worker sends it, and cites those source URLs. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
@@ -10958,9 +10958,10 @@
  try { event = JSON.parse(data); } catch { continue; }
  if (event.error) throw new Error(event.error);
  if (Array.isArray(event.wiki)) {
+ const label = event.source === 'web' ? 'web search' : 'Unbound Wiki';
  aiSetStatus(event.wiki.length
- ? `Checked Unbound Wiki · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
- : 'Unbound Wiki · no matching page', 'thinking');
+ ? `Checked ${label} · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
+ : 'No matching wiki or web page', 'thinking');
  continue;
  }
  if (event.thinking || event.reasoning) continue; // keep the loader, show no reasoning text
