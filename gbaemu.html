@@ -1139,6 +1139,13 @@
  min-width: 0;
  }
 
+ .history-actions {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ flex-shrink: 0;
+ }
+
  .history-meta {
  display: flex;
  align-items: center;
@@ -1480,6 +1487,25 @@
 
  #archive-import-modal-backdrop .modal-box {
  max-width: 440px;
+ }
+
+ #master-pwd-modal-backdrop {
+ display: none;
+ position: fixed;
+ inset: 0;
+ background: rgba(0, 0, 0, 0.72);
+ z-index: 10007;
+ align-items: center;
+ justify-content: center;
+ padding: 16px;
+ }
+
+ #master-pwd-modal-backdrop.open {
+ display: flex;
+ }
+
+ #master-pwd-modal-backdrop .modal-box {
+ max-width: 420px;
  }
 
  .restore-description {
@@ -2855,13 +2881,34 @@
  <h2 id="archive-import-title">Import save archive</h2>
  <div class="restore-description" id="archive-import-description"></div>
  <div class="modal-field">
- <label for="archive-import-password">Cloud save password</label>
- <input type="password" id="archive-import-password" autocomplete="current-password" />
+ <label for="archive-import-peeko-password">peeko password</label>
+ <input type="password" id="archive-import-peeko-password" autocomplete="current-password" />
+ </div>
+ <div class="modal-field">
+ <label for="archive-import-peeki-password">peeki password</label>
+ <input type="password" id="archive-import-peeki-password" autocomplete="current-password" />
  </div>
  <div class="modal-error" id="archive-import-error"></div>
  <div class="row" style="justify-content: flex-end;">
  <button id="archive-import-cancel" class="secondary">Cancel</button>
  <button id="archive-import-confirm">Upload Saves</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- Master Password Modal (delete cloud saves) -->
+ <div id="master-pwd-modal-backdrop">
+ <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="master-pwd-title">
+ <h2 id="master-pwd-title">Delete cloud save</h2>
+ <div class="restore-description" id="master-pwd-description"></div>
+ <div class="modal-field">
+ <label for="master-pwd-input">Master password</label>
+ <input type="password" id="master-pwd-input" autocomplete="off" />
+ </div>
+ <div class="modal-error" id="master-pwd-error"></div>
+ <div class="row" style="justify-content: flex-end;">
+ <button id="master-pwd-cancel" class="secondary">Cancel</button>
+ <button id="master-pwd-confirm">Delete Save</button>
  </div>
  </div>
  </div>
@@ -7108,6 +7155,126 @@
  return null;
  }
 
+ function getCloudFileId(entry) {
+ if (entry?.file_id) return entry.file_id;
+ try {
+ const path = new URL(entry.url, window.location.href).pathname;
+ const match = path.match(/\/file\/([^/]+)$/);
+ return match ? decodeURIComponent(match[1]) : null;
+ } catch (err) {
+ return null;
+ }
+ }
+
+ function promptMasterPassword(description) {
+ return new Promise((resolve) => {
+ const backdrop = document.getElementById('master-pwd-modal-backdrop');
+ const descriptionEl = document.getElementById('master-pwd-description');
+ const input = document.getElementById('master-pwd-input');
+ const error = document.getElementById('master-pwd-error');
+ const cancelButton = document.getElementById('master-pwd-cancel');
+ const confirmButton = document.getElementById('master-pwd-confirm');
+
+ descriptionEl.textContent = description;
+ input.value = '';
+ error.textContent = '';
+ backdrop.classList.add('open');
+ setTimeout(() => input.focus(), 30);
+
+ const cleanup = (result) => {
+ backdrop.classList.remove('open');
+ cancelButton.removeEventListener('click', onCancel);
+ confirmButton.removeEventListener('click', onConfirm);
+ input.removeEventListener('keydown', onKeyDown);
+ resolve(result);
+ };
+ const onCancel = () => cleanup(null);
+ const onConfirm = () => {
+ if (!input.value) {
+ error.textContent = 'Please enter the master password.';
+ input.focus();
+ return;
+ }
+ // The password is never checked here; worker.js validates it server-side.
+ cleanup(input.value);
+ };
+ const onKeyDown = (event) => {
+ if (event.key === 'Enter') {
+ event.preventDefault();
+ onConfirm();
+ } else if (event.key === 'Escape') {
+ event.preventDefault();
+ onCancel();
+ }
+ };
+
+ cancelButton.addEventListener('click', onCancel);
+ confirmButton.addEventListener('click', onConfirm);
+ input.addEventListener('keydown', onKeyDown);
+ });
+ }
+
+ async function clearDeletedSaveFromCache(gameKey, fileId) {
+ if (!('caches' in window)) return;
+ try {
+ const cache = await caches.open('gbaemu-saves-v1');
+ // Drop the cached index so the next refresh fetches fresh metadata; the
+ // service worker then repopulates it from the network.
+ await cache.delete(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}`, { ignoreVary: true });
+ if (fileId) {
+ await cache.delete(`${WORKER_URL}/file/${encodeURIComponent(fileId)}`, {
+ ignoreSearch: true,
+ ignoreVary: true
+ });
+ }
+ } catch (err) {
+ console.warn('Could not clear cached cloud save:', err);
+ }
+ }
+
+ async function deleteCloudSave(entry) {
+ const gameKey = getGameKey();
+ const fileId = getCloudFileId(entry);
+ if (!fileId) {
+ setStatus('This save has no file ID and cannot be deleted.');
+ return;
+ }
+ const slot = entry.isAuto ? `${entry.slot}_auto` : entry.slot;
+ const when = entry.updatedAt ? formatDate(entry.updatedAt) : 'previously';
+ const masterPassword = await promptMasterPassword(
+ `Permanently delete the ${slot} save for ${gameKey} (${when})? This cannot be undone.`
+ );
+ if (!masterPassword) {
+ setStatus('Cloud save deletion cancelled.');
+ return;
+ }
+
+ try {
+ setCloudSyncState('syncing', 'Deleting');
+ // POST /delete on the worker expects: gameKey, slot (peeko/peeki/peeko_auto/
+ // peeki_auto), file_id and the master password in the "master" field. The
+ // secret is only checked by the worker, never stored in this page.
+ const form = new FormData();
+ form.append('gameKey', gameKey);
+ form.append('slot', slot);
+ form.append('file_id', fileId);
+ form.append('master', masterPassword);
+ const res = await fetch(`${WORKER_URL}/delete`, { method: 'POST', body: form });
+ if (res.status === 401 || res.status === 403) throw new Error('Incorrect master password.');
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok) throw new Error(data.error || `Delete HTTP ${res.status}`);
+ await clearDeletedSaveFromCache(gameKey, fileId);
+ setCloudSyncState('saved', 'Synced');
+ setStatus(`Deleted ${slot} save for ${gameKey}.`);
+ await refreshSaveDates();
+ } catch (err) {
+ console.warn('Cloud save deletion failed:', err);
+ setCloudSyncState(navigator.onLine ? 'error' : 'offline',
+ navigator.onLine ? 'Delete error' : 'Offline');
+ setStatus(`Delete failed: ${err.message}`);
+ }
+ }
+
  function renderBackupHistory(gameRecord) {
  backupHistoryList.innerHTML = '';
  const combined = [];
@@ -7203,8 +7370,19 @@
  loadBtn.disabled = !emulator;
  loadBtn.addEventListener('click', () => loadFromCloudUrl(entry));
 
+ const deleteBtn = document.createElement('button');
+ deleteBtn.className = 'danger small-btn';
+ deleteBtn.textContent = 'Delete';
+ deleteBtn.title = 'Delete this cloud save (requires the master password)';
+ deleteBtn.addEventListener('click', () => deleteCloudSave(entry));
+
+ const actions = document.createElement('div');
+ actions.className = 'history-actions';
+ actions.appendChild(loadBtn);
+ actions.appendChild(deleteBtn);
+
  row.appendChild(info);
- row.appendChild(loadBtn);
+ row.appendChild(actions);
  backupHistoryList.appendChild(row);
  });
  }
@@ -8094,19 +8272,21 @@
  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
  }
 
- function formatArchiveReadme(entries, gameKey, exportedAt) {
+ function formatArchiveReadme(entries, gameKey, exportedAt, slot) {
  const lines = [
  'Web GB / GBC / GBA Emulator - Save Archive',
  '==========================================',
  '',
  `Game:     ${gameKey}`,
+ `Slot:     ${slot || 'unknown'}`,
  `Exported: ${exportedAt}`,
  `States:   ${entries.length}`,
  'Format:   gbaemu-save-archive v1',
  '',
  'Restore this archive with the emulator\'s "Import Archive" button.',
- 'manifest.json is the machine-readable index used by the importer.',
- 'Files in states/ are raw emulator save states.',
+ 'Each cloud slot has its own folder (peeko/ and peeki/) containing a',
+ 'manifest.json, this README, saves.csv and a states/ folder of raw',
+ 'emulator save states. The importer asks for a password for each slot.',
  '',
  'Saves',
  '-----',
@@ -8184,38 +8364,51 @@
  setStatus(`No cloud saves found for ${gameKey} to export.`);
  return;
  }
+ // peeko and peeki have separate cloud passwords, so give each slot its own
+ // folder with a self-contained manifest, README, CSV and states/ directory.
+ // States are still numbered in the original collectArchiveEntries order and
+ // each manifest stores that order, so the importer restores it exactly.
+ const folders = new Map([
+ ['peeko', { manifestEntries: [] }],
+ ['peeki', { manifestEntries: [] }]
+ ]);
  const files = [];
- const manifestEntries = [];
+ const exportedAt = new Date().toISOString();
  for (let index = 0; index < entries.length; index++) {
  const entry = entries[index];
- const path = `states/${String(index + 1).padStart(4, '0')}.state`;
+ const folder = folders.has(entry.displaySlot) ? entry.displaySlot : 'peeko';
+ const path = `${folder}/states/${String(index + 1).padStart(4, '0')}.state`;
  const blob = await fetchArchiveStateBlob(entry.url);
  files.push({ name: path, data: new Uint8Array(await blob.arrayBuffer()) });
- manifestEntries.push({ path, ...entry });
+ folders.get(folder).manifestEntries.push({ path, ...entry, order: index });
  showRomLoadingProgress(`Packing save archive (${index + 1}/${entries.length})...`, index + 1, entries.length);
  }
- const exportedAt = new Date().toISOString();
+ for (const [folder, group] of folders) {
+ const manifestEntries = group.manifestEntries;
+ if (!manifestEntries.length) continue;
  const manifest = {
  format: ARCHIVE_FORMAT,
  version: ARCHIVE_VERSION,
  gameKey,
  exportedAt,
+ slot: folder,
  entries: manifestEntries
  };
- files.unshift(
+ files.push(
  {
- name: 'manifest.json',
+ name: `${folder}/manifest.json`,
  data: new TextEncoder().encode(JSON.stringify(manifest, null, 2))
  },
  {
- name: 'README.txt',
- data: new TextEncoder().encode(formatArchiveReadme(manifestEntries, gameKey, exportedAt))
+ name: `${folder}/README.txt`,
+ data: new TextEncoder().encode(formatArchiveReadme(manifestEntries, gameKey, exportedAt, folder))
  },
  {
- name: 'saves.csv',
+ name: `${folder}/saves.csv`,
  data: new TextEncoder().encode(formatArchiveCsv(manifestEntries))
  }
  );
+ }
  const archiveUrl = URL.createObjectURL(createSaveArchiveZip(files));
  const link = document.createElement('a');
  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -8225,7 +8418,7 @@
  link.click();
  link.remove();
  setTimeout(() => URL.revokeObjectURL(archiveUrl), 60000);
- setStatus(`Exported ${entries.length} save state(s) for ${gameKey}.`);
+ setStatus(`Exported ${entries.length} save state(s) for ${gameKey} into peeko/peeki folders.`);
  } catch (err) {
  console.warn('Save archive export failed:', err);
  setStatus(`Export failed: ${err.message}`);
@@ -8235,43 +8428,113 @@
  }
  }
 
- function promptArchiveImport(count, gameKey, archiveGameKey) {
+ function parseArchiveManifest(bytes, label) {
+ let manifest;
+ try {
+ manifest = JSON.parse(new TextDecoder().decode(bytes));
+ } catch (err) {
+ throw new Error(`${label} is not a valid JSON manifest.`);
+ }
+ if (manifest.format !== ARCHIVE_FORMAT || manifest.version !== ARCHIVE_VERSION) {
+ throw new Error(`Unsupported save archive format in ${label}.`);
+ }
+ return manifest;
+ }
+
+ // New archives keep a manifest per slot folder; fall back to a root manifest
+ // so archives exported by older builds can still be restored.
+ function collectImportGroups(files) {
+ const groups = [];
+ const folderManifests = ['peeko', 'peeki']
+ .map((slot) => ({ slot, bytes: files.get(`${slot}/manifest.json`) }))
+ .filter((item) => item.bytes);
+ if (folderManifests.length) {
+ for (const { slot, bytes } of folderManifests) {
+ const manifest = parseArchiveManifest(bytes, `${slot}/manifest.json`);
+ const entries = (Array.isArray(manifest.entries) ? manifest.entries : [])
+ .filter((entry) => entry && typeof entry.path === 'string' && files.has(entry.path))
+ .map((entry) => ({ ...entry, data: files.get(entry.path), displaySlot: slot }));
+ groups.push({ slot, count: entries.length, gameKey: manifest.gameKey, entries });
+ }
+ return groups;
+ }
+
+ const rootBytes = files.get('manifest.json');
+ if (!rootBytes) throw new Error('Archive has no manifest.json.');
+ const manifest = parseArchiveManifest(rootBytes, 'manifest.json');
+ const allEntries = (Array.isArray(manifest.entries) ? manifest.entries : [])
+ .filter((entry) => entry && typeof entry.path === 'string' && files.has(entry.path));
+ const grouped = new Map([
+ ['peeko', []],
+ ['peeki', []]
+ ]);
+ allEntries.forEach((entry, index) => {
+ const rawSlot = typeof entry.displaySlot === 'string' ? entry.displaySlot : 'peeko';
+ const slot = grouped.has(rawSlot) ? rawSlot : 'peeko';
+ grouped.get(slot).push({
+ ...entry,
+ data: files.get(entry.path),
+ displaySlot: slot,
+ order: index
+ });
+ });
+ for (const [slot, entries] of grouped) {
+ if (entries.length) {
+ groups.push({ slot, count: entries.length, gameKey: manifest.gameKey, entries });
+ }
+ }
+ return groups;
+ }
+
+ function promptArchiveImport(gameKey, groups, archiveGameKey) {
  return new Promise((resolve) => {
  const backdrop = document.getElementById('archive-import-modal-backdrop');
  const description = document.getElementById('archive-import-description');
- const passwordInput = document.getElementById('archive-import-password');
+ const peekoInput = document.getElementById('archive-import-peeko-password');
+ const peekiInput = document.getElementById('archive-import-peeki-password');
  const error = document.getElementById('archive-import-error');
  const cancelButton = document.getElementById('archive-import-cancel');
  const confirmButton = document.getElementById('archive-import-confirm');
+ const inputs = { peeko: peekoInput, peeki: peekiInput };
+ const required = new Set(groups.map((group) => group.slot));
+ const countFor = (slot) => groups.find((group) => group.slot === slot)?.count || 0;
+ const total = groups.reduce((sum, group) => sum + group.count, 0);
  const mismatch = archiveGameKey && archiveGameKey !== gameKey
  ? ` This archive was exported from "${archiveGameKey}", but you are playing "${gameKey}".`
  : '';
 
  description.textContent =
- `${navigator.onLine ? 'Upload' : 'Queue'} ${count} archived save state${count === 1 ? '' : 's'} ` +
- `for ${gameKey}? Slots and notes are kept; the cloud assigns new timestamps. ` +
- `Importing again creates new history entries.${mismatch}`;
+ `${navigator.onLine ? 'Upload' : 'Queue'} ${total} archived save state${total === 1 ? '' : 's'} ` +
+ `for ${gameKey} — peeko: ${countFor('peeko')}, peeki: ${countFor('peeki')}. ` +
+ `Slots and notes are kept; the cloud assigns new timestamps. ` +
+ `Enter the password for each slot that has saves. Importing again creates new history entries.${mismatch}`;
  confirmButton.textContent = navigator.onLine ? 'Upload Saves' : 'Queue Saves';
- passwordInput.value = '';
+ peekoInput.value = '';
+ peekiInput.value = '';
  error.textContent = '';
  backdrop.classList.add('open');
- setTimeout(() => passwordInput.focus(), 30);
+ setTimeout(() => (required.has('peeko') ? peekoInput : peekiInput).focus(), 30);
 
  const cleanup = (result) => {
  backdrop.classList.remove('open');
  cancelButton.removeEventListener('click', onCancel);
  confirmButton.removeEventListener('click', onConfirm);
- passwordInput.removeEventListener('keydown', onKeyDown);
+ for (const input of [peekoInput, peekiInput]) input.removeEventListener('keydown', onKeyDown);
  resolve(result);
  };
  const onCancel = () => cleanup(null);
  const onConfirm = () => {
- if (!passwordInput.value) {
- error.textContent = 'Please enter a password.';
- passwordInput.focus();
+ const passwords = {};
+ for (const slot of ['peeko', 'peeki']) {
+ const value = inputs[slot].value;
+ if (required.has(slot) && !value) {
+ error.textContent = `Please enter the ${slot} password.`;
+ inputs[slot].focus();
  return;
  }
- cleanup(passwordInput.value);
+ passwords[slot] = value;
+ }
+ cleanup(passwords);
  };
  const onKeyDown = (event) => {
  if (event.key === 'Enter') {
@@ -8285,7 +8548,8 @@
 
  cancelButton.addEventListener('click', onCancel);
  confirmButton.addEventListener('click', onConfirm);
- passwordInput.addEventListener('keydown', onKeyDown);
+ peekoInput.addEventListener('keydown', onKeyDown);
+ peekiInput.addEventListener('keydown', onKeyDown);
  });
  }
 
@@ -8293,34 +8557,36 @@
  try {
  setStatus(`Reading archive ${file.name}...`);
  const files = await readSaveArchiveZip(file);
- const manifestBytes = files.get('manifest.json');
- if (!manifestBytes) throw new Error('Archive has no manifest.json.');
- const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
- if (manifest.format !== ARCHIVE_FORMAT || manifest.version !== ARCHIVE_VERSION) {
- throw new Error('Unsupported save archive format.');
- }
- const entries = (Array.isArray(manifest.entries) ? manifest.entries : [])
- .filter((entry) => entry && typeof entry.path === 'string' && files.has(entry.path))
- .map((entry) => ({ ...entry, data: files.get(entry.path) }));
- if (!entries.length) throw new Error('Archive contains no save states.');
- if (entries.length > 500) throw new Error('Archive contains too many save states.');
+ const groups = collectImportGroups(files);
+ const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
+ if (!total) throw new Error('Archive contains no save states.');
+ if (total > 500) throw new Error('Archive contains too many save states.');
 
  const gameKey = getGameKey();
- const password = await promptArchiveImport(entries.length, gameKey, manifest.gameKey);
- if (!password) {
+ const archiveGameKey = groups.find((group) => group.gameKey)?.gameKey || '';
+ const passwords = await promptArchiveImport(gameKey, groups, archiveGameKey);
+ if (!passwords) {
  setStatus('Archive import cancelled.');
  return;
  }
 
  setCloudSyncState('syncing', 'Importing');
  const online = navigator.onLine;
+ // Flatten both slot folders back into the archive's original save order.
+ const importEntries = groups.reduce((all, group) => all.concat(group.entries), []);
+ if (importEntries.every((entry) => Number.isFinite(entry.order))) {
+ importEntries.sort((a, b) => a.order - b.order);
+ }
  let done = 0;
- for (const entry of entries) {
- const slot = typeof entry.slot === 'string' && entry.slot ? entry.slot : 'peeko';
+ for (const entry of importEntries) {
+ const password = passwords[entry.displaySlot];
+ if (!password) continue;
+ const slot = typeof entry.slot === 'string' && entry.slot ? entry.slot : entry.displaySlot;
  const note = typeof entry.note === 'string' ? entry.note : '';
  const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
  const stateBlob = new Blob([entry.data], { type: 'application/octet-stream' });
- const displaySlot = typeof entry.displaySlot === 'string' ? entry.displaySlot : 'peeko';
+ // The folder is authoritative for the display slot, even for legacy entries.
+ const displaySlot = entry.displaySlot;
 
  if (!online) {
  await enqueueOfflineSave({
@@ -8342,15 +8608,15 @@
  form.append('note', note);
  form.append('file', stateBlob, fileName);
  const res = await fetch(`${WORKER_URL}/save`, { method: 'POST', body: form });
- if (res.status === 401) throw new Error('Invalid cloud save password.');
+ if (res.status === 401) throw new Error(`Invalid ${displaySlot} cloud save password.`);
  const data = await res.json().catch(() => ({}));
  if (!res.ok) throw new Error(data.error || `Upload HTTP ${res.status}`);
  }
  done++;
  showRomLoadingProgress(
- `${online ? 'Uploading' : 'Queuing'} imported saves (${done}/${entries.length})...`,
+ `${online ? 'Uploading' : 'Queuing'} imported saves (${done}/${total})...`,
  done,
- entries.length
+ total
  );
  }
 
