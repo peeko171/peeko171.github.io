@@ -293,7 +293,7 @@
 
  .mobile-sheet-tabs {
  display: grid;
- grid-template-columns: repeat(3, 1fr);
+ grid-template-columns: repeat(4, 1fr);
  gap: 6px;
  padding: 0 12px 10px;
  }
@@ -2516,6 +2516,192 @@
   }
   }
 
+  /* Debugger: memory / VRAM / palette / OAM / write-watch */
+  .tool-modal.debugger-modal {
+  max-width: 940px;
+  }
+
+  .debug-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  }
+
+  .debug-pane {
+  display: none;
+  min-height: 0;
+  overflow-y: auto;
+  }
+
+  .debug-pane.active {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  }
+
+  .debug-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  }
+
+  .debug-toolbar label {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  }
+
+  .debug-toolbar input[type="text"] {
+  flex: 0 0 auto;
+  width: 122px;
+  min-width: 110px;
+  padding: 5px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  }
+
+  .debug-toolbar select {
+  font-size: 0.8rem;
+  }
+
+  .debug-mono {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  white-space: pre;
+  overflow: auto;
+  margin: 0;
+  }
+
+  .debug-hex {
+  max-height: 280px;
+  }
+
+  .debug-cpu {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  }
+
+  .debug-cpu span { color: var(--text-muted); }
+  .debug-cpu b { color: var(--text); font-weight: 600; }
+
+  .debug-canvas-wrap {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 8px;
+  max-height: 300px;
+  overflow: auto;
+  display: flex;
+  justify-content: center;
+  }
+
+  .debug-canvas-wrap canvas {
+  image-rendering: pixelated;
+  max-width: 100%;
+  height: auto;
+  }
+
+  .debug-table-wrap {
+  max-height: 280px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  }
+
+  .debug-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.72rem;
+  }
+
+  .debug-table th, .debug-table td {
+  padding: 3px 7px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  }
+
+  .debug-table th {
+  color: var(--text-muted);
+  font-weight: 700;
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  }
+
+  .debug-table td.num { color: #c4b5fd; }
+  .debug-table tbody tr:hover { background: var(--surface-hover); }
+
+  .debug-status { color: var(--text-muted); font-size: 0.78rem; min-height: 16px; }
+  .debug-status.good { color: #86efac; }
+  .debug-status.bad { color: #fca5a5; }
+
+  @media (max-width: 620px) {
+  .debug-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .debug-cpu { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  /* AI assistant panel (proxied through a Cloudflare Worker) */
+  #ai-chat-messages {
+  flex: 0 0 auto;
+  height: 220px;
+  min-height: 140px;
+  max-height: 300px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  }
+
+  .ai-message { white-space: pre-wrap; }
+
+  .ai-options {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  padding: 7px 9px;
+  font-size: 0.8rem;
+  }
+
+  .ai-options summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-weight: 700;
+  }
+
+  .ai-options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  }
+
+  .ai-options-body label { color: var(--text-muted); }
+  .ai-options-body input[type="text"] { width: 100%; min-width: 0; }
+  .ai-options-body .tool-hint { margin: 0; }
+
+  .ai-chat-status.thinking { color: #c4b5fd; font-weight: 600; }
+
+  @media (max-width: 520px) {
+  #ai-chat-messages { height: 180px; max-height: 220px; }
+  }
+
 </style>
 </head>
 <body>
@@ -2552,6 +2738,7 @@
  <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
  <button id="btn-rtc-time" class="secondary" aria-haspopup="dialog">RTC Clock</button>
  <button id="btn-diagnostics" class="secondary" aria-haspopup="dialog">Diagnostics</button>
+ <button id="btn-debugger" class="secondary" aria-haspopup="dialog">Debugger</button>
  <button id="btn-rom-info" class="secondary" aria-haspopup="dialog" disabled>ROM Info</button>
  <button id="btn-settings" class="secondary" aria-haspopup="dialog">⚙ Settings</button>
  <button id="btn-shortcuts" class="secondary" aria-label="Keyboard shortcuts" aria-haspopup="dialog">?</button>
@@ -2784,6 +2971,37 @@
  <div id="spectator-viewer-stats" class="spectator-status spectator-stats" role="status" aria-live="off" hidden></div>
  </div>
  </div>
+ <!-- AI Assistant — requests go through a Cloudflare Worker; the key never reaches this page -->
+ <div class="panel" id="ai-chat-panel">
+ <div class="panel-title">AI Assistant</div>
+ <div class="ai-chat" id="ai-chat">
+ <div class="rtc-chat-toolbar ai-chat-toolbar">
+ <select id="ai-model" aria-label="AI model (free only)">
+ <option value="nvidia/nemotron-3.5-lightning-free" selected>Nemotron 3.5 Lightning · free</option>
+ </select>
+ <button id="ai-stop" class="secondary small-btn" type="button" hidden>Stop</button>
+ <button id="ai-clear" class="secondary small-btn" type="button">Clear</button>
+ <span id="ai-status" class="rtc-chat-status">Powered by your Worker — the API key stays server-side.</span>
+ </div>
+ <details class="ai-options">
+ <summary>Options · Worker URL &amp; game context</summary>
+ <div class="ai-options-body">
+ <label for="ai-worker-url">Worker URL</label>
+ <input type="text" id="ai-worker-url" value="https://gba-ai.peeko171.workers.dev/api/chat"
+ spellcheck="false" autocomplete="off" />
+ <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
+ <p class="tool-hint">Requests go to <code>gba-ai.peeko171.workers.dev</code> using the free <code>nvidia/nemotron-3.5-lightning-free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret, not in this page.</p>
+ </div>
+ </details>
+ <div id="ai-chat-messages" role="log" aria-live="polite">
+ <div class="rtc-chat-empty">Ask anything — or enable game context for help with the game you're playing.</div>
+ </div>
+ <form class="rtc-chat-compose" id="ai-chat-form">
+ <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" />
+ <button id="ai-chat-send" type="submit">Send</button>
+ </form>
+ </div>
+ </div>
  </aside>
  </div>
  </div>
@@ -2792,16 +3010,16 @@
  <button id="btn-mobile-tools" class="mobile-tools-button" type="button"
  aria-controls="mobile-tools-sheet" aria-expanded="false">
  <span aria-hidden="true">☰</span>
- Saves &amp; Chat
+ Saves, Chat &amp; AI
  </button>
  <div id="mobile-tools-backdrop" class="mobile-sheet-backdrop" aria-hidden="true"></div>
  <section id="mobile-tools-sheet" class="mobile-sheet" role="dialog"
- aria-modal="true" aria-label="Saves and chat" aria-hidden="true">
+ aria-modal="true" aria-label="Saves, chat and AI" aria-hidden="true">
  <div class="mobile-sheet-grabber" aria-hidden="true"></div>
  <div class="mobile-sheet-header">
- <strong>Saves &amp; Chat</strong>
+ <strong>Saves, Chat &amp; AI</strong>
  <button id="btn-mobile-sheet-close" class="mobile-sheet-close" type="button"
- aria-label="Close saves and chat">×</button>
+ aria-label="Close saves, chat and AI">×</button>
  </div>
  <div class="mobile-sheet-tabs" role="tablist" aria-label="Tools">
  <button id="mobile-tab-cloud" class="mobile-sheet-tab active" type="button"
@@ -2810,6 +3028,8 @@
  role="tab" aria-selected="false" aria-controls="mobile-pane-local">Local</button>
  <button id="mobile-tab-chat" class="mobile-sheet-tab" type="button"
  role="tab" aria-selected="false" aria-controls="mobile-pane-chat">Chat</button>
+ <button id="mobile-tab-ai" class="mobile-sheet-tab" type="button"
+ role="tab" aria-selected="false" aria-controls="mobile-pane-ai">AI</button>
  </div>
  <div class="mobile-sheet-content">
  <div id="mobile-pane-cloud" class="mobile-sheet-pane active" role="tabpanel"
@@ -2818,6 +3038,8 @@
  aria-labelledby="mobile-tab-local"></div>
  <div id="mobile-pane-chat" class="mobile-sheet-pane" role="tabpanel"
  aria-labelledby="mobile-tab-chat"></div>
+ <div id="mobile-pane-ai" class="mobile-sheet-pane" role="tabpanel"
+ aria-labelledby="mobile-tab-ai"></div>
  </div>
  </section>
 
@@ -3117,6 +3339,7 @@
  <div class="tool-actions">
  <button id="btn-open-rominfo" class="secondary" type="button">ROM Info</button>
  <button id="btn-open-shortcuts" class="secondary" type="button">Shortcuts</button>
+ <button id="btn-open-debugger" class="secondary" type="button">Debugger</button>
  </div>
  </div>
  </div>
@@ -3148,6 +3371,130 @@
  <div class="tool-actions">
  <button id="rom-info-refresh" class="secondary" type="button">Re-check</button>
  <button id="rom-info-copy-hash" class="secondary" type="button" disabled>Copy SHA-256</button>
+ </div>
+ </section>
+ </div>
+
+ <!-- Debugger: live memory, VRAM, palette, OAM and IWRAM write-watch -->
+ <div class="tool-modal-backdrop" id="debugger-modal-backdrop" aria-hidden="true">
+ <section class="tool-modal debugger-modal" role="dialog" aria-modal="true" aria-labelledby="debugger-modal-title">
+ <div class="tool-modal-header">
+ <h2 id="debugger-modal-title">Debugger</h2>
+ <button id="debugger-close" class="tool-modal-close" type="button" aria-label="Close debugger">×</button>
+ </div>
+ <p class="tool-hint" id="debugger-hint">Live introspection of the Rust GBA core. Load a GBA ROM first — reads go through the real bus, so IO registers and save chips behave exactly as in-game.</p>
+ <div class="debug-tabs" role="tablist" aria-label="Debugger sections">
+ <button class="tool-tab active" id="debug-tab-btn-memory" type="button" role="tab" aria-selected="true" data-debug-tab="memory">Memory</button>
+ <button class="tool-tab" id="debug-tab-btn-vram" type="button" role="tab" aria-selected="false" data-debug-tab="vram">VRAM</button>
+ <button class="tool-tab" id="debug-tab-btn-palette" type="button" role="tab" aria-selected="false" data-debug-tab="palette">Palette</button>
+ <button class="tool-tab" id="debug-tab-btn-oam" type="button" role="tab" aria-selected="false" data-debug-tab="oam">OAM</button>
+ <button class="tool-tab" id="debug-tab-btn-watch" type="button" role="tab" aria-selected="false" data-debug-tab="watch">Watch</button>
+ </div>
+
+ <div class="debug-pane active" id="debug-pane-memory" role="tabpanel" aria-labelledby="debug-tab-btn-memory">
+ <div class="tool-section">
+ <h3>CPU state</h3>
+ <div class="debug-cpu" id="debug-cpu-state"></div>
+ </div>
+ <div class="tool-section">
+ <h3>Memory</h3>
+ <div class="debug-toolbar">
+ <label for="debug-mem-addr">Address</label>
+ <input type="text" id="debug-mem-addr" value="03000000" spellcheck="false" autocomplete="off" aria-label="Memory address in hex" />
+ <label for="debug-mem-width">Width</label>
+ <select id="debug-mem-width" aria-label="Read width">
+ <option value="8">8-bit</option>
+ <option value="16">16-bit</option>
+ </select>
+ <button id="debug-mem-prev" class="secondary small-btn" type="button">← Prev</button>
+ <button id="debug-mem-next" class="secondary small-btn" type="button">Next →</button>
+ <button id="debug-mem-refresh" class="secondary small-btn" type="button">Refresh</button>
+ <button id="debug-mem-watch" class="small-btn" type="button">Watch range</button>
+ </div>
+ <pre class="debug-mono debug-hex" id="debug-mem-dump">Load a GBA ROM with the Rust core to inspect memory.</pre>
+ <p class="tool-hint">Tip: use <strong>Watch range</strong> on a RAM address, then play — writes are logged with the PC that made them.</p>
+ </div>
+ </div>
+
+ <div class="debug-pane" id="debug-pane-vram" role="tabpanel" aria-labelledby="debug-tab-btn-vram">
+ <div class="tool-section">
+ <h3>VRAM tiles</h3>
+ <div class="debug-toolbar">
+ <label for="debug-vram-bank">Palette bank</label>
+ <select id="debug-vram-bank" aria-label="Palette bank">
+ <option value="0" selected>0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option>
+ <option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
+ <option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option>
+ <option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option>
+ </select>
+ <label for="debug-vram-bpp">Depth</label>
+ <select id="debug-vram-bpp" aria-label="Tile color depth">
+ <option value="4" selected>4 bpp</option>
+ <option value="8">8 bpp</option>
+ </select>
+ <label for="debug-vram-scale">Zoom</label>
+ <select id="debug-vram-scale" aria-label="Tile zoom">
+ <option value="1">1×</option>
+ <option value="2" selected>2×</option>
+ <option value="3">3×</option>
+ </select>
+ <button id="debug-vram-refresh" class="secondary small-btn" type="button">Refresh</button>
+ </div>
+ <div class="debug-canvas-wrap"><canvas id="debug-vram-canvas" width="384" height="384" aria-label="VRAM tile viewer"></canvas></div>
+ <p class="tool-status" id="debug-vram-status"></p>
+ </div>
+ </div>
+
+ <div class="debug-pane" id="debug-pane-palette" role="tabpanel" aria-labelledby="debug-tab-btn-palette">
+ <div class="tool-section">
+ <h3>Palette RAM</h3>
+ <div class="debug-toolbar">
+ <button id="debug-palette-refresh" class="secondary small-btn" type="button">Refresh</button>
+ </div>
+ <div class="debug-canvas-wrap"><canvas id="debug-palette-canvas" width="192" height="384" aria-label="Palette viewer"></canvas></div>
+ <p class="tool-status" id="debug-palette-status">BG palette (top 16 rows) and OBJ palette (bottom 16 rows), 256 colors each, converted from BGR555.</p>
+ </div>
+ </div>
+
+ <div class="debug-pane" id="debug-pane-oam" role="tabpanel" aria-labelledby="debug-tab-btn-oam">
+ <div class="tool-section">
+ <h3>OAM sprites</h3>
+ <div class="debug-toolbar">
+ <button id="debug-oam-refresh" class="secondary small-btn" type="button">Refresh</button>
+ <label><input type="checkbox" id="debug-oam-visible-only" checked /> Visible only</label>
+ </div>
+ <div class="debug-canvas-wrap"><canvas id="debug-oam-canvas" width="256" height="16" aria-label="Sprite thumbnails"></canvas></div>
+ <div class="debug-table-wrap">
+ <table class="debug-table" id="debug-oam-table">
+ <thead><tr><th>#</th><th>X</th><th>Y</th><th>Size</th><th>Tile</th><th>Pal</th><th>Pri</th><th>Mode</th><th>Flags</th></tr></thead>
+ <tbody><tr><td colspan="9">Load a GBA ROM to inspect OAM.</td></tr></tbody>
+ </table>
+ </div>
+ <p class="tool-status" id="debug-oam-status"></p>
+ </div>
+ </div>
+
+ <div class="debug-pane" id="debug-pane-watch" role="tabpanel" aria-labelledby="debug-tab-btn-watch">
+ <div class="tool-section">
+ <h3>IWRAM write watch</h3>
+ <div class="debug-toolbar">
+ <label for="debug-watch-lo">From</label>
+ <input type="text" id="debug-watch-lo" value="03000010" spellcheck="false" autocomplete="off" aria-label="Watch start address" />
+ <label for="debug-watch-hi">To</label>
+ <input type="text" id="debug-watch-hi" value="03000100" spellcheck="false" autocomplete="off" aria-label="Watch end address" />
+ <button id="debug-watch-arm" class="small-btn" type="button">Arm</button>
+ <button id="debug-watch-disarm" class="secondary small-btn" type="button">Disarm</button>
+ <button id="debug-watch-clear" class="secondary small-btn" type="button">Clear log</button>
+ <button id="debug-watch-copy" class="secondary small-btn" type="button">Copy</button>
+ </div>
+ <div class="debug-table-wrap">
+ <table class="debug-table" id="debug-watch-table">
+ <thead><tr><th>PC</th><th>Address</th><th>Size</th><th>Value</th></tr></thead>
+ <tbody><tr><td colspan="4">No writes logged.</td></tr></tbody>
+ </table>
+ </div>
+ <p class="debug-status" id="debug-watch-status">Watch disarmed.</p>
+ </div>
  </div>
  </section>
  </div>
@@ -5018,12 +5365,14 @@
  const mobileSheetPanes = {
  cloud: document.getElementById('mobile-pane-cloud'),
  local: document.getElementById('mobile-pane-local'),
- chat: document.getElementById('mobile-pane-chat')
+ chat: document.getElementById('mobile-pane-chat'),
+ ai: document.getElementById('mobile-pane-ai')
  };
  const mobileSheetTabs = {
  cloud: document.getElementById('mobile-tab-cloud'),
  local: document.getElementById('mobile-tab-local'),
- chat: document.getElementById('mobile-tab-chat')
+ chat: document.getElementById('mobile-tab-chat'),
+ ai: document.getElementById('mobile-tab-ai')
  };
 
  const cloudSaveOriginalParent = cloudSavePanel.parentElement;
@@ -5032,6 +5381,9 @@
  const localSaveOriginalNext = localSavePanel.nextElementSibling;
  const chatOriginalParent = chatColumn.parentElement;
  const chatOriginalNext = chatColumn.nextElementSibling;
+ const aiPanel = document.getElementById('ai-chat-panel');
+ const aiOriginalParent = aiPanel.parentElement;
+ const aiOriginalNext = aiPanel.nextElementSibling;
  let activeMobileSheetTab = 'cloud';
  let sheetDragStartY = null;
  let sheetDragOffset = 0;
@@ -5081,11 +5433,13 @@
  mobileSheetPanes.cloud.appendChild(cloudSavePanel);
  mobileSheetPanes.local.appendChild(localSavePanel);
  mobileSheetPanes.chat.appendChild(chatColumn);
+ mobileSheetPanes.ai.appendChild(aiPanel);
  } else {
  closeMobileSheet({ restoreFocus: false });
  restoreBeforeReference(cloudSavePanel, cloudSaveOriginalParent, cloudSaveOriginalNext);
  restoreBeforeReference(localSavePanel, localSaveOriginalParent, localSaveOriginalNext);
  restoreBeforeReference(chatColumn, chatOriginalParent, chatOriginalNext);
+ restoreBeforeReference(aiPanel, aiOriginalParent, aiOriginalNext);
  }
  }
 
@@ -9809,6 +10163,7 @@
  toolModalReturnFocus = document.activeElement;
  modal.classList.add('open');
  modal.setAttribute('aria-hidden', 'false');
+ if (id === 'debugger-modal-backdrop') dbgStartPolling();
  requestAnimationFrame(() => {
  const first = modal.querySelector('button:not(:disabled), select:not(:disabled), input:not(:disabled), textarea:not(:disabled)');
  if (first && !modal.contains(document.activeElement)) first.focus();
@@ -9817,6 +10172,7 @@
 
  function closeToolModal(modal, restoreFocus = true) {
  if (!modal) return;
+ if (modal.id === 'debugger-modal-backdrop') dbgStopPolling();
  modal.classList.remove('open');
  modal.setAttribute('aria-hidden', 'true');
  if (restoreFocus && toolModalReturnFocus && document.contains(toolModalReturnFocus)) {
@@ -9884,6 +10240,7 @@
  bindToolModal('btn-settings', 'settings-modal-backdrop', 'settings-close');
  bindToolModal('btn-shortcuts', 'shortcuts-modal-backdrop', 'shortcuts-close');
  bindToolModal('btn-rom-info', 'rominfo-modal-backdrop', 'rominfo-close');
+ bindToolModal('btn-debugger', 'debugger-modal-backdrop', 'debugger-close');
 
  // Move the less-used toolbar controls into the settings panes. Their IDs and
  // event listeners stay intact because the nodes themselves are relocated.
@@ -9982,6 +10339,504 @@
  }
  }
  document.getElementById('btn-open-shortcuts').addEventListener('click', () => document.getElementById('btn-shortcuts').click());
+
+ // ---------------------------------------------------------------------------
+ // Debugger: live memory / VRAM / palette / OAM / write-watch introspection.
+ // Uses the Rust core's debug surface (debug_state, read8/read16, vram/pram/oam,
+ // set_watch/clear_watch/watch_log). Views refresh while the dialog is open.
+ // ---------------------------------------------------------------------------
+ const dbgDump = document.getElementById('debug-mem-dump');
+ const dbgCpu = document.getElementById('debug-cpu-state');
+ const dbgAddrInput = document.getElementById('debug-mem-addr');
+ const dbgWidthSelect = document.getElementById('debug-mem-width');
+ const dbgVramCanvas = document.getElementById('debug-vram-canvas');
+ const dbgPaletteCanvas = document.getElementById('debug-palette-canvas');
+ const dbgOamCanvas = document.getElementById('debug-oam-canvas');
+ const dbgOamTableBody = document.querySelector('#debug-oam-table tbody');
+ const dbgWatchTableBody = document.querySelector('#debug-watch-table tbody');
+ const dbgWatchStatus = document.getElementById('debug-watch-status');
+ let dbgPollId = null;
+ let dbgTab = 'memory';
+ let dbgArmed = false;
+
+ function dbgCore() {
+ return isRustGbaRuntime() ? emulator.core : null;
+ }
+
+ function dbgHex(value, digits = 2) {
+ return (Number(value) >>> 0).toString(16).toUpperCase().padStart(digits, '0');
+ }
+
+ function dbgParseHex(text, fallback = 0) {
+ const clean = String(text || '').trim().replace(/^0x/i, '');
+ if (!/^[0-9a-f]+$/i.test(clean)) return fallback >>> 0;
+ return parseInt(clean, 16) >>> 0;
+ }
+
+ function dbgBgr555(raw) {
+ const value = Number(raw) & 0x7FFF;
+ const r = (value & 0x1F) * 8;
+ const g = ((value >> 5) & 0x1F) * 8;
+ const b = ((value >> 10) & 0x1F) * 8;
+ return `rgb(${r},${g},${b})`;
+ }
+
+ function dbgRenderCpu(core) {
+ let state;
+ try { state = JSON.parse(core.debug_state()); } catch (error) { dbgCpu.textContent = 'CPU state unavailable.'; return; }
+ const items = (state.r || []).map((v, i) => [`R${i}`, dbgHex(v, 8)]);
+ items.push(['CPSR', dbgHex(state.cpsr, 8)]);
+ items.push(['HALT', state.halted ? 'yes' : 'no']);
+ items.push(['VCOUNT', String(state.vcount ?? 0)]);
+ items.push(['DISPCNT', dbgHex(state.dispcnt, 8)]);
+ dbgCpu.innerHTML = items.map(([key, value]) => `<span>${key} <b>${value}</b></span>`).join('');
+ }
+
+ function dbgRenderMemory(core) {
+ const base = dbgParseHex(dbgAddrInput.value, 0x03000000) & 0x0FFFFFFF;
+ const wide = dbgWidthSelect.value === '16';
+ const step = wide ? 2 : 1;
+ const lines = [];
+ for (let row = 0; row < 16; row++) {
+ const rowAddr = (base + row * 16) >>> 0;
+ const cells = [];
+ let ascii = '';
+ for (let col = 0; col < 16; col += step) {
+ const addr = (rowAddr + col) >>> 0;
+ let value;
+ try { value = wide ? core.read16(addr) : core.read8(addr); } catch (error) { value = 0; }
+ value = Number(value) >>> 0;
+ cells.push(wide ? dbgHex(value & 0xFFFF, 4) : dbgHex(value & 0xFF, 2));
+ const lo = value & 0xFF;
+ ascii += lo >= 0x20 && lo <= 0x7E ? String.fromCharCode(lo) : '.';
+ if (wide) {
+ const hi = (value >> 8) & 0xFF;
+ ascii += hi >= 0x20 && hi <= 0x7E ? String.fromCharCode(hi) : '.';
+ }
+ }
+ lines.push(`${dbgHex(rowAddr, 8)}  ${cells.join(' ')}  |${ascii}|`);
+ }
+ dbgDump.textContent = lines.join('\n');
+ }
+
+ function dbgRenderVram(core) {
+ const bytes = core.vram();
+ const pal = core.pram();
+ const bank = Number(document.getElementById('debug-vram-bank').value) || 0;
+ const bpp = Number(document.getElementById('debug-vram-bpp').value) === 8 ? 8 : 4;
+ const scale = Number(document.getElementById('debug-vram-scale').value) || 1;
+ const bytesPerTile = bpp === 8 ? 64 : 32;
+ const bytesPerRow = bpp === 8 ? 8 : 4;
+ const tiles = Math.min(Math.floor(bytes.length / bytesPerTile), 384);
+ const cols = 16;
+ const rows = Math.max(1, Math.ceil(tiles / cols));
+ const tilePx = 8 * scale;
+ const ctx = dbgVramCanvas.getContext('2d');
+ if (!ctx) return;
+ dbgVramCanvas.width = cols * tilePx;
+ dbgVramCanvas.height = rows * tilePx;
+ ctx.fillStyle = '#000';
+ ctx.fillRect(0, 0, dbgVramCanvas.width, dbgVramCanvas.height);
+ for (let t = 0; t < tiles; t++) {
+ const base = t * bytesPerTile;
+ const ox = (t % cols) * tilePx;
+ const oy = Math.floor(t / cols) * tilePx;
+ for (let y = 0; y < 8; y++) {
+ for (let x = 0; x < 8; x++) {
+ const byte = bytes[base + y * bytesPerRow + (bpp === 8 ? x : (x >> 1))];
+ const nibble = x & 1 ? (byte >> 4) : (byte & 0x0F);
+ const colorIndex = bpp === 8 ? byte : (bank * 16 + nibble);
+ const raw = pal[colorIndex * 2] | (pal[colorIndex * 2 + 1] << 8);
+ ctx.fillStyle = dbgBgr555(raw);
+ ctx.fillRect(ox + x * scale, oy + y * scale, scale, scale);
+ }
+ }
+ }
+ document.getElementById('debug-vram-status').textContent =
+ `${tiles} tiles · ${bpp} bpp · palette bank ${bank} · ${bytes.length} bytes VRAM`;
+ }
+
+ function dbgRenderPalette(core) {
+ const pal = core.pram();
+ const ctx = dbgPaletteCanvas.getContext('2d');
+ if (!ctx) return;
+ const cell = 12;
+ const cols = 16;
+ const colors = Math.min(pal.length / 2, 512);
+ const rows = Math.ceil(colors / cols);
+ dbgPaletteCanvas.width = cols * cell;
+ dbgPaletteCanvas.height = rows * cell;
+ ctx.fillStyle = '#000';
+ ctx.fillRect(0, 0, dbgPaletteCanvas.width, dbgPaletteCanvas.height);
+ for (let i = 0; i < colors; i++) {
+ const raw = pal[i * 2] | (pal[i * 2 + 1] << 8);
+ ctx.fillStyle = dbgBgr555(raw);
+ ctx.fillRect((i % cols) * cell, Math.floor(i / cols) * cell, cell, cell);
+ }
+ }
+
+ const DBG_SIZES = [
+ [[8, 8], [16, 16], [32, 32], [64, 64]],
+ [[16, 8], [32, 8], [32, 16], [64, 32]],
+ [[8, 16], [8, 32], [16, 32], [32, 64]],
+ [[0, 0], [0, 0], [0, 0], [0, 0]]
+ ];
+
+ function dbgRenderOam(core) {
+ const oam = core.oam();
+ const vram = core.vram();
+ const pal = core.pram();
+ const visibleOnly = document.getElementById('debug-oam-visible-only').checked;
+ const sprites = [];
+ for (let i = 0; i < 128; i++) {
+ const off = i * 8;
+ if (off + 8 > oam.length) break;
+ const a0 = oam[off] | (oam[off + 1] << 8);
+ const a1 = oam[off + 2] | (oam[off + 3] << 8);
+ const a2 = oam[off + 4] | (oam[off + 5] << 8);
+ const y = a0 & 0xFF;
+ const x = a1 & 0x1FF;
+ const dim = DBG_SIZES[(a0 >> 14) & 3][(a1 >> 14) & 3];
+ const hidden = y >= 192;
+ if (visibleOnly && hidden) continue;
+ sprites.push({
+ index: i, x, y, w: dim[0], h: dim[1],
+ tile: a2 & 0x3FF, palBank: (a2 >> 12) & 0xF, priority: (a2 >> 10) & 3,
+ mode: (a0 >> 8) & 7, hidden, flipH: !!(a1 & 0x1000), flipV: !!(a1 & 0x2000),
+ deep: !!(a0 & 0x2000)
+ });
+ }
+ const modeNames = ['Normal', 'Affine', 'Hidden', 'Affine×2'];
+ dbgOamTableBody.innerHTML = sprites.length
+ ? sprites.map((s) => {
+ const flags = [s.hidden ? 'offscreen' : '', s.flipH ? 'flipH' : '', s.flipV ? 'flipV' : ''].filter(Boolean).join(' ') || '—';
+ return `<tr><td>${dbgHex(s.index, 2)}</td><td>${s.x}</td><td>${s.y}</td><td class="num">${s.w}×${s.h}</td><td class="num">${dbgHex(s.tile, 3)}</td><td>${s.palBank}</td><td>${s.priority}</td><td>${modeNames[s.mode] || s.mode}</td><td>${flags}</td></tr>`;
+ }).join('')
+ : '<tr><td colspan="9">No sprites match the current filter.</td></tr>';
+
+ const ctx = dbgOamCanvas.getContext('2d');
+ if (ctx) {
+ const shown = sprites.slice(0, 96);
+ const cell = 16;
+ const cols = Math.max(1, Math.min(12, shown.length || 1));
+ dbgOamCanvas.width = cols * cell;
+ dbgOamCanvas.height = Math.max(1, Math.ceil(shown.length / cols)) * cell;
+ ctx.fillStyle = '#000';
+ ctx.fillRect(0, 0, dbgOamCanvas.width, dbgOamCanvas.height);
+ for (let n = 0; n < shown.length; n++) {
+ const s = shown[n];
+ const bytesPerTile = s.deep ? 64 : 32;
+ const bytesPerRow = s.deep ? 8 : 4;
+ const base = s.tile * bytesPerTile;
+ const ox = (n % cols) * cell;
+ const oy = Math.floor(n / cols) * cell;
+ for (let y = 0; y < 8; y++) {
+ for (let x = 0; x < 8; x++) {
+ const byte = vram[base + y * bytesPerRow + (s.deep ? x : (x >> 1))];
+ const idx = s.deep ? byte : (x & 1 ? (byte >> 4) : (byte & 0x0F));
+ const colorIndex = s.deep ? (0x100 + idx) : (0x100 + s.palBank * 16 + idx);
+ const raw = pal[colorIndex * 2] | (pal[colorIndex * 2 + 1] << 8);
+ ctx.fillStyle = dbgBgr555(raw);
+ ctx.fillRect(ox + x * 2, oy + y * 2, 2, 2);
+ }
+ }
+ }
+ }
+ document.getElementById('debug-oam-status').textContent =
+ `${sprites.length} of 128 entries · first ${Math.min(sprites.length, 96)} base tiles previewed (OBJ palette)`;
+ }
+
+ function dbgRenderWatch(core) {
+ let entries = [];
+ try { const parsed = JSON.parse(core.watch_log()); if (Array.isArray(parsed)) entries = parsed; } catch (error) { entries = []; }
+ const recent = entries.slice(-200).reverse();
+ dbgWatchTableBody.innerHTML = recent.length
+ ? recent.map((entry) => {
+ const size = Number(entry.size) || 0;
+ const value = Number(entry.val) >>> 0;
+ const text = size === 1 ? dbgHex(value & 0xFF, 2) : dbgHex(value & 0xFFFF, 4);
+ return `<tr><td>${dbgHex(entry.pc, 8)}</td><td>${dbgHex(entry.addr, 8)}</td><td>${size}</td><td class="num">${text}</td></tr>`;
+ }).join('')
+ : '<tr><td colspan="4">No writes logged.</td></tr>';
+ dbgWatchStatus.textContent = `${dbgArmed ? 'Armed' : 'Disarmed'} · ${entries.length} writes captured`;
+ dbgWatchStatus.className = `debug-status ${dbgArmed ? 'good' : ''}`;
+ }
+
+ function dbgRefresh() {
+ const core = dbgCore();
+ if (!core) {
+ if (dbgTab === 'memory') dbgDump.textContent = 'Load a GBA ROM with the Rust core to inspect memory.';
+ return;
+ }
+ try {
+ if (dbgTab === 'memory') { dbgRenderCpu(core); dbgRenderMemory(core); }
+ else if (dbgTab === 'vram') dbgRenderVram(core);
+ else if (dbgTab === 'palette') dbgRenderPalette(core);
+ else if (dbgTab === 'oam') dbgRenderOam(core);
+ else if (dbgTab === 'watch') dbgRenderWatch(core);
+ } catch (error) {
+ console.warn('Debugger refresh failed:', error);
+ }
+ }
+
+ function dbgStartPolling() {
+ if (dbgPollId === null) dbgPollId = setInterval(dbgRefresh, 250);
+ dbgRefresh();
+ }
+
+ function dbgStopPolling() {
+ if (dbgPollId !== null) {
+ clearInterval(dbgPollId);
+ dbgPollId = null;
+ }
+ }
+
+ document.querySelectorAll('[data-debug-tab]').forEach((tab) => {
+ tab.addEventListener('click', () => {
+ dbgTab = tab.dataset.debugTab;
+ document.querySelectorAll('[data-debug-tab]').forEach((other) => {
+ const active = other === tab;
+ other.classList.toggle('active', active);
+ other.setAttribute('aria-selected', String(active));
+ document.getElementById(`debug-pane-${other.dataset.debugTab}`)?.classList.toggle('active', active);
+ });
+ dbgRefresh();
+ });
+ });
+
+ dbgAddrInput.addEventListener('change', dbgRefresh);
+ dbgWidthSelect.addEventListener('change', dbgRefresh);
+ for (const id of ['debug-mem-refresh', 'debug-vram-refresh', 'debug-palette-refresh', 'debug-oam-refresh']) {
+ document.getElementById(id).addEventListener('click', dbgRefresh);
+ }
+ document.getElementById('debug-oam-visible-only').addEventListener('change', dbgRefresh);
+ for (const id of ['debug-vram-bank', 'debug-vram-bpp', 'debug-vram-scale']) {
+ document.getElementById(id).addEventListener('change', dbgRefresh);
+ }
+ for (const [buttonId, delta] of [['debug-mem-prev', -0x100], ['debug-mem-next', 0x100]]) {
+ document.getElementById(buttonId).addEventListener('click', () => {
+ dbgAddrInput.value = dbgHex((dbgParseHex(dbgAddrInput.value, 0x03000000) + delta) >>> 0, 8);
+ dbgRefresh();
+ });
+ }
+
+ function dbgArmWatch(lo, hi) {
+ const core = dbgCore();
+ if (!core) { dbgWatchStatus.textContent = 'Load a GBA ROM first.'; return; }
+ if (hi < lo) {
+ dbgWatchStatus.textContent = 'End address must be greater than or equal to start address.';
+ dbgWatchStatus.className = 'debug-status bad';
+ return;
+ }
+ core.set_watch(lo >>> 0, hi >>> 0);
+ dbgArmed = true;
+ dbgRefresh();
+ }
+
+ document.getElementById('debug-watch-arm').addEventListener('click', () => {
+ dbgArmWatch(dbgParseHex(document.getElementById('debug-watch-lo').value, 0), dbgParseHex(document.getElementById('debug-watch-hi').value, 0));
+ });
+ document.getElementById('debug-watch-disarm').addEventListener('click', () => {
+ dbgCore()?.clear_watch();
+ dbgArmed = false;
+ dbgWatchTableBody.innerHTML = '<tr><td colspan="4">No writes logged.</td></tr>';
+ dbgRefresh();
+ });
+ document.getElementById('debug-watch-clear').addEventListener('click', () => {
+ const lo = dbgParseHex(document.getElementById('debug-watch-lo').value, 0);
+ const hi = dbgParseHex(document.getElementById('debug-watch-hi').value, 0);
+ const core = dbgCore();
+ if (!core) return;
+ core.clear_watch();
+ if (dbgArmed) core.set_watch(lo >>> 0, hi >>> 0);
+ dbgRefresh();
+ });
+ document.getElementById('debug-watch-copy').addEventListener('click', async () => {
+ const core = dbgCore();
+ if (!core) return;
+ try {
+ await navigator.clipboard.writeText(core.watch_log());
+ dbgWatchStatus.textContent = 'Watch log copied to clipboard.';
+ } catch (error) {
+ dbgWatchStatus.textContent = 'Could not copy the watch log.';
+ }
+ });
+ document.getElementById('debug-mem-watch').addEventListener('click', () => {
+ const base = dbgParseHex(dbgAddrInput.value, 0x03000000) >>> 0;
+ document.getElementById('debug-watch-lo').value = dbgHex(base, 8);
+ document.getElementById('debug-watch-hi').value = dbgHex((base + 0xFF) >>> 0, 8);
+ document.querySelector('[data-debug-tab="watch"]').click();
+ dbgArmWatch(base, (base + 0xFF) >>> 0);
+ });
+ document.getElementById('btn-open-debugger').addEventListener('click', () => document.getElementById('btn-debugger').click());
+
+ // ---------------------------------------------------------------------------
+ // AI assistant: streams chat through a Cloudflare Worker that holds the key.
+ // The page only ever sends messages + optional compact emulator context.
+ // ---------------------------------------------------------------------------
+ const aiMessagesEl = document.getElementById('ai-chat-messages');
+ const aiForm = document.getElementById('ai-chat-form');
+ const aiInput = document.getElementById('ai-chat-input');
+ const aiSendBtn = document.getElementById('ai-chat-send');
+ const aiStopBtn = document.getElementById('ai-stop');
+ const aiStatusEl = document.getElementById('ai-status');
+ const aiWorkerInput = document.getElementById('ai-worker-url');
+ const aiModelSelect = document.getElementById('ai-model');
+ const aiContextToggle = document.getElementById('ai-context-toggle');
+ const AI_WORKER_STORAGE_KEY = 'gba-ai-worker-url';
+ const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — or enable game context for help with the game you\'re playing.</div>';
+ let aiHistory = [];
+ let aiController = null;
+
+ function aiSaveWorkerUrl() {
+ try { localStorage.setItem(AI_WORKER_STORAGE_KEY, aiWorkerInput.value.trim()); } catch {}
+ }
+ try {
+ const savedWorkerUrl = localStorage.getItem(AI_WORKER_STORAGE_KEY);
+ if (savedWorkerUrl && !savedWorkerUrl.includes('your-ai-worker')) aiWorkerInput.value = savedWorkerUrl;
+ } catch {}
+ aiWorkerInput.addEventListener('input', aiSaveWorkerUrl);
+ aiWorkerInput.addEventListener('change', aiSaveWorkerUrl);
+
+ function aiSetStatus(text, kind = '') {
+ aiStatusEl.textContent = text;
+ aiStatusEl.className = `rtc-chat-status ${kind}`;
+ }
+
+ function aiAddMessage(role, text) {
+ const empty = aiMessagesEl.querySelector('.rtc-chat-empty');
+ if (empty) empty.remove();
+ const bubble = document.createElement('div');
+ bubble.className = `rtc-message ai-message${role === 'user' ? ' mine' : ''}`;
+ bubble.textContent = text;
+ aiMessagesEl.appendChild(bubble);
+ aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+ return bubble;
+ }
+
+ function aiBuildContext() {
+ if (!aiContextToggle.checked) return null;
+ const context = {};
+ if (aiContextToggle.checked) {
+ context.game = currentRomName || null;
+ context.backend = emulator?.backend || null;
+ const core = isRustGbaRuntime() ? emulator?.core : null;
+ if (core) {
+ try {
+ const state = JSON.parse(core.debug_state());
+ context.cpu = {
+ pc: state.r?.[15], cpsr: state.cpsr,
+ vcount: state.vcount, dispcnt: state.dispcnt
+ };
+ } catch {}
+ try {
+ const ram = {};
+ for (let addr = 0x03000000; addr < 0x03000040; addr += 4) {
+ ram[`0x${addr.toString(16).padStart(8, '0')}`] = core.read8(addr);
+ }
+ context.ram = ram;
+ } catch {}
+ }
+ }
+ return context;
+ }
+
+ function aiSetBusy(busy) {
+ aiInput.disabled = busy;
+ aiSendBtn.disabled = busy;
+ aiStopBtn.hidden = !busy;
+ }
+
+ async function aiSend(text) {
+ const url = aiWorkerInput.value.trim();
+ if (!/^https?:\/\//i.test(url) || url.includes('your-ai-worker')) {
+ aiSetStatus('Set your deployed Worker URL under Options first.', 'bad');
+ return;
+ }
+ aiHistory.push({ role: 'user', content: text });
+ aiAddMessage('user', text);
+ aiInput.value = '';
+ aiSetBusy(true);
+ aiSetStatus('Thinking…', 'thinking');
+ const bubble = aiAddMessage('assistant', '');
+ aiController = new AbortController();
+ let full = '';
+ try {
+ const response = await fetch(url, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ messages: aiHistory.slice(-20),
+ model: aiModelSelect.value,
+ context: aiBuildContext(),
+ stream: true
+ }),
+ signal: aiController.signal
+ });
+ if (!response.ok) {
+ let message = `HTTP ${response.status}`;
+ try { const data = await response.json(); message = data.error || message; } catch {}
+ throw new Error(message);
+ }
+ if (!response.body) throw new Error('No response stream from the Worker.');
+ const reader = response.body.getReader();
+ const decoder = new TextDecoder();
+ let buffer = '';
+ while (true) {
+ const { done, value } = await reader.read();
+ if (done) break;
+ buffer += decoder.decode(value, { stream: true });
+ let split;
+ while ((split = buffer.indexOf('\n\n')) !== -1) {
+ const chunk = buffer.slice(0, split).trim();
+ buffer = buffer.slice(split + 2);
+ const line = chunk.split('\n').find((part) => part.startsWith('data:'));
+ if (!line) continue;
+ const data = line.slice(5).trim();
+ if (data === '[DONE]') continue;
+ let event;
+ try { event = JSON.parse(data); } catch { continue; }
+ if (event.error) throw new Error(event.error);
+ if (event.delta) {
+ full += event.delta;
+ bubble.textContent = full;
+ aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+ }
+ }
+ }
+ if (!full) bubble.textContent = '(no response)';
+ else aiHistory.push({ role: 'assistant', content: full });
+ aiSetStatus('Done.');
+ } catch (error) {
+ if (error.name === 'AbortError') {
+ bubble.textContent = full ? `${full}\n[stopped]` : '[stopped]';
+ if (full) aiHistory.push({ role: 'assistant', content: full });
+ aiSetStatus('Stopped.');
+ } else {
+ bubble.textContent = `Error: ${error.message}`;
+ aiHistory.pop();
+ aiSetStatus(error.message, 'bad');
+ }
+ } finally {
+ aiController = null;
+ aiSetBusy(false);
+ aiInput.focus();
+ }
+ }
+
+ aiForm.addEventListener('submit', (event) => {
+ event.preventDefault();
+ const text = aiInput.value.trim();
+ if (!text || aiController) return;
+ aiSend(text);
+ });
+ aiStopBtn.addEventListener('click', () => aiController?.abort());
+ document.getElementById('ai-clear').addEventListener('click', () => {
+ aiController?.abort();
+ aiHistory = [];
+ aiMessagesEl.innerHTML = AI_EMPTY_HTML;
+ aiSetStatus('Cleared.');
+ });
 
  // ---------------------------------------------------------------------------
  // ROM metadata: header parsing, checksum validation and known-hash matching
