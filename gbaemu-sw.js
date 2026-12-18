@@ -1,7 +1,7 @@
 // Bump a name to invalidate that cache: the activate handler deletes every
 // older gbaemu-* cache, so stale app files, ROMs, and cloud saves are discarded
 // on update. The save cache is versioned separately so it survives app refreshes.
-const CACHE_NAME = 'gbaemu-v15';
+const CACHE_NAME = 'gbaemu-v16';
 const ROM_CACHE_NAME = 'gbaemu-roms-v2';
 const SAVE_CACHE_NAME = 'gbaemu-saves-v1';
 

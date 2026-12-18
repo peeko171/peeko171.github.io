@@ -1463,6 +1463,25 @@
  max-width: 420px;
  }
 
+ #archive-import-modal-backdrop {
+ display: none;
+ position: fixed;
+ inset: 0;
+ background: rgba(0, 0, 0, 0.72);
+ z-index: 10006;
+ align-items: center;
+ justify-content: center;
+ padding: 16px;
+ }
+
+ #archive-import-modal-backdrop.open {
+ display: flex;
+ }
+
+ #archive-import-modal-backdrop .modal-box {
+ max-width: 440px;
+ }
+
  .restore-description {
  color: var(--text-muted);
  font-size: 0.88rem;
@@ -2605,6 +2624,9 @@
  <div class="row">
  <button id="btn-save-peeko" disabled>save (peeko)</button>
  <button id="btn-save-peeki" disabled>save (peeki)</button>
+ <button id="btn-export-archive" class="secondary small-btn" title="Download every cloud save for this game as a portable .zip">Export Archive</button>
+ <label class="file-label small-btn" for="import-archive-input" style="background:#3f3f46;" title="Restore save states from a previously exported .zip">Import Archive</label>
+ <input type="file" id="import-archive-input" accept=".zip,application/zip" />
  </div>
 
  <!-- Auto-Save Bar -->
@@ -2823,6 +2845,23 @@
  <div class="row" style="justify-content: flex-end;">
  <button id="restore-cancel" class="secondary">Cancel</button>
  <button id="restore-confirm">Restore</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- Save Archive Import Modal -->
+ <div id="archive-import-modal-backdrop">
+ <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="archive-import-title">
+ <h2 id="archive-import-title">Import save archive</h2>
+ <div class="restore-description" id="archive-import-description"></div>
+ <div class="modal-field">
+ <label for="archive-import-password">Cloud save password</label>
+ <input type="password" id="archive-import-password" autocomplete="current-password" />
+ </div>
+ <div class="modal-error" id="archive-import-error"></div>
+ <div class="row" style="justify-content: flex-end;">
+ <button id="archive-import-cancel" class="secondary">Cancel</button>
+ <button id="archive-import-confirm">Upload Saves</button>
  </div>
  </div>
  </div>
@@ -7879,6 +7918,463 @@
  setStatus(`Cloud load failed: ${err.message}`);
  }
  }
+
+ // --- Portable save archives (.zip) ---
+ // A tiny ZIP reader/writer keeps archives self-contained: no CDN library and
+ // no dependency on the cloud worker being reachable when restoring a backup.
+ const ARCHIVE_FORMAT = 'gbaemu-save-archive';
+ const ARCHIVE_VERSION = 1;
+ const archiveCrcTable = (() => {
+ const table = new Uint32Array(256);
+ for (let i = 0; i < 256; i++) {
+ let value = i;
+ for (let bit = 0; bit < 8; bit++) {
+ value = (value & 1) ? (0xEDB88320 ^ (value >>> 1)) : (value >>> 1);
+ }
+ table[i] = value >>> 0;
+ }
+ return table;
+ })();
+
+ function archiveCrc32(bytes) {
+ let crc = 0xFFFFFFFF;
+ for (let i = 0; i < bytes.length; i++) {
+ crc = archiveCrcTable[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+ }
+ return (crc ^ 0xFFFFFFFF) >>> 0;
+ }
+
+ function createSaveArchiveZip(entries) {
+ const parts = [];
+ const central = [];
+ const encoder = new TextEncoder();
+ const now = new Date();
+ const dosTime = ((now.getHours() & 31) << 11) |
+ ((now.getMinutes() & 63) << 5) |
+ ((now.getSeconds() >> 1) & 31);
+ const dosDate = (((now.getFullYear() - 1980) & 127) << 9) |
+ (((now.getMonth() + 1) & 15) << 5) |
+ (now.getDate() & 31);
+ let offset = 0;
+
+ for (const entry of entries) {
+ const name = encoder.encode(entry.name);
+ const data = entry.data instanceof Uint8Array ? entry.data : new Uint8Array(entry.data);
+ const checksum = archiveCrc32(data);
+
+ const local = new Uint8Array(30 + name.length);
+ const localView = new DataView(local.buffer);
+ localView.setUint32(0, 0x04034b50, true);
+ localView.setUint16(4, 20, true);
+ localView.setUint16(6, 0x0800, true); // UTF-8 filenames
+ localView.setUint16(8, 0, true); // stored, no compression
+ localView.setUint16(10, dosTime, true);
+ localView.setUint16(12, dosDate, true);
+ localView.setUint32(14, checksum, true);
+ localView.setUint32(18, data.length, true);
+ localView.setUint32(22, data.length, true);
+ localView.setUint16(26, name.length, true);
+ local.set(name, 30);
+ parts.push(local, data);
+
+ const cd = new Uint8Array(46 + name.length);
+ const cdView = new DataView(cd.buffer);
+ cdView.setUint32(0, 0x02014b50, true);
+ cdView.setUint16(4, 20, true);
+ cdView.setUint16(6, 20, true);
+ cdView.setUint16(8, 0x0800, true);
+ cdView.setUint16(10, 0, true);
+ cdView.setUint16(12, dosTime, true);
+ cdView.setUint16(14, dosDate, true);
+ cdView.setUint32(16, checksum, true);
+ cdView.setUint32(20, data.length, true);
+ cdView.setUint32(24, data.length, true);
+ cdView.setUint16(28, name.length, true);
+ cdView.setUint32(42, offset, true);
+ cd.set(name, 46);
+ central.push(cd);
+
+ offset += local.length + data.length;
+ }
+
+ const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+ const end = new Uint8Array(22);
+ const endView = new DataView(end.buffer);
+ endView.setUint32(0, 0x06054b50, true);
+ endView.setUint16(8, entries.length, true);
+ endView.setUint16(10, entries.length, true);
+ endView.setUint32(12, centralSize, true);
+ endView.setUint32(16, offset, true);
+ return new Blob([...parts, ...central, end], { type: 'application/zip' });
+ }
+
+ async function readSaveArchiveZip(file) {
+ if (file.size > 250 * 1024 * 1024) throw new Error('Archive is too large (250 MB limit).');
+ const bytes = new Uint8Array(await file.arrayBuffer());
+ const view = new DataView(bytes.buffer);
+ let endOffset = -1;
+ const searchFrom = Math.max(0, bytes.length - 65557);
+ for (let i = bytes.length - 22; i >= searchFrom; i--) {
+ if (view.getUint32(i, true) === 0x06054b50) {
+ endOffset = i;
+ break;
+ }
+ }
+ if (endOffset < 0) throw new Error('Not a valid .zip archive.');
+
+ const count = view.getUint16(endOffset + 10, true);
+ const cdOffset = view.getUint32(endOffset + 16, true);
+ if (count > 1000) throw new Error('Archive contains too many files.');
+ const decoder = new TextDecoder();
+ const files = new Map();
+ let position = cdOffset;
+
+ for (let i = 0; i < count; i++) {
+ if (view.getUint32(position, true) !== 0x02014b50) throw new Error('Corrupt archive directory.');
+ const method = view.getUint16(position + 10, true);
+ const compressedSize = view.getUint32(position + 20, true);
+ const nameLength = view.getUint16(position + 28, true);
+ const extraLength = view.getUint16(position + 30, true);
+ const commentLength = view.getUint16(position + 32, true);
+ const localOffset = view.getUint32(position + 42, true);
+ const name = decoder.decode(bytes.subarray(position + 46, position + 46 + nameLength));
+
+ if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error('Corrupt archive entry.');
+ const localNameLength = view.getUint16(localOffset + 26, true);
+ const localExtraLength = view.getUint16(localOffset + 28, true);
+ const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+ const raw = bytes.subarray(dataStart, dataStart + compressedSize);
+ let data;
+ if (method === 0) {
+ data = raw.slice();
+ } else if (method === 8) {
+ if (typeof DecompressionStream !== 'function') {
+ throw new Error('This browser cannot read compressed archives.');
+ }
+ const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+ data = new Uint8Array(await new Response(stream).arrayBuffer());
+ } else {
+ throw new Error(`Unsupported archive compression (${method}).`);
+ }
+ files.set(name, data);
+ position += 46 + nameLength + extraLength + commentLength;
+ }
+ return files;
+ }
+
+ function collectArchiveEntries(record) {
+ record = record || {};
+ const byUrl = new Map();
+ const slots = [
+ { key: 'peeko', displaySlot: 'peeko', auto: false },
+ { key: 'peeki', displaySlot: 'peeki', auto: false },
+ { key: 'peeko_auto', displaySlot: 'peeko', auto: true },
+ { key: 'peeki_auto', displaySlot: 'peeki', auto: true }
+ ];
+ for (const slot of slots) {
+ const history = Array.isArray(record[`${slot.key}_history`]) ? record[`${slot.key}_history`] : [];
+ for (const raw of [record[slot.key], ...history]) {
+ const entry = normalizeSlotEntry(raw);
+ if (!entry?.url || byUrl.has(entry.url)) continue;
+ byUrl.set(entry.url, {
+ url: entry.url,
+ slot: slot.key,
+ displaySlot: slot.displaySlot,
+ auto: entry.auto ?? slot.auto,
+ note: typeof entry.note === 'string' ? entry.note : '',
+ updatedAt: entry.updatedAt || null
+ });
+ }
+ }
+ return [...byUrl.values()];
+ }
+
+ function archiveCsvCell(value) {
+ const text = value == null ? '' : String(value);
+ return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+ }
+
+ function formatArchiveReadme(entries, gameKey, exportedAt) {
+ const lines = [
+ 'Web GB / GBC / GBA Emulator - Save Archive',
+ '==========================================',
+ '',
+ `Game:     ${gameKey}`,
+ `Exported: ${exportedAt}`,
+ `States:   ${entries.length}`,
+ 'Format:   gbaemu-save-archive v1',
+ '',
+ 'Restore this archive with the emulator\'s "Import Archive" button.',
+ 'manifest.json is the machine-readable index used by the importer.',
+ 'Files in states/ are raw emulator save states.',
+ '',
+ 'Saves',
+ '-----',
+ ''
+ ];
+ entries.forEach((entry, index) => {
+ const note = (entry.note || '').replace(/\s+/g, ' ').trim();
+ lines.push(`${index + 1}. ${entry.path}`);
+ lines.push(`   Slot:  ${entry.displaySlot || entry.slot || 'unknown'}`);
+ lines.push(`   Type:  ${entry.auto ? 'auto-save' : 'manual'}`);
+ lines.push(`   Note:  ${note || '(none)'}`);
+ lines.push(`   Saved: ${entry.updatedAt || '(unknown)'}`);
+ lines.push('');
+ });
+ return lines.join('\n');
+ }
+
+ function formatArchiveCsv(entries) {
+ const rows = [['file', 'slot', 'type', 'note', 'saved', 'url']];
+ for (const entry of entries) {
+ rows.push([
+ entry.path,
+ entry.displaySlot || entry.slot || '',
+ entry.auto ? 'auto' : 'manual',
+ entry.note || '',
+ entry.updatedAt || '',
+ entry.url || ''
+ ]);
+ }
+ return rows.map((row) => row.map(archiveCsvCell).join(',')).join('\r\n') + '\r\n';
+ }
+
+ async function fetchGameSaveRecord(gameKey) {
+ const url = `${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}`;
+ try {
+ const res = await fetch(`${url}&t=${Date.now()}`);
+ if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
+ return await res.json();
+ } catch (err) {
+ // The worker normalizes away cache-busters; read that exact key directly so
+ // exporting still works before the service worker controls this page.
+ try {
+ const cached = await caches.match(url, { ignoreVary: true });
+ if (cached) return await cached.json();
+ } catch {}
+ throw err;
+ }
+ }
+
+ async function fetchArchiveStateBlob(url) {
+ try {
+ const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`);
+ if (!res.ok) throw new Error(`Download HTTP ${res.status}`);
+ return await res.blob();
+ } catch (err) {
+ const clean = new URL(url, window.location.href);
+ clean.search = '';
+ const cached = await caches.match(clean.href, { ignoreSearch: true, ignoreVary: true });
+ if (cached) return await cached.blob();
+ throw err;
+ }
+ }
+
+ const btnExportArchive = document.getElementById('btn-export-archive');
+ const importArchiveInput = document.getElementById('import-archive-input');
+
+ async function exportSaveArchive() {
+ const gameKey = getGameKey();
+ btnExportArchive.disabled = true;
+ try {
+ setStatus(`Preparing save archive for ${gameKey}...`);
+ const record = await fetchGameSaveRecord(gameKey);
+ const entries = collectArchiveEntries(record);
+ if (!entries.length) {
+ setStatus(`No cloud saves found for ${gameKey} to export.`);
+ return;
+ }
+ const files = [];
+ const manifestEntries = [];
+ for (let index = 0; index < entries.length; index++) {
+ const entry = entries[index];
+ const path = `states/${String(index + 1).padStart(4, '0')}.state`;
+ const blob = await fetchArchiveStateBlob(entry.url);
+ files.push({ name: path, data: new Uint8Array(await blob.arrayBuffer()) });
+ manifestEntries.push({ path, ...entry });
+ showRomLoadingProgress(`Packing save archive (${index + 1}/${entries.length})...`, index + 1, entries.length);
+ }
+ const exportedAt = new Date().toISOString();
+ const manifest = {
+ format: ARCHIVE_FORMAT,
+ version: ARCHIVE_VERSION,
+ gameKey,
+ exportedAt,
+ entries: manifestEntries
+ };
+ files.unshift(
+ {
+ name: 'manifest.json',
+ data: new TextEncoder().encode(JSON.stringify(manifest, null, 2))
+ },
+ {
+ name: 'README.txt',
+ data: new TextEncoder().encode(formatArchiveReadme(manifestEntries, gameKey, exportedAt))
+ },
+ {
+ name: 'saves.csv',
+ data: new TextEncoder().encode(formatArchiveCsv(manifestEntries))
+ }
+ );
+ const archiveUrl = URL.createObjectURL(createSaveArchiveZip(files));
+ const link = document.createElement('a');
+ const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+ link.href = archiveUrl;
+ link.download = `${gameKey}_saves_${stamp}.zip`;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ setTimeout(() => URL.revokeObjectURL(archiveUrl), 60000);
+ setStatus(`Exported ${entries.length} save state(s) for ${gameKey}.`);
+ } catch (err) {
+ console.warn('Save archive export failed:', err);
+ setStatus(`Export failed: ${err.message}`);
+ } finally {
+ btnExportArchive.disabled = false;
+ romLoadProgress.hidden = true;
+ }
+ }
+
+ function promptArchiveImport(count, gameKey, archiveGameKey) {
+ return new Promise((resolve) => {
+ const backdrop = document.getElementById('archive-import-modal-backdrop');
+ const description = document.getElementById('archive-import-description');
+ const passwordInput = document.getElementById('archive-import-password');
+ const error = document.getElementById('archive-import-error');
+ const cancelButton = document.getElementById('archive-import-cancel');
+ const confirmButton = document.getElementById('archive-import-confirm');
+ const mismatch = archiveGameKey && archiveGameKey !== gameKey
+ ? ` This archive was exported from "${archiveGameKey}", but you are playing "${gameKey}".`
+ : '';
+
+ description.textContent =
+ `${navigator.onLine ? 'Upload' : 'Queue'} ${count} archived save state${count === 1 ? '' : 's'} ` +
+ `for ${gameKey}? Slots and notes are kept; the cloud assigns new timestamps. ` +
+ `Importing again creates new history entries.${mismatch}`;
+ confirmButton.textContent = navigator.onLine ? 'Upload Saves' : 'Queue Saves';
+ passwordInput.value = '';
+ error.textContent = '';
+ backdrop.classList.add('open');
+ setTimeout(() => passwordInput.focus(), 30);
+
+ const cleanup = (result) => {
+ backdrop.classList.remove('open');
+ cancelButton.removeEventListener('click', onCancel);
+ confirmButton.removeEventListener('click', onConfirm);
+ passwordInput.removeEventListener('keydown', onKeyDown);
+ resolve(result);
+ };
+ const onCancel = () => cleanup(null);
+ const onConfirm = () => {
+ if (!passwordInput.value) {
+ error.textContent = 'Please enter a password.';
+ passwordInput.focus();
+ return;
+ }
+ cleanup(passwordInput.value);
+ };
+ const onKeyDown = (event) => {
+ if (event.key === 'Enter') {
+ event.preventDefault();
+ onConfirm();
+ } else if (event.key === 'Escape') {
+ event.preventDefault();
+ onCancel();
+ }
+ };
+
+ cancelButton.addEventListener('click', onCancel);
+ confirmButton.addEventListener('click', onConfirm);
+ passwordInput.addEventListener('keydown', onKeyDown);
+ });
+ }
+
+ async function importSaveArchive(file) {
+ try {
+ setStatus(`Reading archive ${file.name}...`);
+ const files = await readSaveArchiveZip(file);
+ const manifestBytes = files.get('manifest.json');
+ if (!manifestBytes) throw new Error('Archive has no manifest.json.');
+ const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+ if (manifest.format !== ARCHIVE_FORMAT || manifest.version !== ARCHIVE_VERSION) {
+ throw new Error('Unsupported save archive format.');
+ }
+ const entries = (Array.isArray(manifest.entries) ? manifest.entries : [])
+ .filter((entry) => entry && typeof entry.path === 'string' && files.has(entry.path))
+ .map((entry) => ({ ...entry, data: files.get(entry.path) }));
+ if (!entries.length) throw new Error('Archive contains no save states.');
+ if (entries.length > 500) throw new Error('Archive contains too many save states.');
+
+ const gameKey = getGameKey();
+ const password = await promptArchiveImport(entries.length, gameKey, manifest.gameKey);
+ if (!password) {
+ setStatus('Archive import cancelled.');
+ return;
+ }
+
+ setCloudSyncState('syncing', 'Importing');
+ const online = navigator.onLine;
+ let done = 0;
+ for (const entry of entries) {
+ const slot = typeof entry.slot === 'string' && entry.slot ? entry.slot : 'peeko';
+ const note = typeof entry.note === 'string' ? entry.note : '';
+ const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
+ const stateBlob = new Blob([entry.data], { type: 'application/octet-stream' });
+ const displaySlot = typeof entry.displaySlot === 'string' ? entry.displaySlot : 'peeko';
+
+ if (!online) {
+ await enqueueOfflineSave({
+ slot,
+ displaySlot,
+ auto: Boolean(entry.auto),
+ password,
+ gameKey,
+ note: note || 'Imported save',
+ fileName,
+ blob: stateBlob
+ });
+ } else {
+ const form = new FormData();
+ form.append('slot', slot);
+ if (entry.auto) form.append('auto', 'true');
+ form.append('password', password);
+ form.append('gameKey', gameKey);
+ form.append('note', note);
+ form.append('file', stateBlob, fileName);
+ const res = await fetch(`${WORKER_URL}/save`, { method: 'POST', body: form });
+ if (res.status === 401) throw new Error('Invalid cloud save password.');
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok) throw new Error(data.error || `Upload HTTP ${res.status}`);
+ }
+ done++;
+ showRomLoadingProgress(
+ `${online ? 'Uploading' : 'Queuing'} imported saves (${done}/${entries.length})...`,
+ done,
+ entries.length
+ );
+ }
+
+ setCloudSyncState(online ? 'saved' : 'offline', online ? 'Synced' : 'Queued');
+ setStatus(online
+ ? `Imported ${done} save state(s) for ${gameKey} into your cloud history.`
+ : `Queued ${done} imported save state(s) for upload when back online.`);
+ if (online) await refreshSaveDates();
+ } catch (err) {
+ console.warn('Save archive import failed:', err);
+ setCloudSyncState(navigator.onLine ? 'error' : 'offline', navigator.onLine ? 'Import error' : 'Offline');
+ setStatus(`Import failed: ${err.message}`);
+ } finally {
+ romLoadProgress.hidden = true;
+ }
+ }
+
+ btnExportArchive.addEventListener('click', exportSaveArchive);
+ importArchiveInput.addEventListener('change', async (event) => {
+ const file = event.target.files?.[0];
+ if (!file) return;
+ await importSaveArchive(file);
+ event.target.value = '';
+ });
 
  btnSavePeeko.addEventListener('click', () => cloudSave('peeko'));
  btnSavePeeki.addEventListener('click', () => cloudSave('peeki'));
