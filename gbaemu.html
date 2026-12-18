@@ -2670,6 +2670,37 @@
   }
 
   .ai-message { white-space: pre-wrap; }
+  .ai-message div { margin: 0; }
+  .ai-message h3, .ai-message h4, .ai-message h5, .ai-message h6 {
+  margin: 6px 0 3px;
+  font-size: 0.88rem;
+  }
+  .ai-message ul, .ai-message ol { margin: 4px 0; padding-left: 20px; }
+  .ai-message li { margin: 2px 0; }
+  .ai-message blockquote {
+  margin: 4px 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--accent);
+  color: var(--text-muted);
+  }
+  .ai-message code {
+  background: rgb(0 0 0 / 35%);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  }
+  .ai-message pre.ai-code-block {
+  margin: 6px 0;
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow-x: auto;
+  white-space: pre;
+  }
+  .ai-message pre.ai-code-block code { background: none; padding: 0; border-radius: 0; }
+  .ai-message a { color: #c4b5fd; text-decoration: underline; }
 
   .ai-options {
   border: 1px solid var(--border);
@@ -3005,9 +3036,7 @@
  <div class="panel-title">AI Assistant</div>
  <div class="ai-chat" id="ai-chat">
  <div class="rtc-chat-toolbar ai-chat-toolbar">
- <select id="ai-model" aria-label="AI model (free only)">
- <option value="nvidia/nemotron-3.5-lightning:free" selected>Nemotron 3.5 Lightning · free</option>
- </select>
+ <span class="offline-badge" title="Model is chosen automatically by the Worker">Auto · free model</span>
  <button id="ai-stop" class="secondary small-btn" type="button" hidden>Stop</button>
  <button id="ai-clear" class="secondary small-btn" type="button">Clear</button>
  <span id="ai-status" class="rtc-chat-status">Powered by your Worker — the API key stays server-side.</span>
@@ -3019,11 +3048,12 @@
  <input type="text" id="ai-worker-url" value="https://gba-ai.peeko171.workers.dev/api/chat"
  spellcheck="false" autocomplete="off" />
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
- <p class="tool-hint">Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
+ <p class="tool-hint">The assistant chooses its own search terms and checks <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a> for Unbound questions, then cites the pages it used. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
- <div class="rtc-chat-empty">Ask anything — the assistant knows the bundled Pokémon ROM is Pokémon Unbound.</div>
+ <div class="rtc-chat-empty">Ask anything — the assistant knows this is Pokémon Unbound and searches the walkthrough for answers.</div>
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
  <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" />
@@ -10710,10 +10740,10 @@
  const aiStopBtn = document.getElementById('ai-stop');
  const aiStatusEl = document.getElementById('ai-status');
  const aiWorkerInput = document.getElementById('ai-worker-url');
- const aiModelSelect = document.getElementById('ai-model');
  const aiContextToggle = document.getElementById('ai-context-toggle');
+ const aiAllWikiToggle = document.getElementById('ai-allwiki-toggle');
  const AI_WORKER_STORAGE_KEY = 'gba-ai-worker-url';
- const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows the bundled Pokémon ROM is Pokémon Unbound.</div>';
+ const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows this is Pokémon Unbound and searches the walkthrough for answers.</div>';
  let aiHistory = [];
  let aiController = null;
 
@@ -10749,6 +10779,70 @@
  return out;
  }
 
+ function aiEscapeHtml(text) {
+ return String(text || '')
+ .replace(/&/g, '&amp;')
+ .replace(/</g, '&lt;')
+ .replace(/>/g, '&gt;')
+ .replace(/"/g, '&quot;');
+ }
+
+ // Small, dependency-free Markdown renderer. Everything is HTML-escaped first
+ // because the text comes from the model and from wiki excerpts.
+ function aiRenderMarkdown(text) {
+ const stored = [];
+ const keep = (html) => `\u0000${stored.push(html) - 1}\u0000`;
+ let src = String(text || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, _lang, code) =>
+ keep(`<pre class="ai-code-block"><code>${aiEscapeHtml(code.replace(/\n$/, ''))}</code></pre>`));
+ src = aiEscapeHtml(src);
+ src = src.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`));
+ src = src.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
+ keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`));
+ src = src.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, before, url) =>
+ before + keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`));
+ src = src.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+ .replace(/__([^_]+)__/g, '<strong>$1</strong>')
+ .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+ .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
+ .replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
+
+ const lines = src.split('\n');
+ let html = '';
+ let listTag = '';
+ const closeList = () => { if (listTag) { html += `</${listTag}>`; listTag = ''; } };
+ for (const line of lines) {
+ const whole = line.match(/^\u0000(\d+)\u0000$/);
+ if (whole) { closeList(); html += stored[Number(whole[1])] || ''; continue; }
+ const heading = line.match(/^(#{1,4})\s+(.*)$/);
+ if (heading) {
+ closeList();
+ const level = Math.min(heading[1].length + 2, 6);
+ html += `<h${level}>${heading[2]}</h${level}>`;
+ continue;
+ }
+ const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+ const numbered = line.match(/^\s*\d+\.\s+(.*)$/);
+ if (bullet || numbered) {
+ const wanted = bullet ? 'ul' : 'ol';
+ if (listTag !== wanted) { if (listTag) html += `</${listTag}>`; html += `<${wanted}>`; listTag = wanted; }
+ html += `<li>${(bullet || numbered)[1]}</li>`;
+ continue;
+ }
+ closeList();
+ const quote = line.match(/^&gt;\s?(.*)$/);
+ if (quote) { html += `<blockquote>${quote[1]}</blockquote>`; continue; }
+ if (!line.trim()) { html += '<br>'; continue; }
+ html += `<div>${line}</div>`;
+ }
+ closeList();
+ return html.replace(/\u0000(\d+)\u0000/g, (_, index) => stored[Number(index)] || '');
+ }
+
+ function aiSetBubble(bubble, text) {
+ bubble.innerHTML = aiRenderMarkdown(text);
+ aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+ }
+
  function aiAddMessage(role, text, thinking = false) {
  const empty = aiMessagesEl.querySelector('.rtc-chat-empty');
  if (empty) empty.remove();
@@ -10763,7 +10857,7 @@
  spinner.innerHTML = '<span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span>';
  bubble.appendChild(spinner);
  } else {
- bubble.textContent = text;
+ aiSetBubble(bubble, text);
  }
  aiMessagesEl.appendChild(bubble);
  aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
@@ -10830,9 +10924,11 @@
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
+ // Send the conversation history so follow-up questions have context.
+ // The Worker bounds it to the last 40 messages server-side.
  messages: aiHistory.slice(-20),
- model: aiModelSelect.value,
  context: aiBuildContext(),
+ allWiki: aiAllWikiToggle.checked,
  stream: true
  }),
  signal: aiController.signal
@@ -10861,6 +10957,12 @@
  let event;
  try { event = JSON.parse(data); } catch { continue; }
  if (event.error) throw new Error(event.error);
+ if (Array.isArray(event.wiki)) {
+ aiSetStatus(event.wiki.length
+ ? `Checked Unbound Wiki · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
+ : 'Unbound Wiki · no matching page', 'thinking');
+ continue;
+ }
  if (event.thinking || event.reasoning) continue; // keep the loader, show no reasoning text
  if (typeof event.delta === 'string') {
  raw += event.delta;
@@ -10869,26 +10971,27 @@
  full = visible;
  if (!answerStarted && full.length) {
  answerStarted = true;
- bubble.textContent = ''; // replaces the loading dots with the real answer
+ aiSetBubble(bubble, ''); // replaces the loading dots with the real answer
  }
  if (answerStarted) {
- bubble.textContent = full;
- aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+ aiSetBubble(bubble, full);
  }
  }
  }
  }
  }
- if (!full) bubble.textContent = '(no response)';
- else aiHistory.push({ role: 'assistant', content: full });
+ if (!full) {
+ aiSetBubble(bubble, 'No answer came back. Try again with a shorter question.');
+ aiHistory.pop();
+ } else aiHistory.push({ role: 'assistant', content: full });
  aiSetStatus('Done.');
  } catch (error) {
  if (error.name === 'AbortError') {
- bubble.textContent = full ? `${full}\n[stopped]` : '[stopped]';
+ aiSetBubble(bubble, full ? `${full}\n[stopped]` : '[stopped]');
  if (full) aiHistory.push({ role: 'assistant', content: full });
  aiSetStatus('Stopped.');
  } else {
- bubble.textContent = `Error: ${error.message}`;
+ aiSetBubble(bubble, `Error: ${error.message}`);
  aiHistory.pop();
  aiSetStatus(error.message, 'bad');
  }
