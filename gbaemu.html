@@ -2500,7 +2500,9 @@
  <button id="btn-toggle-touch" class="secondary" aria-controls="touch-controls" aria-expanded="false">Toggle Touch Pad</button>
  <button id="btn-install-app" class="secondary" hidden>Install App</button>
  <button id="btn-cache-offline" class="secondary" title="Download and cache app, cores, and preset games for 100% offline play">Cache Offline</button>
+ <button id="btn-cache-saves" class="secondary" title="Download and cache every cloud save state for offline play">Cache All Saves</button>
  <span id="offline-cache-status" class="offline-badge" title="Offline cache status">Checking cache...</span>
+ <span id="save-cache-status" class="offline-badge" title="Offline save cache status">Saves: checking...</span>
  <button id="btn-controller" class="secondary">Scan Controller</button>
  <button id="btn-keyboard-map" class="secondary">Map Keyboard</button>
  <button id="btn-rtc-time" class="secondary" aria-haspopup="dialog">RTC Clock</button>
@@ -3010,6 +3012,7 @@
  <div class="tool-section">
  <h3>Offline &amp; app</h3>
  <div class="tool-row" id="settings-cache-row"></div>
+ <div class="tool-row" id="settings-saves-cache-row"></div>
  <div class="tool-row" id="settings-install-row"></div>
  </div>
  <div class="tool-section">
@@ -6355,6 +6358,7 @@
  }
  }
  currentRomName = romFileName;
+ rememberGameKey(getGameKey(romFileName));
  loadStoredRtcOffset(currentRomName);
  refreshRomInfo();
  updateCloudPanelHeader();
@@ -7183,14 +7187,10 @@
 
  async function refreshSaveDates() {
  updateCloudPanelHeader();
- if (!navigator.onLine) {
- setCloudSyncState('offline', 'Offline');
- peekoDateEl.textContent = 'Unavailable';
- peekiDateEl.textContent = 'Unavailable';
- backupHistoryList.innerHTML = '<div class="history-empty">Cloud saves unavailable while offline.</div>';
- return;
- }
- setCloudSyncState('syncing', 'Checking');
+ // The service worker serves the cached save index when offline, so still try
+ // the request: it either comes back from cache or fails cleanly below.
+ const offline = !navigator.onLine;
+ setCloudSyncState('syncing', offline ? 'Loading cached' : 'Checking');
  try {
  const gameKey = getGameKey();
  const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}&t=${Date.now()}`);
@@ -7203,14 +7203,16 @@
  updateLatestSummary(peekoDateEl, peekoMeta);
  updateLatestSummary(peekiDateEl, peekiMeta);
  renderBackupHistory(gameRecord);
- setCloudSyncState('saved', 'Synced');
+ setCloudSyncState(offline ? 'offline' : 'saved', offline ? 'Offline (cached)' : 'Synced');
  } catch (err) {
  console.warn('Could not load cloud saves:', err);
  addDiagnosticsLog(`ERROR: Cloud save worker request failed: ${err.message}`);
  peekoDateEl.textContent = 'Unavailable';
  peekiDateEl.textContent = 'Unavailable';
- backupHistoryList.innerHTML = '<div class="history-empty">Could not load cloud saves.</div>';
- setCloudSyncState('error', 'Sync error');
+ backupHistoryList.innerHTML = offline
+ ? '<div class="history-empty">Offline: no cached saves for this game. Use "Cache All Saves" while online.</div>'
+ : '<div class="history-empty">Could not load cloud saves.</div>';
+ setCloudSyncState(offline ? 'offline' : 'error', offline ? 'Offline' : 'Sync error');
  }
  }
 
@@ -8015,9 +8017,41 @@
 
  
  const btnCacheOffline = document.getElementById('btn-cache-offline');
+ const btnCacheSaves = document.getElementById('btn-cache-saves');
  const offlineCacheStatus = document.getElementById('offline-cache-status');
+ const saveCacheStatus = document.getElementById('save-cache-status');
  const offlineTagPokemon = document.getElementById('offline-tag-pokemon');
  const offlineTagMinishcap = document.getElementById('offline-tag-minishcap');
+ const KNOWN_GAME_KEYS_STORE = 'gbaemu-known-game-keys';
+
+ function readKnownGameKeys() {
+ try {
+ const raw = localStorage.getItem(KNOWN_GAME_KEYS_STORE);
+ const parsed = raw ? JSON.parse(raw) : [];
+ return Array.isArray(parsed) ? parsed.filter((key) => typeof key === 'string' && key) : [];
+ } catch {
+ return [];
+ }
+ }
+
+ function rememberGameKey(key) {
+ if (!key) return;
+ try {
+ const keys = new Set(readKnownGameKeys());
+ keys.add(key);
+ localStorage.setItem(KNOWN_GAME_KEYS_STORE, JSON.stringify([...keys]));
+ } catch {}
+ }
+
+ // Every game we have played plus the two library presets: these are the
+ // cloud save indexes the service worker should make available offline.
+ function getKnownSaveGameKeys() {
+ const keys = new Set(readKnownGameKeys());
+ keys.add(getGameKey('pokemon.gba'));
+ keys.add(getGameKey('minishcap.gba'));
+ keys.add(getGameKey(currentRomName));
+ return [...keys].filter(Boolean);
+ }
 
  async function refreshOfflineCacheStatus() {
  if (!('caches' in window)) {
@@ -8063,6 +8097,14 @@
  offlineCacheStatus.classList.remove('cached');
  btnCacheOffline.textContent = 'Cache Offline';
  }
+ const saveEntries = Number(status.saveEntries) || 0;
+ if (saveCacheStatus) {
+ saveCacheStatus.textContent = saveEntries ? `Saves: ${saveEntries} cached` : 'Saves: not cached';
+ saveCacheStatus.classList.toggle('cached', saveEntries > 0);
+ }
+ if (btnCacheSaves) {
+ btnCacheSaves.textContent = saveEntries ? 'Update Save Cache' : 'Cache All Saves';
+ }
  }
 
  function finishOfflineCaching(summary) {
@@ -8081,6 +8123,14 @@
  showRomLoadingProgress(`${label} (${data.done}/${data.total})...`, data.done, data.total);
  } else if (data.type === 'CACHE_DONE') {
  finishOfflineCaching(data);
+ } else if (data.type === 'CACHE_SAVES_PROGRESS') {
+ const label = data.phase === 'files' ? 'Caching save files' : 'Caching save index';
+ showRomLoadingProgress(`${label} (${data.done}/${data.total})...`, data.done, data.total);
+ } else if (data.type === 'CACHE_SAVES_DONE') {
+ btnCacheSaves.disabled = false;
+ btnCacheSaves.textContent = 'Update Save Cache';
+ setStatus(`Cached ${data.cachedCount}/${data.total} save files across ${data.games || 0} game(s) for offline play!`);
+ refreshOfflineCacheStatus();
  } else if (data.type === 'CACHE_ROM_DONE') {
  refreshOfflineCacheStatus();
  } else if (data.type === 'QUEUE_CREDENTIAL_IDS') {
@@ -8125,6 +8175,30 @@
  }
 
  btnCacheOffline.addEventListener('click', cacheEverythingOffline);
+
+ async function cacheAllSavesOffline() {
+ if (!('caches' in window)) {
+ setStatus('Offline Cache API is not supported in this browser.');
+ return;
+ }
+ btnCacheSaves.disabled = true;
+ btnCacheSaves.textContent = 'Caching...';
+ saveCacheStatus.textContent = 'Caching...';
+ saveCacheStatus.classList.remove('cached');
+ const sent = await postToServiceWorker({
+ type: 'CACHE_SAVES_NOW',
+ games: getKnownSaveGameKeys(),
+ roms: [PRESET_ROMS.pokemon, PRESET_ROMS.minishcap]
+ });
+ if (!sent) {
+ btnCacheSaves.disabled = false;
+ btnCacheSaves.textContent = 'Cache All Saves';
+ saveCacheStatus.textContent = 'Saves: unavailable';
+ setStatus('Save caching needs the service worker. Reload and try again.');
+ }
+ }
+
+ btnCacheSaves.addEventListener('click', cacheAllSavesOffline);
  refreshOfflineCacheStatus();
 
  const launchGame = new URLSearchParams(window.location.search).get('game');
@@ -9075,6 +9149,7 @@
  moveToSettings('btn-controller', 'settings-controller-row', 'Gamepads', ['controller-status', 'controller-battery']);
  moveToSettings('btn-keyboard-map', 'settings-keyboard-row', 'Keyboard bindings');
  moveToSettings('btn-cache-offline', 'settings-cache-row', 'Cache for offline play', ['offline-cache-status']);
+ moveToSettings('btn-cache-saves', 'settings-saves-cache-row', 'Cache all saves for offline play', ['save-cache-status']);
  moveToSettings('btn-install-app', 'settings-install-row', 'Install as an app');
  moveToSettings('btn-rtc-time', 'settings-rtc-row', 'Cartridge real-time clock');
  moveToSettings('btn-diagnostics', 'settings-diagnostics-row', 'Diagnostics & network tests');
