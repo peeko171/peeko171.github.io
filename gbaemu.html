@@ -2717,7 +2717,6 @@
 
   .ai-thinking-dot:nth-child(2) { animation-delay: 0.15s; }
   .ai-thinking-dot:nth-child(3) { animation-delay: 0.3s; }
-  .ai-thinking-label { margin-left: 4px; }
 
   @keyframes ai-thinking-pulse {
   0%, 80%, 100% { opacity: 0.25; transform: scale(0.8); }
@@ -3024,7 +3023,7 @@
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
- <div class="rtc-chat-empty">Ask anything — or enable game context for help with the game you're playing.</div>
+ <div class="rtc-chat-empty">Ask anything — the assistant knows the bundled Pokémon ROM is Pokémon Unbound.</div>
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
  <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" />
@@ -10714,7 +10713,7 @@
  const aiModelSelect = document.getElementById('ai-model');
  const aiContextToggle = document.getElementById('ai-context-toggle');
  const AI_WORKER_STORAGE_KEY = 'gba-ai-worker-url';
- const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — or enable game context for help with the game you\'re playing.</div>';
+ const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows the bundled Pokémon ROM is Pokémon Unbound.</div>';
  let aiHistory = [];
  let aiController = null;
 
@@ -10733,6 +10732,23 @@
  aiStatusEl.className = `rtc-chat-status ${kind}`;
  }
 
+ // Defensive: older Workers may still stream reasoning as plain text, and some
+ // models wrap it in <think>/<thinking> tags. Never show that part to the user.
+ function aiStripThinking(text) {
+ let out = String(text || '');
+ out = out.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
+ const lower = out.toLowerCase();
+ for (const tag of ['think', 'thinking']) {
+ const openTag = `<${tag}>`;
+ const closeTag = `</${tag}>`;
+ const idx = lower.lastIndexOf(openTag);
+ if (idx !== -1 && lower.indexOf(closeTag, idx + openTag.length) === -1) {
+ out = out.slice(0, idx);
+ }
+ }
+ return out;
+ }
+
  function aiAddMessage(role, text, thinking = false) {
  const empty = aiMessagesEl.querySelector('.rtc-chat-empty');
  if (empty) empty.remove();
@@ -10741,7 +10757,10 @@
  if (thinking) {
  const spinner = document.createElement('span');
  spinner.className = 'ai-thinking';
- spinner.innerHTML = '<span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span><span class="ai-thinking-label">Thinking…</span>';
+ spinner.setAttribute('role', 'status');
+ spinner.setAttribute('aria-label', 'Loading response');
+ spinner.title = 'Loading response';
+ spinner.innerHTML = '<span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span><span class="ai-thinking-dot"></span>';
  bubble.appendChild(spinner);
  } else {
  bubble.textContent = text;
@@ -10755,7 +10774,13 @@
  if (!aiContextToggle.checked) return null;
  const context = {};
  if (aiContextToggle.checked) {
+ const romName = String(currentRomName || '').toLowerCase();
  context.game = currentRomName || null;
+ context.gameLabel = romName.includes('pokemon') || romName.includes('unbound')
+ ? 'Pokémon Unbound'
+ : romName.includes('minishcap')
+ ? 'The Minish Cap'
+ : (currentRomName || null);
  context.backend = emulator?.backend || null;
  const core = isRustGbaRuntime() ? emulator?.core : null;
  if (core) {
@@ -10794,9 +10819,10 @@
  aiAddMessage('user', text);
  aiInput.value = '';
  aiSetBusy(true);
- aiSetStatus('Thinking…', 'thinking');
+ aiSetStatus('Waiting for reply…', 'thinking');
  const bubble = aiAddMessage('assistant', '', true);
  aiController = new AbortController();
+ let raw = '';
  let full = '';
  let answerStarted = false;
  try {
@@ -10835,14 +10861,21 @@
  let event;
  try { event = JSON.parse(data); } catch { continue; }
  if (event.error) throw new Error(event.error);
- if (event.delta) {
- if (!answerStarted) {
+ if (event.thinking || event.reasoning) continue; // keep the loader, show no reasoning text
+ if (typeof event.delta === 'string') {
+ raw += event.delta;
+ const visible = aiStripThinking(raw);
+ if (visible !== full) {
+ full = visible;
+ if (!answerStarted && full.length) {
  answerStarted = true;
  bubble.textContent = ''; // replaces the loading dots with the real answer
  }
- full += event.delta;
+ if (answerStarted) {
  bubble.textContent = full;
  aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
+ }
+ }
  }
  }
  }
