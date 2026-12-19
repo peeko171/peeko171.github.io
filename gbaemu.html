@@ -3049,11 +3049,11 @@
  spellcheck="false" autocomplete="off" />
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
- <p class="tool-hint">The <strong>Worker</strong> searches <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a> using a dictionary of all Pokémon, towns and locations, and falls back to a DuckDuckGo web search if the wiki has nothing. The model itself cannot browse — it only answers from the text the Worker sends it, and cites those source URLs. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <p class="tool-hint">The <strong>Worker</strong> searches <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a> using a huge dictionary of Pokémon, items, moves, NPCs, towns and locations. When the game key is <code>minishcap_RUST</code> (The Minish Cap), it switches to Minish Cap context and searches <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a> for everything; walkthrough-style questions instead use <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> guides. Pokémon Unbound still uses unboundwiki.com and falls back to a DuckDuckGo web search. The model itself cannot browse — it only answers from the text the Worker sends it, and cites those source URLs. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
- <div class="rtc-chat-empty">Ask anything — the assistant knows this is Pokémon Unbound and searches the walkthrough for answers.</div>
+ <div class="rtc-chat-empty">Ask anything — the assistant knows the loaded game (Pokémon Unbound or The Minish Cap) and searches its wiki for answers.</div>
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
  <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" />
@@ -10743,7 +10743,7 @@
  const aiContextToggle = document.getElementById('ai-context-toggle');
  const aiAllWikiToggle = document.getElementById('ai-allwiki-toggle');
  const AI_WORKER_STORAGE_KEY = 'gba-ai-worker-url';
- const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows this is Pokémon Unbound and searches the walkthrough for answers.</div>';
+ const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows the loaded game (Pokémon Unbound or The Minish Cap) and searches its wiki for answers.</div>';
  let aiHistory = [];
  let aiController = null;
  const AI_TYPE_DELAY_MS = 24; // word-by-word reveal cadence for streamed answers
@@ -10898,6 +10898,9 @@
  if (aiContextToggle.checked) {
  const romName = String(currentRomName || '').toLowerCase();
  context.game = currentRomName || null;
+ // GBA games use the "<rom>_RUST" save key (e.g. minishcap_RUST); the Worker
+ // uses it to switch to Minish Cap context + Zelda Wiki search.
+ context.gameKey = currentRomName ? getGameKey() : null;
  context.gameLabel = romName.includes('pokemon') || romName.includes('unbound')
  ? 'Pokémon Unbound'
  : romName.includes('minishcap')
@@ -10989,7 +10992,7 @@
  try { event = JSON.parse(data); } catch { continue; }
  if (event.error) throw new Error(event.error);
  if (Array.isArray(event.wiki)) {
- const label = event.source === 'web' ? 'web search' : 'Unbound Wiki';
+ const label = event.wikiName || (event.source === 'web' ? 'web search' : 'Unbound Wiki');
  aiSetStatus(event.wiki.length
  ? `Checked ${label} · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
  : 'No matching wiki or web page', 'thinking');
