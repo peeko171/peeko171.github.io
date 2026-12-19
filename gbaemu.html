@@ -10746,6 +10746,10 @@
  const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows this is Pokémon Unbound and searches the walkthrough for answers.</div>';
  let aiHistory = [];
  let aiController = null;
+ const AI_TYPE_DELAY_MS = 24; // word-by-word reveal cadence for streamed answers
+ let aiTypeTimer = null;
+ let aiTypeTarget = '';
+ let aiTypeShown = '';
 
  function aiSaveWorkerUrl() {
  try { localStorage.setItem(AI_WORKER_STORAGE_KEY, aiWorkerInput.value.trim()); } catch {}
@@ -10843,6 +10847,30 @@
  aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
  }
 
+ function aiStopTyping() {
+ if (aiTypeTimer !== null) { clearTimeout(aiTypeTimer); aiTypeTimer = null; }
+ }
+
+ // Reveal streamed text one word at a time so the reply reads like it is being
+ // typed, instead of dumping each network chunk onto the page at once.
+ function aiTypeNextWord(bubble) {
+ aiTypeTimer = null;
+ if (aiTypeShown.length >= aiTypeTarget.length) return;
+ const rest = aiTypeTarget.slice(aiTypeShown.length);
+ const match = rest.match(/\s+/);
+ const step = match ? match.index + match[0].length : rest.length;
+ aiTypeShown = aiTypeTarget.slice(0, aiTypeShown.length + step);
+ aiSetBubble(bubble, aiTypeShown);
+ aiTypeTimer = setTimeout(() => aiTypeNextWord(bubble), AI_TYPE_DELAY_MS);
+ }
+
+ function aiQueueTypedText(bubble, text) {
+ aiTypeTarget = text;
+ if (aiTypeShown.length < aiTypeTarget.length && aiTypeTimer === null) {
+ aiTypeNextWord(bubble);
+ }
+ }
+
  function aiAddMessage(role, text, thinking = false) {
  const empty = aiMessagesEl.querySelector('.rtc-chat-empty');
  if (empty) empty.remove();
@@ -10916,6 +10944,9 @@
  aiSetStatus('Waiting for reply…', 'thinking');
  const bubble = aiAddMessage('assistant', '', true);
  aiController = new AbortController();
+ aiStopTyping();
+ aiTypeShown = '';
+ aiTypeTarget = '';
  let raw = '';
  let full = '';
  let answerStarted = false;
@@ -10975,18 +11006,20 @@
  aiSetBubble(bubble, ''); // replaces the loading dots with the real answer
  }
  if (answerStarted) {
- aiSetBubble(bubble, full);
+ aiQueueTypedText(bubble, visible);
  }
  }
  }
  }
  }
  if (!full) {
+ aiStopTyping();
  aiSetBubble(bubble, 'No answer came back. Try again with a shorter question.');
  aiHistory.pop();
  } else aiHistory.push({ role: 'assistant', content: full });
  aiSetStatus('Done.');
  } catch (error) {
+ aiStopTyping();
  if (error.name === 'AbortError') {
  aiSetBubble(bubble, full ? `${full}\n[stopped]` : '[stopped]');
  if (full) aiHistory.push({ role: 'assistant', content: full });
@@ -11012,6 +11045,7 @@
  aiStopBtn.addEventListener('click', () => aiController?.abort());
  document.getElementById('ai-clear').addEventListener('click', () => {
  aiController?.abort();
+ aiStopTyping();
  aiHistory = [];
  aiMessagesEl.innerHTML = AI_EMPTY_HTML;
  aiSetStatus('Cleared.');
