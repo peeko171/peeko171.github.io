@@ -33,8 +33,8 @@ const KILO_CHAT_URL = 'https://ai-gateway.kilo.ai/api/v1/chat/completions';
 const FALLBACK_GATEWAY_KEY = ''; // prefer a Worker secret over pasting a key here
 
 // Always the free Nemotron model; the page can't select another one.
-const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning:free';
-const ALLOWED_ORIGIN = '*';
+const DEFAULT_MODEL = 'nvidia/nemotron-3.5-super-vl:free';
+const ALLOWED_ORIGIN = 'https://peeko171.github.io';
 
 // Unbound Wiki (WordPress REST API) — used for Pokémon Unbound.
 const WIKI_API = 'https://unboundwiki.com/wp-json/wp/v2';
