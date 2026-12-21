@@ -81,6 +81,16 @@ const MINISH_SYSTEM_PROMPT = [
   'with the same arguments; once tool results are returned, answer using them. Keep answers concise.',
 ].join(' ');
 
+// Appended when the page's "Spoilers off" button is active.
+const NO_SPOILER_RULES = [
+  'NO-SPOILER MODE (spoilers off): the player does not want spoilers.',
+  'Answer only what is needed for where the player is right now; prefer a hint or the minimum next step.',
+  'Do not reveal future story events, twists, endings, later dungeons or bosses, future party members,',
+  'late-game items or rewards, or "and later..." content. Wiki and walkthrough pages often cover the',
+  'whole game: use them only to verify the current step and do not volunteer material from later sections.',
+  'If the player explicitly asks about a specific future thing, or asks for the full solution, answer that request fully.'
+].join(' ');
+
 function corsHeaders(extra = {}) {
   return {
     'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
@@ -1347,7 +1357,7 @@ function buildMessages(body, mode = 'unbound') {
     messages.unshift({ role: 'user', content: `${summary}\n${notes.join('\n')}`.trim() });
   }
   const systemPrompt = mode === 'minish' ? MINISH_SYSTEM_PROMPT : SYSTEM_PROMPT;
-  return [{ role: 'system', content: systemPrompt }, ...messages];
+  return [{ role: 'system', content: body.noSpoilers === true ? `${systemPrompt} ${NO_SPOILER_RULES}` : systemPrompt }, ...messages];
 }
 
 function wikiMessage(wiki, source = 'wiki', mode = 'unbound', searchLabel = null) {
