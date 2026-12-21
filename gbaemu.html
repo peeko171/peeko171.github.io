@@ -11625,7 +11625,7 @@
  // repeat the same call instead of using the result they already got.
  const answeredCalls = new Map();
  try {
- for (let hop = 0; hop < 8; hop++) {
+ for (let hop = 0; hop < 50; hop++) {
  if (aiController?.signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
  const response = await fetch(url, {
  method: 'POST',
