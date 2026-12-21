@@ -2669,20 +2669,50 @@
   padding: 8px;
   }
 
-  .ai-message { white-space: pre-wrap; }
-  .ai-message div { margin: 0; }
+  .ai-message { white-space: normal; }
+  .ai-message p { margin: 0 0 6px; }
+  .ai-message > :last-child, .ai-message li > :last-child { margin-bottom: 0; }
   .ai-message h3, .ai-message h4, .ai-message h5, .ai-message h6 {
-  margin: 6px 0 3px;
+  margin: 8px 0 4px;
   font-size: 0.88rem;
+  font-weight: 600;
   }
+  .ai-message > h3:first-child, .ai-message > h4:first-child { margin-top: 0; }
   .ai-message ul, .ai-message ol { margin: 4px 0; padding-left: 20px; }
   .ai-message li { margin: 2px 0; }
+  .ai-message li > ul, .ai-message li > ol { margin: 2px 0 0; }
+  .ai-message li input[type="checkbox"] {
+  margin: 0 4px 0 0;
+  vertical-align: -1px;
+  }
   .ai-message blockquote {
-  margin: 4px 0;
-  padding-left: 8px;
+  margin: 6px 0;
+  padding: 2px 0 2px 9px;
   border-left: 2px solid var(--accent);
   color: var(--text-muted);
   }
+  .ai-message blockquote p { margin: 0 0 4px; }
+  .ai-message hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 8px 0;
+  }
+  .ai-message .ai-table-wrap {
+  margin: 6px 0;
+  overflow-x: auto;
+  }
+  .ai-message table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+  }
+  .ai-message th, .ai-message td {
+  border: 1px solid var(--border);
+  padding: 4px 7px;
+  text-align: left;
+  vertical-align: top;
+  }
+  .ai-message th { background: rgb(0 0 0 / 22%); font-weight: 600; }
   .ai-message code {
   background: rgb(0 0 0 / 35%);
   padding: 1px 4px;
@@ -3049,7 +3079,7 @@
  spellcheck="false" autocomplete="off" />
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
- <p class="tool-hint">The model first chooses what to search for, then the <strong>Worker</strong> looks it up and sends the full pages back as sources (a keyword dictionary is kept as a fallback). Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>. When the game key is <code>minishcap_RUST</code> (The Minish Cap), the model may choose any source: <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search. The model cannot fetch pages itself — it only answers from the text the Worker sends it, and cites those source URLs. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <p class="tool-hint">The model uses <strong>tools</strong>: it calls them instead of narrating a search. Reference tools run in the <strong>Worker</strong>: Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>; when the game key is <code>minishcap_RUST</code> (The Minish Cap) it may use <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search, and can fetch a specific result page with <code>fetch_page</code>. Pages are passed through as the APIs return them (no HTML stripping). Emulator tools run <strong>here in the page</strong> against the live Rust GBA core: <code>read_memory</code>, <code>search_memory</code>, <code>read_save</code>, <code>search_save</code>, <code>get_cpu_state</code>, <code>read_vram</code>, <code>read_palette</code> and <code>read_oam</code> (RAM/save/VRAM/palette/sprite inspection only — the model cannot press buttons or change the game). A keyword dictionary is kept as a fallback when the model skips searching. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-lightning:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
@@ -10791,55 +10821,327 @@
  .replace(/"/g, '&quot;');
  }
 
- // Small, dependency-free Markdown renderer. Everything is HTML-escaped first
- // because the text comes from the model and from wiki excerpts.
- function aiRenderMarkdown(text) {
- const stored = [];
- const keep = (html) => `\u0000${stored.push(html) - 1}\u0000`;
- let src = String(text || '').replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, _lang, code) =>
- keep(`<pre class="ai-code-block"><code>${aiEscapeHtml(code.replace(/\n$/, ''))}</code></pre>`));
- src = aiEscapeHtml(src);
- src = src.replace(/`([^`]+)`/g, (_, code) => keep(`<code>${code}</code>`));
- src = src.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) =>
- keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`));
- src = src.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (_, before, url) =>
- before + keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`));
- src = src.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
- .replace(/__([^_]+)__/g, '<strong>$1</strong>')
- .replace(/~~([^~]+)~~/g, '<del>$1</del>')
- .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
- .replace(/(^|[^_\w])_([^_\n]+)_(?!\w)/g, '$1<em>$2</em>');
+ // Small, dependency-free Markdown renderer. Everything from the model/wiki
+ // is HTML-escaped before any formatting markup is added.
+ const AI_ZERO = String.fromCharCode(0);
 
- const lines = src.split('\n');
+ function aiInlineMarkdown(text) {
+ const stored = [];
+ const keep = (html) => {
+ stored.push(html);
+ return `${AI_ZERO}${stored.length - 1}${AI_ZERO}`;
+ };
+ let s = aiEscapeHtml(String(text == null ? '' : text).split(AI_ZERO).join(''));
+ // Backslash-escaped punctuation stays literal.
+ s = s.replace(/\\([\\`*_{}\[\]()#+\-.!|~>])/g, (_, ch) => keep(aiEscapeHtml(ch)));
+ // Inline code spans (``code`` or `code`).
+ s = s.replace(/``\s?([\s\S]*?)\s?``/g, (_, code) => keep(`<code>${code}</code>`));
+ s = s.replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${code}</code>`));
+ // Images: link to the image instead of loading remote content.
+ s = s.replace(/!\[([^\]]*)\]\(((?:https?:\/\/)[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)/g, (_, alt, url) =>
+ keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${alt || url}</a>`));
+ // Markdown links, with one level of balanced parentheses in the URL. Keep
+ // the generated tags in placeholders so emphasis never rewrites attributes
+ // (or pairs underscores with label text); the label itself stays inline.
+ s = s.replace(/\[([^\]]+)\]\(((?:https?:\/\/|mailto:)[^\s()]+(?:\([^\s()]*\)[^\s()]*)*)\)/g, (_, label, url) =>
+ `${keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">`)}${label}${keep('</a>')}`);
+ // <https://...> autolinks (angle brackets are escaped by now).
+ s = s.replace(/&lt;((?:https?:\/\/|mailto:)[^\s]+?)&gt;/g, (_, url) =>
+ keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`));
+ // Bare URLs; keep trailing punctuation outside the link.
+ s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, (match, before, raw) => {
+ let url = raw;
+ let trail = '';
+ while (/[.,;:!?]$/.test(url)) {
+ trail = url.slice(-1) + trail;
+ url = url.slice(0, -1);
+ }
+ while (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+ trail = `)${trail}`;
+ url = url.slice(0, -1);
+ }
+ if (!url) return match;
+ return `${before}${keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)}${trail}`;
+ });
+ // Bold / italic / strikethrough. Inserts never span newlines, and underscore
+ // rules ignore snake_case words.
+ s = s.replace(/\*\*\*(?=\S)([^*\n]*?\S)\*\*\*/g, '<strong><em>$1</em></strong>')
+ .replace(/(^|[^\w])___(?=\S)([^_\n]*?\S)___(?![\w])/g, '$1<strong><em>$2</em></strong>')
+ .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+ .replace(/(^|[^\w])__(?=\S)([^_\n]*?\S)__(?![\w])/g, '$1<strong>$2</strong>')
+ .replace(/~~(?=\S)([^~\n]*?\S)~~/g, '<del>$1</del>')
+ .replace(/(^|[^*])\*(?!\s)([^*\n]*?[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
+ .replace(/(^|[^\w])_(?!\s)([^_\n]*?[^\s_])_(?![\w])/g, '$1<em>$2</em>');
+ const tokenRe = new RegExp(`${AI_ZERO}(\\d+)${AI_ZERO}`, 'g');
+ return s.replace(tokenRe, (_, index) => stored[Number(index)] || '');
+ }
+
+ function aiExpandIndent(line) {
+ const lead = (String(line == null ? '' : line).match(/^[ \t]*/) || [''])[0];
+ return lead.replace(/\t/g, '    ').length;
+ }
+
+ function aiMatchListItem(line) {
+ const m = String(line == null ? '' : line).match(/^([ \t]*)([-*+]|\d+[.)])(?:[ \t]+(.*))?$/);
+ if (!m || m[3] === undefined) return null;
+ return {
+ indent: aiExpandIndent(line),
+ ordered: /^\d/.test(m[2]),
+ start: /^\d/.test(m[2]) ? parseInt(m[2], 10) : 1,
+ content: m[3]
+ };
+ }
+
+ function aiIsHr(line) {
+ return /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(String(line == null ? '' : line));
+ }
+
+ function aiIsFenceStart(line) {
+ return /^ {0,3}(?:`{3,}|~{3,})/.test(String(line == null ? '' : line));
+ }
+
+ function aiIsHeadingStart(line) {
+ return /^ {0,3}#{1,6}(?:[ \t]|$)/.test(String(line == null ? '' : line));
+ }
+
+ function aiIsQuoteStart(line) {
+ return /^ {0,3}>/.test(String(line == null ? '' : line));
+ }
+
+ // Split a table row on unescaped pipes outside inline code spans.
+ function aiSplitTableRow(line) {
+ let s = String(line == null ? '' : line).trim();
+ if (s.startsWith('|')) s = s.slice(1);
+ if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+ const cells = [];
+ let cur = '';
+ let ticks = 0;
+ for (let i = 0; i < s.length; i++) {
+ const ch = s[i];
+ if (ch === '\\' && s[i + 1] === '|') {
+ cur += '|';
+ i++;
+ continue;
+ }
+ if (ch === '`') {
+ let n = 1;
+ while (s[i + n] === '`') n++;
+ if (!ticks) ticks = n;
+ else if (ticks === n) ticks = 0;
+ cur += s.slice(i, i + n);
+ i += n - 1;
+ continue;
+ }
+ if (ch === '|' && !ticks) {
+ cells.push(cur.trim());
+ cur = '';
+ continue;
+ }
+ cur += ch;
+ }
+ cells.push(cur.trim());
+ return cells;
+ }
+
+ function aiTableAlignments(line) {
+ const raw = String(line == null ? '' : line);
+ if (!raw.includes('|')) return null;
+ const cells = aiSplitTableRow(raw);
+ if (!cells.length) return null;
+ const align = [];
+ for (const cell of cells) {
+ if (!/^:?-+:?$/.test(cell)) return null;
+ align.push(cell.startsWith(':') && cell.endsWith(':') ? 'center'
+ : cell.endsWith(':') ? 'right'
+ : cell.startsWith(':') ? 'left' : '');
+ }
+ return align;
+ }
+
+ function aiIsTableStart(lines, index) {
+ if (index + 1 >= lines.length) return false;
+ if (!String(lines[index] == null ? '' : lines[index]).includes('|')) return false;
+ return aiTableAlignments(lines[index + 1]) !== null;
+ }
+
+ function aiIsBlockStart(lines, index) {
+ const line = String(lines[index] == null ? '' : lines[index]);
+ return aiIsFenceStart(line) || aiIsHeadingStart(line) || aiIsHr(line) ||
+ aiIsQuoteStart(line) || aiIsTableStart(lines, index) || !!aiMatchListItem(line);
+ }
+
+ function aiRenderTable(lines, start) {
+ const header = aiSplitTableRow(lines[start]);
+ const align = aiTableAlignments(lines[start + 1]) || [];
+ const width = Math.max(1, header.length);
+ const attr = (i) => align[i] ? ` style="text-align:${align[i]}"` : '';
+ let i = start + 2;
+ const rows = [];
+ while (i < lines.length) {
+ const raw = String(lines[i] == null ? '' : lines[i]);
+ if (!raw.trim() || !raw.includes('|')) break;
+ if (aiIsFenceStart(raw) || aiIsHeadingStart(raw) || aiIsHr(raw) ||
+ aiIsQuoteStart(raw) || aiMatchListItem(raw)) break;
+ rows.push(aiSplitTableRow(raw));
+ i++;
+ }
+ let html = '<div class="ai-table-wrap"><table><thead><tr>';
+ for (let c = 0; c < width; c++) html += `<th${attr(c)}>${aiInlineMarkdown(header[c] || '')}</th>`;
+ html += '</tr></thead><tbody>';
+ for (const row of rows) {
+ html += '<tr>';
+ for (let c = 0; c < width; c++) html += `<td${attr(c)}>${aiInlineMarkdown(row[c] || '')}</td>`;
+ html += '</tr>';
+ }
+ html += '</tbody></table></div>';
+ return { html, next: i };
+ }
+
+ function aiSerializeListNodes(nodes) {
  let html = '';
- let listTag = '';
- const closeList = () => { if (listTag) { html += `</${listTag}>`; listTag = ''; } };
- for (const line of lines) {
- const whole = line.match(/^\u0000(\d+)\u0000$/);
- if (whole) { closeList(); html += stored[Number(whole[1])] || ''; continue; }
- const heading = line.match(/^(#{1,4})\s+(.*)$/);
+ let i = 0;
+ while (i < nodes.length) {
+ const ordered = nodes[i].ordered;
+ const start = ordered && nodes[i].start !== 1 ? ` start="${nodes[i].start}"` : '';
+ html += ordered ? `<ol${start}>` : '<ul>';
+ while (i < nodes.length && nodes[i].ordered === ordered) {
+ const node = nodes[i++];
+ let content = node.content || '';
+ let box = '';
+ const task = content.match(/^\[([ xX])\][ \t]+([\s\S]*)$/);
+ if (task) {
+ box = `<input type="checkbox" disabled${task[1].toLowerCase() === 'x' ? ' checked' : ''}> `;
+ content = task[2];
+ }
+ const body = content.split('\n').map((part) => aiInlineMarkdown(part.trim())).join('<br>');
+ html += `<li>${box}${body}${aiSerializeListNodes(node.children)}</li>`;
+ }
+ html += ordered ? '</ol>' : '</ul>';
+ }
+ return html;
+ }
+
+ function aiRenderList(lines, start) {
+ const first = aiMatchListItem(lines[start]);
+ if (!first) return { html: aiInlineMarkdown(lines[start]), next: start + 1 };
+ const baseIndent = first.indent;
+ const root = [];
+ const stack = [{ indent: baseIndent - 1, children: root }];
+ let current = null;
+ let i = start;
+ while (i < lines.length) {
+ const raw = String(lines[i] == null ? '' : lines[i]);
+ if (!raw.trim()) {
+ let j = i;
+ while (j < lines.length && !String(lines[j] == null ? '' : lines[j]).trim()) j++;
+ if (j >= lines.length) {
+ i = j;
+ break;
+ }
+ const next = aiMatchListItem(lines[j]);
+ const nextIndent = aiExpandIndent(lines[j]);
+ if ((next && next.indent >= baseIndent) || (current && nextIndent > baseIndent)) {
+ i = j;
+ continue;
+ }
+ break;
+ }
+ if (aiIsHr(raw) || aiIsFenceStart(raw) || aiIsHeadingStart(raw) ||
+ aiIsQuoteStart(raw) || aiIsTableStart(lines, i)) break;
+ const item = aiMatchListItem(raw);
+ const indent = aiExpandIndent(raw);
+ if (item) {
+ if (item.indent < baseIndent) break;
+ while (stack.length > 1 && stack[stack.length - 1].indent >= item.indent) stack.pop();
+ const node = { ordered: item.ordered, start: item.start, content: item.content, children: [] };
+ stack[stack.length - 1].children.push(node);
+ stack.push({ indent: item.indent, children: node.children });
+ current = node;
+ i++;
+ continue;
+ }
+ if (current && indent > baseIndent) {
+ const trimmed = raw.trim();
+ current.content = current.content ? `${current.content}\n${trimmed}` : trimmed;
+ i++;
+ continue;
+ }
+ break;
+ }
+ return { html: aiSerializeListNodes(root), next: i };
+ }
+
+ function aiRenderBlocks(lines) {
+ let html = '';
+ let i = 0;
+ while (i < lines.length) {
+ const raw = String(lines[i] == null ? '' : lines[i]);
+ if (!raw.trim()) {
+ i++;
+ continue;
+ }
+ const fence = raw.match(/^ {0,3}(`{3,}|~{3,})/);
+ if (fence) {
+ const marker = fence[1][0];
+ const minLen = fence[1].length;
+ const closeRe = new RegExp(`^ {0,3}${marker}{${minLen},}[ \\t]*$`);
+ let j = i + 1;
+ const code = [];
+ while (j < lines.length && !closeRe.test(String(lines[j] == null ? '' : lines[j]))) {
+ code.push(String(lines[j] == null ? '' : lines[j]));
+ j++;
+ }
+ // No closing fence yet (still streaming) still renders as code.
+ html += `<pre class="ai-code-block"><code>${aiEscapeHtml(code.join('\n'))}</code></pre>`;
+ i = j < lines.length ? j + 1 : j;
+ continue;
+ }
+ const heading = raw.match(/^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$/);
  if (heading) {
- closeList();
  const level = Math.min(heading[1].length + 2, 6);
- html += `<h${level}>${heading[2]}</h${level}>`;
+ html += `<h${level}>${aiInlineMarkdown(heading[2])}</h${level}>`;
+ i++;
  continue;
  }
- const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
- const numbered = line.match(/^\s*\d+\.\s+(.*)$/);
- if (bullet || numbered) {
- const wanted = bullet ? 'ul' : 'ol';
- if (listTag !== wanted) { if (listTag) html += `</${listTag}>`; html += `<${wanted}>`; listTag = wanted; }
- html += `<li>${(bullet || numbered)[1]}</li>`;
+ if (aiIsHr(raw)) {
+ html += '<hr>';
+ i++;
  continue;
  }
- closeList();
- const quote = line.match(/^&gt;\s?(.*)$/);
- if (quote) { html += `<blockquote>${quote[1]}</blockquote>`; continue; }
- if (!line.trim()) { html += '<br>'; continue; }
- html += `<div>${line}</div>`;
+ if (aiIsQuoteStart(raw)) {
+ const inner = [];
+ while (i < lines.length && aiIsQuoteStart(lines[i])) {
+ inner.push(String(lines[i]).replace(/^ {0,3}>[ \t]?/, ''));
+ i++;
  }
- closeList();
- return html.replace(/\u0000(\d+)\u0000/g, (_, index) => stored[Number(index)] || '');
+ html += `<blockquote>${aiRenderBlocks(inner)}</blockquote>`;
+ continue;
+ }
+ if (aiIsTableStart(lines, i)) {
+ const table = aiRenderTable(lines, i);
+ html += table.html;
+ i = table.next;
+ continue;
+ }
+ if (aiMatchListItem(raw)) {
+ const list = aiRenderList(lines, i);
+ html += list.html;
+ i = list.next;
+ continue;
+ }
+ const para = [];
+ while (i < lines.length && String(lines[i] == null ? '' : lines[i]).trim() &&
+ (!para.length || !aiIsBlockStart(lines, i))) {
+ para.push(aiInlineMarkdown(String(lines[i]).trim()));
+ i++;
+ }
+ html += `<p>${para.join('<br>')}</p>`;
+ }
+ return html;
+ }
+
+ function aiRenderMarkdown(text) {
+ return aiRenderBlocks(String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n'));
  }
 
  function aiSetBubble(bubble, text) {
@@ -10928,6 +11230,346 @@
  return context;
  }
 
+ // Tools the Worker hands back to this page: the Worker cannot reach the
+ // emulator, so it streams { clientToolCalls, messages }, the page runs these
+ // against the live Rust GBA core, and POSTs the results as role:"tool".
+ function aiGbaCore() {
+ return isRustGbaRuntime() ? emulator?.core || null : null;
+ }
+
+ function aiParseAddress(value, fallback = 0) {
+ if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
+ const text = String(value ?? '').trim();
+ if (!text) return fallback >>> 0;
+ if (/^0x[0-9a-f]+$/i.test(text)) return parseInt(text.slice(2), 16) >>> 0;
+ if (/^[0-9]+$/.test(text)) return Number(text) >>> 0;
+ if (/^[0-9a-f]+$/i.test(text)) return parseInt(text, 16) >>> 0;
+ return fallback >>> 0;
+ }
+
+ function aiHex2(value) {
+ return (Number(value) & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+ }
+
+ function aiFormatDump(bytes, base, perRow = 16) {
+ const lines = [];
+ for (let offset = 0; offset < bytes.length; offset += perRow) {
+ const addr = (base + offset) >>> 0;
+ const cells = [];
+ let ascii = '';
+ for (let i = 0; i < perRow; i++) {
+ const value = offset + i < bytes.length ? bytes[offset + i] : null;
+ cells.push(value === null ? '  ' : aiHex2(value));
+ ascii += value === null ? ' ' : (value >= 0x20 && value <= 0x7E ? String.fromCharCode(value) : '.');
+ }
+ lines.push(`${addr.toString(16).toUpperCase().padStart(8, '0')}  ${cells.join(' ')}  |${ascii}|`);
+ }
+ return lines.join('\n');
+ }
+
+ function aiReadCoreBytes(core, base, length) {
+ const bytes = new Uint8Array(length);
+ for (let i = 0; i < length; i++) {
+ try { bytes[i] = Number(core.read8((base + i) >>> 0)) & 0xFF; } catch { bytes[i] = 0; }
+ }
+ return bytes;
+ }
+
+ function aiFindBytes(haystack, needle) {
+ const offsets = [];
+ const last = haystack.length - needle.length;
+ for (let i = 0; i <= last; i++) {
+ let hit = true;
+ for (let j = 0; j < needle.length; j++) {
+ if (haystack[i + j] !== needle[j]) { hit = false; break; }
+ }
+ if (hit) offsets.push(i);
+ }
+ return offsets;
+ }
+
+ function aiBuildPattern(args) {
+ const raw = String(args?.value ?? '').trim();
+ if (!raw) return null;
+ const format = String(args?.format || '').toLowerCase();
+ const toHexBytes = (hex) => {
+ if (!hex || hex.length % 2 || !/^[0-9a-f]+$/i.test(hex)) return null;
+ const bytes = new Uint8Array(hex.length / 2);
+ for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+ return bytes;
+ };
+ if (format === 'u8' || format === 'u16' || format === 'u32') {
+ const size = format === 'u8' ? 1 : format === 'u16' ? 2 : 4;
+ const value = aiParseAddress(raw, 0);
+ const bytes = new Uint8Array(size);
+ for (let i = 0; i < size; i++) bytes[i] = (value >>> (8 * i)) & 0xFF;
+ return bytes;
+ }
+ if (format === 'text') return new TextEncoder().encode(raw);
+ if (format === 'hex') return toHexBytes(raw.replace(/^0x/i, '').replace(/[\s,:-]+/g, ''));
+ const compact = raw.replace(/^0x/i, '').replace(/[\s,:-]+/g, '');
+ const looksHex = /^0x/i.test(raw) || /[\s,:-]/.test(raw)
+ || (/^[0-9a-f]+$/i.test(compact) && compact.length > 2 && /[0-9]/.test(compact));
+ if (looksHex) {
+ const bytes = toHexBytes(compact);
+ if (bytes) return bytes;
+ }
+ return new TextEncoder().encode(raw);
+ }
+
+ function aiSaveType(core) {
+ try { return String(core.save_type?.() || 'unknown'); } catch { return 'unknown'; }
+ }
+
+ function aiNoCoreMessage() {
+ return 'RAM/save inspection needs the Rust GBA core; this build is running the mGBA/Nostalgist backend, which exposes no debug memory API.';
+ }
+
+ const AI_CLIENT_TOOLS = {
+ read_memory(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ const base = aiParseAddress(args.address, 0x03000000);
+ const length = Math.min(Math.max(1, aiParseAddress(args.length, 64)), 512);
+ return aiFormatDump(aiReadCoreBytes(core, base, length), base);
+ },
+
+ search_memory(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ const pattern = aiBuildPattern(args);
+ if (!pattern?.length) return 'No usable search pattern was provided. Pass text, hex bytes, or a number with format u8/u16/u32.';
+ const hasStart = args.start !== undefined && args.start !== null && args.start !== '';
+ const hasEnd = args.end !== undefined && args.end !== null && args.end !== '';
+ const ranges = [];
+ if (hasStart || hasEnd) {
+ const start = aiParseAddress(args.start, 0x02000000);
+ const end = hasEnd ? aiParseAddress(args.end, start + 0x10000) : start + 0x10000;
+ if (end > start) ranges.push([start, Math.min(end, start + 0x80000)]);
+ } else {
+ ranges.push([0x02000000, 0x02040000]); // EWRAM
+ ranges.push([0x03000000, 0x03008000]); // IWRAM
+ }
+ const MAX_SCAN = 0x80000;
+ const MAX_MATCHES = 24;
+ const matches = [];
+ let scanned = 0;
+ let skipped = 0;
+ for (const [start, end] of ranges) {
+ if (matches.length >= MAX_MATCHES) break;
+ const span = Math.min(end - start, MAX_SCAN - scanned);
+ if (span <= 0) { skipped += Math.max(0, end - start); continue; }
+ const buffer = aiReadCoreBytes(core, start, span);
+ for (const offset of aiFindBytes(buffer, pattern)) {
+ matches.push((start + offset) >>> 0);
+ if (matches.length >= MAX_MATCHES) break;
+ }
+ scanned += span;
+ skipped += Math.max(0, end - start - span);
+ }
+ const wanted = Array.from(pattern, aiHex2).join(' ');
+ if (!matches.length) {
+ return `No match for ${wanted} in ${scanned} bytes scanned${skipped ? ` (${skipped} bytes skipped by the scan cap; pass start/end to narrow the range)` : ''}.`;
+ }
+ const lines = matches.map((addr, index) => {
+ let line = `0x${addr.toString(16).toUpperCase().padStart(8, '0')}`;
+ if (index < 8) {
+ const from = Math.max(0, addr - 4);
+ const context = [];
+ for (let i = 0; i < 24; i++) {
+ try { context.push(Number(core.read8((from + i) >>> 0)) & 0xFF); } catch { context.push(0); }
+ }
+ line += `  ${context.map(aiHex2).join(' ')}`;
+ }
+ return line;
+ });
+ return `Found ${matches.length}${matches.length >= MAX_MATCHES ? '+' : ''} match(es) for ${wanted} (${scanned} bytes scanned):\n${lines.join('\n')}`;
+ },
+
+ read_save(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ let data;
+ try { data = core.save_ram(); } catch (error) { return `Could not read the battery save: ${error?.message || error}`; }
+ if (!data || !data.length) return 'The game has not written a battery save yet, so there is no save data to inspect.';
+ const offset = Math.min(aiParseAddress(args.offset, 0), Math.max(0, data.length - 1));
+ const length = Math.min(Math.max(1, aiParseAddress(args.length, 256)), 1024, data.length - offset);
+ const header = `Battery save: ${aiSaveType(core)}, ${data.length} bytes total; showing 0x${offset.toString(16).toUpperCase()}-0x${(offset + length - 1).toString(16).toUpperCase()}`;
+ return `${header}\n${aiFormatDump(data.subarray(offset, offset + length), offset)}`;
+ },
+
+ search_save(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ const pattern = aiBuildPattern(args);
+ if (!pattern?.length) return 'No usable search pattern was provided. Pass text, hex bytes, or a number with format u8/u16/u32.';
+ let data;
+ try { data = core.save_ram(); } catch (error) { return `Could not read the battery save: ${error?.message || error}`; }
+ if (!data || !data.length) return 'The game has not written a battery save yet, so there is no save data to search.';
+ const matches = aiFindBytes(data, pattern);
+ const wanted = Array.from(pattern, aiHex2).join(' ');
+ if (!matches.length) return `No match for ${wanted} in the ${data.length}-byte battery save (${aiSaveType(core)}).`;
+ const lines = matches.slice(0, 24).map((offset, index) => {
+ let line = `0x${offset.toString(16).toUpperCase().padStart(8, '0')}`;
+ if (index < 8) {
+ const from = Math.max(0, offset - 4);
+ const slice = data.subarray(from, Math.min(data.length, from + 24));
+ line += `  ${Array.from(slice, aiHex2).join(' ')}`;
+ }
+ return line;
+ });
+ return `Found ${matches.length}${matches.length > 24 ? '+' : ''} match(es) for ${wanted} in the ${data.length}-byte battery save (${aiSaveType(core)}):\n${lines.join('\n')}`;
+ },
+
+ get_cpu_state() {
+ const core = aiGbaCore();
+ const lines = [`ROM: ${currentRomName || 'unknown'}`];
+ if (!core) { lines.push('Core: mGBA/Nostalgist (no debug surface)'); return lines.join('\n'); }
+ lines.push('Core: Rust/WASM GBA');
+ lines.push(`Battery save type: ${aiSaveType(core)}`);
+ try { lines.push(`Frames rendered: ${core.frame_count()}`); } catch {}
+ try {
+ const state = JSON.parse(core.debug_state());
+ const regs = (state.r || []).map((value, index) => `R${index}=0x${(Number(value) >>> 0).toString(16).toUpperCase().padStart(8, '0')}`).join(' ');
+ lines.push(`Registers: ${regs}`);
+ const cpsr = Number(state.cpsr) >>> 0;
+ lines.push(`CPSR=0x${cpsr.toString(16).toUpperCase()} (mode ${cpsr & 0x1F}, ${cpsr & 0x20 ? 'Thumb' : 'ARM'}, IRQ ${cpsr & 0x80 ? 'disabled' : 'enabled'})`);
+ lines.push(`Halted: ${state.halted ? 'yes' : 'no'}, VCOUNT=${state.vcount ?? 0}, DISPCNT=0x${(Number(state.dispcnt) >>> 0).toString(16).toUpperCase()}`);
+ } catch (error) { lines.push('CPU state unavailable.'); }
+ return lines.join('\n');
+ },
+
+ read_vram(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ let data;
+ try { data = core.vram(); } catch (error) { return `Could not read VRAM: ${error?.message || error}`; }
+ if (!data || !data.length) return 'VRAM is unavailable.';
+ const offset = Math.min(aiParseAddress(args.offset, 0), Math.max(0, data.length - 1));
+ const length = Math.min(Math.max(1, aiParseAddress(args.length, 64)), 512, data.length - offset);
+ const header = `VRAM: ${data.length} bytes (0x0-0x${(data.length - 1).toString(16).toUpperCase()}); showing 0x${offset.toString(16).toUpperCase()}-0x${(offset + length - 1).toString(16).toUpperCase()}`;
+ return `${header}\n${aiFormatDump(data.subarray(offset, offset + length), offset)}`;
+ },
+
+ read_palette(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ let data;
+ try { data = core.pram(); } catch (error) { return `Could not read palette RAM: ${error?.message || error}`; }
+ if (!data || data.length < 2) return 'Palette RAM is unavailable.';
+ const total = Math.floor(data.length / 2);
+ const start = Math.min(aiParseAddress(args.start, 0), Math.max(0, total - 1));
+ const count = Math.min(Math.max(1, aiParseAddress(args.count, 16)), 256, total - start);
+ const lines = [];
+ for (let i = 0; i < count; i++) {
+ const index = start + i;
+ const raw = data[index * 2] | (data[index * 2 + 1] << 8);
+ const r = (raw & 0x1F) * 8;
+ const g = ((raw >> 5) & 0x1F) * 8;
+ const b = ((raw >> 10) & 0x1F) * 8;
+ const hex = `#${[r, g, b].map((v) => (v & 0xFF).toString(16).toUpperCase().padStart(2, '0')).join('')}`;
+ lines.push(`palette[${index}] 0x${raw.toString(16).toUpperCase().padStart(4, '0')} ${hex}`);
+ }
+ const zone = start >= 256 ? 'sprite (OBJ) palette' : 'background palette';
+ const note = start < 256 && start + count > 256 ? ' (spans BG and OBJ palettes)' : '';
+ return `Palette RAM: ${total} colors (BGR555). Showing ${zone}${note}; 4bpp sub-palettes are 16 colors, OBJ bank N starts at 256 + N*16.\n${lines.join('\n')}`;
+ },
+
+ read_oam(args) {
+ const core = aiGbaCore();
+ if (!core) return aiNoCoreMessage();
+ let data;
+ try { data = core.oam(); } catch (error) { return `Could not read OAM: ${error?.message || error}`; }
+ if (!data || data.length < 8) return 'OAM is unavailable.';
+ const sizes = {
+ 0: [[8, 8], [16, 16], [32, 32], [64, 64]], // square
+ 1: [[16, 8], [32, 8], [32, 16], [64, 32]], // horizontal
+ 2: [[8, 16], [8, 32], [16, 32], [32, 64]] // vertical
+ };
+ const total = Math.min(128, Math.floor(data.length / 8));
+ // Omit `sprite` (or pass a negative value like -1) to list all on-screen sprites.
+ const spriteText = args.sprite === undefined || args.sprite === null ? '' : String(args.sprite).trim();
+ const hasOnly = spriteText !== '' && !spriteText.startsWith('-');
+ const only = hasOnly ? Math.min(aiParseAddress(args.sprite, 0), 127) : null;
+ const lines = [];
+ let truncated = false;
+ let blank = 0;
+ for (let i = 0; i < total; i++) {
+ if (only !== null && i !== only) continue;
+ const o = i * 8;
+ const attr0 = data[o] | (data[o + 1] << 8);
+ const attr1 = data[o + 2] | (data[o + 3] << 8);
+ const attr2 = data[o + 4] | (data[o + 5] << 8);
+ // Unused OAM slots are left all-zero by most games; they would show up as
+ // 8x8 sprites at (0,0), so skip them unless the entry was asked for.
+ if (only === null && attr0 === 0 && attr1 === 0 && attr2 === 0
+ && (data[o + 6] | (data[o + 7] << 8)) === 0) { blank++; continue; }
+ const mode = (attr0 >> 8) & 3;
+ const shape = (attr0 >> 14) & 3;
+ const size = (attr1 >> 14) & 3;
+ const dims = sizes[shape]?.[size] || [8, 8];
+ const x = attr1 & 0x1FF;
+ const y = attr0 & 0xFF;
+ const disabled = mode === 2 || shape === 3;
+ const offscreen = disabled || x >= 240 || y >= 160;
+ if (only === null && offscreen) continue;
+ if (only === null && lines.length >= 64) { truncated = true; break; }
+ const bpp = (attr0 >> 13) & 1 ? '8bpp' : '4bpp';
+ const tile = attr2 & 0x3FF;
+ const prio = (attr2 >> 10) & 3;
+ const pal = (attr2 >> 12) & 0xF;
+ const flipH = (attr1 >> 12) & 1;
+ const flipV = (attr1 >> 13) & 1;
+ const affine = (attr0 >> 8) & 1;
+ const doubleSize = affine && ((attr0 >> 9) & 1);
+ const mosaic = (attr0 >> 12) & 1;
+ const flags = [
+ flipH ? 'flipH' : '',
+ flipV ? 'flipV' : '',
+ affine ? `affine(param ${(attr1 >> 9) & 0x1F}${doubleSize ? ', double-size' : ''})` : '',
+ mosaic ? 'mosaic' : '',
+ disabled ? '[disabled]' : ''
+ ].filter(Boolean).join(' ');
+ lines.push(`OBJ ${i}: ${dims[0]}x${dims[1]} at (${x},${y}) ${bpp} tile 0x${tile.toString(16).toUpperCase()} pal ${pal} prio ${prio}${flags ? ` ${flags}` : ''}`);
+ }
+ if (only !== null) {
+ return `OAM has ${total} entries (128 sprites max). Requested OBJ ${only}:\n${lines[0] || `OBJ ${only}: not available`}`;
+ }
+ if (!lines.length) return `OAM: ${total} entries, no on-screen sprites${blank ? ` (${blank} blank entries skipped)` : ''}.`;
+ return `OAM: ${total} entries, ${lines.length} on-screen sprite${lines.length === 1 ? '' : 's'}${truncated ? ' (truncated at 64)' : ''}${blank ? `, ${blank} blank skipped` : ''}:\n${lines.join('\n')}`;
+ }
+ };
+
+ async function aiRunClientTool(call) {
+ const handler = AI_CLIENT_TOOLS[String(call?.name || '')];
+ if (!handler) return `Unknown tool: ${call?.name}`;
+ let args = {};
+ try {
+ args = typeof call.arguments === 'string' ? JSON.parse(call.arguments || '{}') : (call.arguments || {});
+ } catch { args = {}; }
+ try { return String(await handler(args && typeof args === 'object' ? args : {})); }
+ catch (error) { return `Tool failed: ${error?.message || error}`; }
+ }
+
+ const AI_TOOL_LABELS = {
+ search_unbound_wiki: 'Searching the Unbound Wiki',
+ search_zelda_wiki: 'Searching Zelda Wiki',
+ search_zeldadungeon: 'Searching Zelda Dungeon',
+ search_web: 'Searching the web',
+ fetch_page: 'Reading a page',
+ read_memory: 'Reading GBA memory',
+ search_memory: 'Searching GBA memory',
+ read_save: 'Reading the save file',
+ search_save: 'Searching the save file',
+ get_cpu_state: 'Reading CPU state',
+ read_vram: 'Reading VRAM',
+ read_palette: 'Reading palette RAM',
+ read_oam: 'Reading sprite table'
+ };
+ function aiToolLabel(name) {
+ return AI_TOOL_LABELS[name] || `Running ${name}`;
+ }
+
  function aiSetBusy(busy) {
  aiInput.disabled = busy;
  aiSendBtn.disabled = busy;
@@ -10953,14 +11595,22 @@
  let raw = '';
  let full = '';
  let answerStarted = false;
+ // Wire history for this turn: the conversation plus the tool protocol
+ // messages that shuttle between the Worker and this page. When the Worker
+ // streams clientToolCalls, the page runs them here and POSTs the whole
+ // wire back so the model can continue.
+ let wire = aiHistory.slice(-20);
+ // Identical client tool calls are answered from cache: models sometimes
+ // repeat the same call instead of using the result they already got.
+ const answeredCalls = new Map();
  try {
+ for (let hop = 0; hop < 8; hop++) {
+ if (aiController?.signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
  const response = await fetch(url, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
- // Send the conversation history so follow-up questions have context.
- // The Worker bounds it to the last 40 messages server-side.
- messages: aiHistory.slice(-20),
+ messages: wire,
  context: aiBuildContext(),
  allWiki: aiAllWikiToggle.checked,
  stream: true
@@ -10976,6 +11626,8 @@
  const reader = response.body.getReader();
  const decoder = new TextDecoder();
  let buffer = '';
+ let pendingCalls = null;
+ let pendingMessages = [];
  while (true) {
  const { done, value } = await reader.read();
  if (done) break;
@@ -10998,6 +11650,15 @@
  : 'No matching wiki or web page', 'thinking');
  continue;
  }
+ if (event.tool && event.tool.status === 'running') {
+ aiSetStatus(`${aiToolLabel(event.tool.name)}…`, 'thinking');
+ continue;
+ }
+ if (event.clientToolCalls) {
+ pendingCalls = Array.isArray(event.clientToolCalls) ? event.clientToolCalls : [];
+ pendingMessages = Array.isArray(event.messages) ? event.messages : [];
+ continue;
+ }
  if (event.thinking || event.reasoning) continue; // keep the loader, show no reasoning text
  if (typeof event.delta === 'string') {
  raw += event.delta;
@@ -11013,6 +11674,22 @@
  }
  }
  }
+ }
+ }
+ if (!pendingCalls?.length) break;
+ wire = wire.concat(pendingMessages);
+ for (const call of pendingCalls) {
+ if (aiController?.signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+ const cacheKey = `${call.name}\u0000${String(call.arguments ?? '')}`;
+ let result;
+ if (answeredCalls.has(cacheKey)) {
+ result = `You already called ${call.name} with these exact arguments; reuse the earlier result:\n${answeredCalls.get(cacheKey)}`;
+ } else {
+ aiSetStatus(`${aiToolLabel(call.name)}…`, 'thinking');
+ result = await aiRunClientTool(call);
+ answeredCalls.set(cacheKey, result);
+ }
+ wire.push({ role: 'tool', tool_call_id: call.id, content: String(result ?? '') });
  }
  }
  if (!full) {

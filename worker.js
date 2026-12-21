@@ -19,7 +19,7 @@ const FALLBACK_GATEWAY_KEY = ''; // prefer a Worker secret over pasting a key he
 
 // Always the free Nemotron model; the page can't select another one.
 const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning:free';
-const ALLOWED_ORIGIN = 'https://peeko171.github.io';
+const ALLOWED_ORIGIN = '*';
 
 // Unbound Wiki (WordPress REST API)
 const WIKI_API = 'https://unboundwiki.com/wp-json/wp/v2';
@@ -40,19 +40,15 @@ const SYSTEM_PROMPT = [
 
 const wikiCache = new Map();
 
-// Codespaces and localhost are allowed so you can test from a dev server.
-// Everything else must come from the GitHub Pages origin.
+// Any origin is allowed for now. Tighten this back to the GitHub Pages origin
+// (plus Codespaces/localhost) when ready.
 function isAllowedOrigin(origin) {
-  return origin === ALLOWED_ORIGIN ||
-    /^https:\/\/[^./]+\.app\.github\.dev$/i.test(origin) ||
-    /^https:\/\/[^./]+\.github\.dev$/i.test(origin) ||
-    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+  return origin === ALLOWED_ORIGIN || ALLOWED_ORIGIN === '*';
 }
 
 function corsHeaders(request, extra = {}) {
-  const origin = request?.headers?.get('Origin') || '';
   return {
-    ...(isAllowedOrigin(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
+    'Access-Control-Allow-Origin': ALLOWED_ORIGIN,
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
     'Access-Control-Max-Age': '86400',
