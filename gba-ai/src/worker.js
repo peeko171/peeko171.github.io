@@ -673,7 +673,7 @@ function extractKeywords(text, mode = 'unbound') {
 // ---------------------------------------------------------------------------
 // Tool calling
 // ---------------------------------------------------------------------------
-const MAX_TOOL_ROUNDS = 4;      // model calls per request (server tools only)
+const MAX_TOOL_ROUNDS = 50;      // model calls per request (server tools only)
 const MAX_TOOL_CHARS = 200000;  // cap on a single tool result sent back
 const CLIENT_TOOL_NAMES = new Set([
   'read_memory', 'search_memory', 'read_save', 'search_save', 'get_cpu_state',
