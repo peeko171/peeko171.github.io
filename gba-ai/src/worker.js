@@ -1,5 +1,5 @@
 /**
- * AI chat proxy for gbaemu.html — Kilo Gateway (free), wiki lookup, emulator tools.
+ * AI chat proxy for gbaemu.html — Kilo Gateway (free), wiki & web search tools.
  *
  * Tool-calling design: the model gets real tools and is expected to call them.
  *   - Server tools run in this Worker: Unbound Wiki / Zelda Wiki / Zelda Dungeon
@@ -660,10 +660,7 @@ function extractKeywords(text, mode = 'unbound') {
 // ---------------------------------------------------------------------------
 const MAX_TOOL_ROUNDS = 50;      // model calls per request (server tools only)
 const MAX_TOOL_CHARS = 200000;  // cap on a single tool result sent back
-const CLIENT_TOOL_NAMES = new Set([
-  'search_memory', 'search_save', 'get_cpu_state',
-  'read_vram', 'read_palette', 'read_oam'
-]);
+const CLIENT_TOOL_NAMES = new Set();
 
 function fnTool(name, description, properties, required = []) {
   return {
@@ -709,63 +706,6 @@ const SEARCH_TOOLS = {
     ['url']
   )
 };
-
-// Emulator inspection — these are executed by gbaemu.html against the live
-// Rust GBA core, because the Worker cannot reach the emulator.
-const EMULATOR_TOOLS = [
-  fnTool(
-    'search_memory',
-    'Search live GBA memory (runs in the page) for bytes, text or an integer. By default it scans EWRAM and IWRAM and returns matching addresses with a short hex context. Use it to find a party, a name, a counter or a known value in RAM.',
-    {
-      value: { type: 'string', description: 'What to find: text ("PIKACHU"), hex bytes ("1A 2B 3C") or a number with format u8/u16/u32.' },
-      format: { type: 'string', enum: ['text', 'hex', 'u8', 'u16', 'u32'], description: 'How to read value. Default: hex when it looks like hex digits, otherwise text.' },
-      start: { type: 'string', description: 'Optional start address (hex or decimal). Default: EWRAM 0x02000000.' },
-      end: { type: 'string', description: 'Optional end address (exclusive). Default: end of EWRAM, then IWRAM.' }
-    },
-    ['value']
-  ),
-  fnTool(
-    'search_save',
-    'Search the cartridge battery save for text, hex bytes or an integer and return matching offsets with a short hex context. Use it to locate party data, the player name, money or flags in the .sav.',
-    {
-      value: { type: 'string', description: 'What to find: text ("ASH"), hex bytes ("1A 2B 3C") or a number with format u8/u16/u32.' },
-      format: { type: 'string', enum: ['text', 'hex', 'u8', 'u16', 'u32'], description: 'How to read value. Default: hex when it looks like hex digits, otherwise text.' }
-    },
-    ['value']
-  ),
-  fnTool(
-    'get_cpu_state',
-    'Return the live CPU/PPU state of the running game: ROM name, core, save type, frame count, R0-R15, CPSR (mode/Thumb/IRQ), halted flag, VCOUNT and DISPCNT.',
-    {},
-    []
-  ),
-  fnTool(
-    'read_vram',
-    'Hex-dump GBA video RAM (VRAM, 96 KB) from the running game. Layout: 0x00000-0x0FFFF background tiles/maps, 0x10000-0x17FFF sprite tiles. Returns 16 bytes per row with hex and ASCII.',
-    {
-      offset: { type: 'integer', description: 'Byte offset into VRAM (0-0x17FFF). Default 0.' },
-      length: { type: 'integer', description: 'Bytes to read, 1-512. Default 64.' }
-    },
-    []
-  ),
-  fnTool(
-    'read_palette',
-    'Read palette RAM as BGR555 words with their RGB hex colors. Addresses 0-255 are the background palette (4bpp sub-palettes are 16 colors each; color 0 is the backdrop), 256-511 are the sprite (OBJ) palette (sprite palette bank N is 256 + N*16). Use it with tile/palette indices from read_vram or read_oam.',
-    {
-      start: { type: 'integer', description: 'First palette color index, 0-511. Default 0.' },
-      count: { type: 'integer', description: 'How many colors to list, 1-256. Default 16.' }
-    },
-    []
-  ),
-  fnTool(
-    'read_oam',
-    'Decode GBA sprite table (OAM, 128 sprites) from the running game: position (x, y), size, tile number, 4bpp/8bpp, palette bank, priority, flip flags, affine/mosaic/disabled status. Without sprite (or -1) returns the on-screen sprites; with sprite returns that OAM entry.',
-    {
-      sprite: { type: 'integer', description: 'Optional OAM entry index 0-127 to inspect even if off-screen; omit or -1 for all on-screen sprites.' }
-    },
-    []
-  )
-];
 
 function messageText(raw) {
   if (typeof raw === 'string') return raw;
@@ -1370,8 +1310,8 @@ export default {
 
     const allWiki = body.allWiki === true;
     const tools = mode === 'minish'
-      ? [SEARCH_TOOLS.zelda, SEARCH_TOOLS.dungeon, SEARCH_TOOLS.web, SEARCH_TOOLS.page, ...EMULATOR_TOOLS]
-      : [SEARCH_TOOLS.unbound, ...EMULATOR_TOOLS];
+      ? [SEARCH_TOOLS.zelda, SEARCH_TOOLS.dungeon, SEARCH_TOOLS.web, SEARCH_TOOLS.page]
+      : [SEARCH_TOOLS.unbound];
 
     // Messages the model sees are built once; runAssistant appends its own
     // assistant/tool messages, and the slice after the run is what the page
