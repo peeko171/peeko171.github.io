@@ -3080,7 +3080,7 @@
  spellcheck="false" autocomplete="off" />
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
- <p class="tool-hint">The toolbar's <strong>Spoilers off</strong> button keeps answers hint-first: the model won't volunteer future story, bosses, dungeons or late-game items unless you ask about them. Click it to allow spoilers. The model uses <strong>tools</strong>: it calls them instead of narrating a search. Reference tools run in the <strong>Worker</strong>: Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>; when the game key is <code>minishcap_RUST</code> (The Minish Cap) it may use <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search, and can fetch a specific result page with <code>fetch_page</code>. Pages are passed through as the APIs return them (no HTML stripping). Emulator tools run <strong>here in the page</strong> against the live Rust GBA core: <code>read_memory</code>, <code>search_memory</code>, <code>read_save</code>, <code>search_save</code>, <code>get_cpu_state</code>, <code>read_vram</code>, <code>read_palette</code> and <code>read_oam</code> (RAM/save/VRAM/palette/sprite inspection only — the model cannot press buttons or change the game). A keyword dictionary is kept as a fallback when the model skips searching. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-super-vl:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <p class="tool-hint">The toolbar's <strong>Spoilers off</strong> button keeps answers hint-first: the model won't volunteer future story, bosses, dungeons or late-game items unless you ask about them. Click it to allow spoilers. The model uses <strong>tools</strong>: it calls them instead of narrating a search. Reference tools run in the <strong>Worker</strong>: Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>; when the game key is <code>minishcap_RUST</code> (The Minish Cap) it may use <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search, and can fetch a specific result page with <code>fetch_page</code>. Pages are passed through as the APIs return them (no HTML stripping). Emulator tools run <strong>here in the page</strong> against the live Rust GBA core: <code>search_memory</code>, <code>search_save</code>, <code>get_cpu_state</code>, <code>read_vram</code>, <code>read_palette</code> and <code>read_oam</code> (RAM/save/VRAM/palette/sprite inspection only — the model cannot press buttons or change the game). A keyword dictionary is kept as a fallback when the model skips searching. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-super-vl:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
@@ -11347,14 +11347,6 @@
  }
 
  const AI_CLIENT_TOOLS = {
- read_memory(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- const base = aiParseAddress(args.address, 0x03000000);
- const length = Math.min(Math.max(1, aiParseAddress(args.length, 64)), 512);
- return aiFormatDump(aiReadCoreBytes(core, base, length), base);
- },
-
  search_memory(args) {
  const core = aiGbaCore();
  if (!core) return aiNoCoreMessage();
@@ -11405,18 +11397,6 @@
  return line;
  });
  return `Found ${matches.length}${matches.length >= MAX_MATCHES ? '+' : ''} match(es) for ${wanted} (${scanned} bytes scanned):\n${lines.join('\n')}`;
- },
-
- read_save(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- let data;
- try { data = core.save_ram(); } catch (error) { return `Could not read the battery save: ${error?.message || error}`; }
- if (!data || !data.length) return 'The game has not written a battery save yet, so there is no save data to inspect.';
- const offset = Math.min(aiParseAddress(args.offset, 0), Math.max(0, data.length - 1));
- const length = Math.min(Math.max(1, aiParseAddress(args.length, 256)), 1024, data.length - offset);
- const header = `Battery save: ${aiSaveType(core)}, ${data.length} bytes total; showing 0x${offset.toString(16).toUpperCase()}-0x${(offset + length - 1).toString(16).toUpperCase()}`;
- return `${header}\n${aiFormatDump(data.subarray(offset, offset + length), offset)}`;
  },
 
  search_save(args) {
@@ -11578,9 +11558,7 @@
  search_zeldadungeon: 'Searching Zelda Dungeon',
  search_web: 'Searching the web',
  fetch_page: 'Reading a page',
- read_memory: 'Reading GBA memory',
  search_memory: 'Searching GBA memory',
- read_save: 'Reading the save file',
  search_save: 'Searching the save file',
  get_cpu_state: 'Reading CPU state',
  read_vram: 'Reading VRAM',
