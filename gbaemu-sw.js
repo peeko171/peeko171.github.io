@@ -179,6 +179,7 @@ async function cacheSaves(gameKeys, authToken, account, onProgress) {
       );
     } catch (err) {
       console.warn(`Could not cache save index for ${gameKey}:`, err);
+      throw err;
     }
     onProgress?.('index', index + 1, games.length, gameKey);
   }
@@ -612,7 +613,8 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // Handle queue credential commands below; background uploads remain disabled.
+  // Ignore legacy credential and background-upload commands; page-side queue sync is used.
+  if (String(data.type || '').startsWith('QUEUE_')) return;
   const queueId = data.id == null ? null : Number(data.id);
   if (data.type === 'QUEUE_SET_PASSWORD' && Number.isFinite(queueId) && typeof data.password === 'string') {
     event.waitUntil(
