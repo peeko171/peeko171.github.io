@@ -612,8 +612,7 @@ self.addEventListener('message', (event) => {
     return;
   }
 
-  // Ignore legacy credential and background-upload commands.
-  if (String(data.type || '').startsWith('QUEUE_')) return;
+  // Handle queue credential commands below; background uploads remain disabled.
   const queueId = data.id == null ? null : Number(data.id);
   if (data.type === 'QUEUE_SET_PASSWORD' && Number.isFinite(queueId) && typeof data.password === 'string') {
     event.waitUntil(
