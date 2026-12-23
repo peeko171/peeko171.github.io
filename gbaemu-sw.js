@@ -588,11 +588,15 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       (async () => {
         const games = Array.isArray(data.games) ? data.games : [];
-        const result = await cacheSaves(games, data.authToken, data.account, (phase, done, total, url) =>
-          broadcast({ type: 'CACHE_SAVES_PROGRESS', phase, done, total, url })
-        );
-        broadcast({ type: 'CACHE_SAVES_DONE', ...result });
-        broadcast({ type: 'CACHE_STATUS', status: await cacheStatus(romUrls) });
+        try {
+          const result = await cacheSaves(games, data.authToken, data.account, (phase, done, total, url) =>
+            broadcast({ type: 'CACHE_SAVES_PROGRESS', phase, done, total, url })
+          );
+          broadcast({ type: 'CACHE_SAVES_DONE', ...result });
+          broadcast({ type: 'CACHE_STATUS', status: await cacheStatus(romUrls) });
+        } catch (err) {
+          broadcast({ type: 'CACHE_SAVES_FAILED', error: err?.message || 'Save cache failed.' });
+        }
       })()
     );
     return;
