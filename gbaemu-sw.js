@@ -127,14 +127,12 @@ function saveIndexUrl(gameKey) {
   return `${SAVE_WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}`;
 }
 
-function normalizeSaveUrl(input) {
+function normalizeSaveUrl(input, account) {
   const url = new URL(input, self.location.origin);
-  if (url.pathname === '/saves') {
-    // Keep the game key but drop cache-busters and any other query noise.
-    const game = url.searchParams.get('game');
-    url.search = game ? `?game=${encodeURIComponent(game)}` : '';
-  } else {
-    url.search = '';
+  const game = url.pathname === '/saves' ? url.searchParams.get('game') : null;
+  url.search = game ? `?game=${encodeURIComponent(game)}` : '';
+  if (account === 'peeko' || account === 'peeki') {
+    url.searchParams.set('__account', account);
   }
   return url.href;
 }
@@ -155,21 +153,25 @@ function collectSaveUrls(record) {
   return [...urls];
 }
 
-async function cacheSaves(gameKeys, onProgress) {
+async function cacheSaves(gameKeys, authToken, account, onProgress) {
   const cache = await caches.open(SAVE_CACHE_NAME);
   const games = [...new Set((Array.isArray(gameKeys) ? gameKeys : []).filter(Boolean))];
+  if (!authToken || !['peeko', 'peeki'].includes(account)) {
+    throw new Error('Sign in before caching cloud saves.');
+  }
+  const authHeaders = { Authorization: `Bearer ${authToken}` };
   const fileUrls = new Set();
 
   for (let index = 0; index < games.length; index++) {
     const gameKey = games[index];
     const url = saveIndexUrl(gameKey);
     try {
-      const res = await fetch(new Request(url, { cache: 'reload', mode: 'cors' }));
+      const res = await fetch(new Request(url, { cache: 'reload', mode: 'cors', headers: authHeaders }));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const record = await res.json();
       for (const fileUrl of collectSaveUrls(record)) fileUrls.add(fileUrl);
       await cache.put(
-        normalizeSaveUrl(url),
+        normalizeSaveUrl(url, account),
         new Response(JSON.stringify(record), {
           status: 200,
           headers: { 'Content-Type': 'application/json' }
@@ -188,9 +190,9 @@ async function cacheSaves(gameKeys, onProgress) {
     try {
       const bustUrl = new URL(fileUrl, self.location.origin);
       bustUrl.searchParams.set('t', String(Date.now()));
-      const res = await fetch(new Request(bustUrl.href, { cache: 'reload', mode: 'cors' }));
+      const res = await fetch(new Request(bustUrl.href, { cache: 'reload', mode: 'cors', headers: authHeaders }));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await cache.put(normalizeSaveUrl(fileUrl), res);
+      await cache.put(normalizeSaveUrl(fileUrl, account), res);
       cachedCount++;
     } catch (err) {
       console.warn(`Could not cache save file ${fileUrl}:`, err);
@@ -532,8 +534,7 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key))
         )
       )
-      .then(() => caches.delete(SAVE_CACHE_NAME))
-      .then(() => new Promise(resolve => { try { const req = indexedDB.deleteDatabase(CRED_DB_NAME); req.onsuccess = req.onerror = req.onblocked = () => resolve(); } catch { resolve(); } }))
+      // Preserve the account-scoped offline save cache across worker updates.
       .then(() => self.clients.claim())
   );
 });
@@ -587,7 +588,7 @@ self.addEventListener('message', (event) => {
     event.waitUntil(
       (async () => {
         const games = Array.isArray(data.games) ? data.games : [];
-        const result = await cacheSaves(games, (phase, done, total, url) =>
+        const result = await cacheSaves(games, data.authToken, data.account, (phase, done, total, url) =>
           broadcast({ type: 'CACHE_SAVES_PROGRESS', phase, done, total, url })
         );
         broadcast({ type: 'CACHE_SAVES_DONE', ...result });
