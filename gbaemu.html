@@ -9275,6 +9275,11 @@
  btnCacheSaves.textContent = 'Update Save Cache';
  setStatus(`Cached ${data.cachedCount}/${data.total} save files across ${data.games || 0} game(s) for offline play!`);
  refreshOfflineCacheStatus();
+ } else if (data.type === 'CACHE_SAVES_FAILED') {
+ btnCacheSaves.disabled = false;
+ btnCacheSaves.textContent = 'Cache All Saves';
+ saveCacheStatus.textContent = 'Cache failed';
+ setStatus(`Save caching failed: ${data.error || 'unknown error'}`);
  } else if (data.type === 'CACHE_ROM_DONE') {
  refreshOfflineCacheStatus();
  } else if (data.type === 'QUEUE_CREDENTIAL_IDS') {
