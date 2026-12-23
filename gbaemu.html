@@ -2654,6 +2654,9 @@
   }
 
   /* AI assistant panel (proxied through a Cloudflare Worker) */
+  #ai-chat[hidden], #ai-unlock[hidden], #ai-stop[hidden] { display: none !important; }
+  #ai-unlock { display: grid; gap: 8px; }
+  #ai-unlock-status { min-width: 0; }
   #ai-chat-messages {
   flex: 0 0 auto;
   height: 220px;
@@ -3064,31 +3067,37 @@
  <!-- AI Assistant — requests go through a Cloudflare Worker; the key never reaches this page -->
  <div class="panel" id="ai-chat-panel">
  <div class="panel-title">AI Assistant</div>
- <div class="ai-chat" id="ai-chat">
+ <div id="ai-unlock">
+ <label for="ai-password">AI password</label>
+ <form class="rtc-chat-compose" id="ai-unlock-form" autocomplete="off">
+ <input id="ai-password" type="password" placeholder="Enter password" autocomplete="off" autocapitalize="off" spellcheck="false" required />
+ <button id="ai-unlock-btn" type="submit">Unlock</button>
+ </form>
+ <span id="ai-unlock-status" class="rtc-chat-status" role="status" aria-live="polite">Unlock AI for this page only.</span>
+ </div>
+ <div class="ai-chat" id="ai-chat" hidden>
  <div class="rtc-chat-toolbar ai-chat-toolbar">
  <span class="offline-badge" title="Model used by the Worker: nvidia/nemotron-3.5-super-vl:free via Kilo Gateway (free)">Nemotron 3.5 Super VL · free</span>
  <button id="ai-stop" class="secondary small-btn" type="button" hidden>Stop</button>
  <button id="ai-spoilers-btn" class="secondary small-btn" type="button" aria-pressed="true" title="Hints first — the assistant avoids spoiling future story/content unless you ask">Spoilers off</button>
  <button id="ai-clear" class="secondary small-btn" type="button">Clear</button>
- <span id="ai-status" class="rtc-chat-status">Powered by your Worker — the API key stays server-side.</span>
+ <span id="ai-status" class="rtc-chat-status">Unlocked for this page.</span>
  </div>
  <details class="ai-options">
- <summary>Options · Worker URL &amp; game context</summary>
+ <summary>Options · Game context</summary>
  <div class="ai-options-body">
- <label for="ai-worker-url">Worker URL</label>
- <input type="text" id="ai-worker-url" value="https://gba-ai.peeko171.workers.dev/api/chat"
- spellcheck="false" autocomplete="off" />
+ <span class="tool-hint">Worker: <code>gba-ai.peeko171.workers.dev</code></span>
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
  <p class="tool-hint">The toolbar's <strong>Spoilers off</strong> button keeps answers hint-first: the model won't volunteer future story, bosses, dungeons or late-game items unless you ask about them. Click it to allow spoilers. The model uses <strong>tools</strong>: it calls them instead of narrating a search. Reference tools run in the <strong>Worker</strong>: Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>; when the game key is <code>minishcap_RUST</code> (The Minish Cap) it may use <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search, and can fetch a specific result page with <code>fetch_page</code>. Pages are passed through as the APIs return them (no HTML stripping). Emulator tools run <strong>here in the page</strong> against the live Rust GBA core: <code>search_memory</code>, <code>search_save</code>, <code>get_cpu_state</code>, <code>read_vram</code>, <code>read_palette</code> and <code>read_oam</code> (RAM/save/VRAM/palette/sprite inspection only — the model cannot press buttons or change the game). A keyword dictionary is kept as a fallback when the model skips searching. Requests go to <code>gba-ai.peeko171.workers.dev</code> using Kilo Gateway's free <code>nvidia/nemotron-3.5-super-vl:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
- <div class="rtc-chat-empty">hiiiiiiiii</div>
+ <div class="rtc-chat-empty">Ask anything — the assistant knows the loaded game (Pokémon Unbound or The Minish Cap) and searches its wiki for answers.</div>
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
- <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" />
- <button id="ai-chat-send" type="submit">Send</button>
+ <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" disabled />
+ <button id="ai-chat-send" type="submit" disabled>Send</button>
  </form>
  </div>
  </div>
@@ -10762,7 +10771,7 @@
 
  // ---------------------------------------------------------------------------
  // AI assistant: streams chat through a Cloudflare Worker that holds the key.
- // The page only ever sends messages + optional compact emulator context.
+ // The entered password only lives in page memory and is checked by the Worker on every POST.
  // ---------------------------------------------------------------------------
  const aiMessagesEl = document.getElementById('ai-chat-messages');
  const aiForm = document.getElementById('ai-chat-form');
@@ -10770,11 +10779,19 @@
  const aiSendBtn = document.getElementById('ai-chat-send');
  const aiStopBtn = document.getElementById('ai-stop');
  const aiStatusEl = document.getElementById('ai-status');
- const aiWorkerInput = document.getElementById('ai-worker-url');
+ const aiChatEl = document.getElementById('ai-chat');
+ const aiUnlockEl = document.getElementById('ai-unlock');
+ const aiUnlockForm = document.getElementById('ai-unlock-form');
+ const aiPasswordInput = document.getElementById('ai-password');
+ const aiUnlockBtn = document.getElementById('ai-unlock-btn');
+ const aiUnlockStatus = document.getElementById('ai-unlock-status');
  const aiContextToggle = document.getElementById('ai-context-toggle');
  const aiAllWikiToggle = document.getElementById('ai-allwiki-toggle');
  const aiSpoilersBtn = document.getElementById('ai-spoilers-btn');
- const AI_WORKER_STORAGE_KEY = 'gba-ai-worker-url';
+ // Fixed HTTPS endpoint: never send the password to an arbitrary URL or redirect.
+ const AI_WORKER_URL = 'https://gba-ai.peeko171.workers.dev/api/chat';
+ let aiPassword = null;
+ let aiAuthController = null;
  const AI_SPOILERS_STORAGE_KEY = 'gba-ai-spoilers-off';
  const AI_EMPTY_HTML = '<div class="rtc-chat-empty">Ask anything — the assistant knows the loaded game (Pokémon Unbound or The Minish Cap) and searches its wiki for answers.</div>';
  let aiHistory = [];
@@ -10802,15 +10819,87 @@
  aiSetSpoilersOff(aiSpoilersOff, false);
  aiSpoilersBtn.addEventListener('click', () => aiSetSpoilersOff(!aiSpoilersOff));
 
- function aiSaveWorkerUrl() {
- try { localStorage.setItem(AI_WORKER_STORAGE_KEY, aiWorkerInput.value.trim()); } catch {}
+ function aiSetUnlockStatus(text, kind = '') {
+ aiUnlockStatus.textContent = text;
+ aiUnlockStatus.className = `rtc-chat-status ${kind}`;
  }
+
+ function aiLock(message = 'Unlock AI for this page only.', kind = '') {
+ // Clear both credentials and in-flight work, including a BFCache snapshot.
+ aiPassword = null;
+ const auth = aiAuthController;
+ aiAuthController = null;
+ auth?.abort();
+ const chat = aiController;
+ aiController = null;
+ chat?.abort();
+ aiStopTyping();
+ aiTypeShown = '';
+ aiTypeTarget = '';
+ aiHistory = [];
+ aiMessagesEl.innerHTML = AI_EMPTY_HTML;
+ aiInput.value = '';
+ aiPasswordInput.value = '';
+ aiPasswordInput.disabled = false;
+ aiUnlockBtn.disabled = false;
+ aiSetBusy(false);
+ aiSetStatus('Unlocked for this page.');
+ aiChatEl.hidden = true;
+ aiUnlockEl.hidden = false;
+ aiSetUnlockStatus(message, kind);
+ }
+
+ aiUnlockForm.addEventListener('submit', async (event) => {
+ event.preventDefault();
+ if (aiAuthController || aiPassword !== null || !aiPasswordInput.value) return;
+ const candidate = aiPasswordInput.value;
+ aiPasswordInput.value = '';
+ const controller = new AbortController();
+ aiAuthController = controller;
+ aiPasswordInput.disabled = true;
+ aiUnlockBtn.disabled = true;
+ aiSetUnlockStatus('Checking password…');
  try {
- const savedWorkerUrl = localStorage.getItem(AI_WORKER_STORAGE_KEY);
- if (savedWorkerUrl && !savedWorkerUrl.includes('your-ai-worker')) aiWorkerInput.value = savedWorkerUrl;
- } catch {}
- aiWorkerInput.addEventListener('input', aiSaveWorkerUrl);
- aiWorkerInput.addEventListener('change', aiSaveWorkerUrl);
+ const response = await fetch(AI_WORKER_URL, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ action: 'unlock', password: candidate }),
+ cache: 'no-store',
+ redirect: 'error',
+ signal: controller.signal
+ });
+ const data = await response.json().catch(() => ({}));
+ if (aiAuthController !== controller) return;
+ if (!response.ok || data.unlocked !== true) {
+ throw new Error(data.error || 'Could not unlock AI.');
+ }
+ aiPassword = candidate;
+ aiUnlockEl.hidden = true;
+ aiChatEl.hidden = false;
+ aiSetBusy(false);
+ aiSetStatus('Unlocked for this page.');
+ aiInput.focus();
+ } catch (error) {
+ if (aiAuthController !== controller) return;
+ aiSetUnlockStatus(error.message || 'Could not unlock AI.', 'bad');
+ } finally {
+ if (aiAuthController === controller) {
+ aiAuthController = null;
+ aiPasswordInput.disabled = false;
+ aiUnlockBtn.disabled = false;
+ if (aiPassword === null) aiPasswordInput.focus();
+ }
+ }
+ });
+
+ // Normal navigation creates a fresh JS context. BFCache restores the existing
+ // one, so clear credentials on pagehide AND again when restoring from cache.
+ window.addEventListener('pagehide', () => aiLock());
+ window.addEventListener('pageshow', (event) => {
+ if (event.persisted) aiLock();
+ });
+ window.addEventListener('popstate', () => aiLock());
+ aiLock();
 
  function aiSetStatus(text, kind = '') {
  aiStatusEl.textContent = text;
@@ -11570,24 +11659,21 @@
  }
 
  function aiSetBusy(busy) {
- aiInput.disabled = busy;
- aiSendBtn.disabled = busy;
+ aiInput.disabled = busy || aiPassword === null;
+ aiSendBtn.disabled = busy || aiPassword === null;
  aiStopBtn.hidden = !busy;
  }
 
  async function aiSend(text) {
- const url = aiWorkerInput.value.trim();
- if (!/^https?:\/\//i.test(url) || url.includes('your-ai-worker')) {
- aiSetStatus('Set your deployed Worker URL under Options first.', 'bad');
- return;
- }
+ if (aiPassword === null || aiController) return;
  aiHistory.push({ role: 'user', content: text });
  aiAddMessage('user', text);
  aiInput.value = '';
  aiSetBusy(true);
  aiSetStatus('Waiting for reply…', 'thinking');
  const bubble = aiAddMessage('assistant', '', true);
- aiController = new AbortController();
+ const controller = new AbortController();
+ aiController = controller;
  aiStopTyping();
  aiTypeShown = '';
  aiTypeTarget = '';
@@ -11604,19 +11690,27 @@
  const answeredCalls = new Map();
  try {
  for (let hop = 0; hop < 50; hop++) {
- if (aiController?.signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
- const response = await fetch(url, {
+ if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+ const response = await fetch(AI_WORKER_URL, {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
+ password: aiPassword,
  messages: wire,
  context: aiBuildContext(),
  allWiki: aiAllWikiToggle.checked,
  noSpoilers: aiSpoilersOff,
  stream: true
  }),
- signal: aiController.signal
+ cache: 'no-store',
+ redirect: 'error',
+ signal: controller.signal
  });
+ if (aiController !== controller) return;
+ if (response.status === 401 || response.status === 503) {
+ aiLock('AI access expired or is unavailable. Enter the password again.', 'bad');
+ return;
+ }
  if (!response.ok) {
  let message = `HTTP ${response.status}`;
  try { const data = await response.json(); message = data.error || message; } catch {}
@@ -11630,6 +11724,7 @@
  let pendingMessages = [];
  while (true) {
  const { done, value } = await reader.read();
+ if (aiController !== controller) return;
  if (done) break;
  buffer += decoder.decode(value, { stream: true });
  let split;
@@ -11679,7 +11774,7 @@
  if (!pendingCalls?.length) break;
  wire = wire.concat(pendingMessages);
  for (const call of pendingCalls) {
- if (aiController?.signal.aborted) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+ if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
  const cacheKey = `${call.name}\u0000${String(call.arguments ?? '')}`;
  let result;
  if (answeredCalls.has(cacheKey)) {
@@ -11687,6 +11782,7 @@
  } else {
  aiSetStatus(`${aiToolLabel(call.name)}…`, 'thinking');
  result = await aiRunClientTool(call);
+ if (aiController !== controller) return;
  answeredCalls.set(cacheKey, result);
  }
  wire.push({ role: 'tool', tool_call_id: call.id, content: String(result ?? '') });
@@ -11699,6 +11795,7 @@
  } else aiHistory.push({ role: 'assistant', content: full });
  aiSetStatus('Done.');
  } catch (error) {
+ if (aiController !== controller) return;
  aiStopTyping();
  if (error.name === 'AbortError') {
  aiSetBubble(bubble, full ? `${full}\n[stopped]` : '[stopped]');
@@ -11710,16 +11807,18 @@
  aiSetStatus(error.message, 'bad');
  }
  } finally {
+ if (aiController === controller) {
  aiController = null;
  aiSetBusy(false);
  aiInput.focus();
+ }
  }
  }
 
  aiForm.addEventListener('submit', (event) => {
  event.preventDefault();
  const text = aiInput.value.trim();
- if (!text || aiController) return;
+ if (!text || aiController || aiPassword === null) return;
  aiSend(text);
  });
  aiStopBtn.addEventListener('click', () => aiController?.abort());
