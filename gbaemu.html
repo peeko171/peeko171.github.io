@@ -2807,7 +2807,6 @@
 #gba-login-submit,#gba-login-logout{padding:12px;border:0;border-radius:9px;background:#7c3aed;color:white;font-weight:700;margin-top:16px;cursor:pointer}
 #gba-login-submit{width:100%}#gba-login-error{min-height:1.3em;color:#fca5a5;margin-top:10px;font-size:.9rem}
 #gba-login-logout{position:fixed;z-index:2147482000;right:12px;top:12px;width:auto;padding:8px 12px;margin:0}
-#btn-save-peeko[hidden],#btn-save-peeki[hidden]{display:none!important}
 </style>
 <div id="gba-login-screen" role="dialog" aria-modal="true" aria-labelledby="gba-login-title">
 <form id="gba-login-card"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
@@ -2946,8 +2945,7 @@
  <span>peeki latest: <strong id="peeki-date">Loading...</strong></span>
  </div>
  <div class="row">
- <button id="btn-save-peeko" disabled>save (peeko)</button>
- <button id="btn-save-peeki" disabled>save (peeki)</button>
+ <button id="btn-save-account" disabled>Save</button>
  <button id="btn-load-latest-account" class="secondary" disabled>Load latest</button>
  <button id="btn-export-archive" class="secondary small-btn" title="Download every cloud save for this game as a portable .zip">Export Archive</button>
  <label class="file-label small-btn" for="import-archive-input" style="background:#3f3f46;" title="Restore save states from a previously exported .zip">Import Archive</label>
@@ -3635,8 +3633,7 @@
   return nativeFetch(input,init).then(response=>{if(response.status===401&&token)lock();return response;});
  };
  function unlock(data){token=data.token;account=data.account;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;
-  const p=document.getElementById('btn-save-peeko'),i=document.getElementById('btn-save-peeki');if(p&&i){p.hidden=account!=='peeko';i.hidden=account!=='peeki';}
-  const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
+    const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
   window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account}}));window.__refreshGbaSaves?.();window.__flushGbaQueue?.();
  }
  form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const b=document.getElementById('gba-login-submit');b.disabled=true;b.textContent='Signing in…';
@@ -5728,8 +5725,7 @@
  const cloudPanelTitle = document.getElementById('cloud-panel-title');
  const cloudSyncIndicator = document.getElementById('cloud-sync-indicator');
  const cloudSyncLabel = document.getElementById('cloud-sync-label');
- const btnSavePeeko = document.getElementById('btn-save-peeko');
- const btnSavePeeki = document.getElementById('btn-save-peeki');
+ const btnSaveAccount = document.getElementById('btn-save-account');
  const btnToggleAutosave = document.getElementById('btn-toggle-autosave');
  const autosaveStateLabel = document.getElementById('autosave-state-label');
  const autosaveLastTime = document.getElementById('autosave-last-time');
@@ -6550,8 +6546,7 @@
  function setControlsEnabled(enabled) {
  const latestButton = document.getElementById('btn-load-latest-account');
  if (latestButton) latestButton.disabled = !enabled || !latestAccountSaveEntry;
- btnSavePeeko.disabled = !enabled;
- btnSavePeeki.disabled = !enabled;
+ btnSaveAccount.disabled = !enabled;
  btnToggleAutosave.disabled = !enabled;
  btnLoadManual.disabled = !enabled;
  btnExportState.disabled = !enabled;
@@ -9021,8 +9016,10 @@
  event.target.value = '';
  });
 
- btnSavePeeko.addEventListener('click', () => cloudSave(window.__gbaLogin?.account || 'peeko'));
- btnSavePeeki.addEventListener('click', () => cloudSave(window.__gbaLogin?.account || 'peeki'));
+ btnSaveAccount.addEventListener('click', () => {
+    const account = window.__gbaLogin?.account;
+    if (account === 'peeko' || account === 'peeki') cloudSave(account);
+  });
 
  // Manual Cloudinary Public ID / URL Loader
  btnLoadManual.addEventListener('click', async () => {
