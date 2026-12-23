@@ -10728,6 +10728,7 @@
  const aiForm = document.getElementById('ai-chat-form');
  const aiInput = document.getElementById('ai-chat-input');
  const aiSendBtn = document.getElementById('ai-chat-send');
+ const aiSnapshotBtn = document.getElementById('ai-send-snapshot');
  const aiStopBtn = document.getElementById('ai-stop');
  const aiStatusEl = document.getElementById('ai-status');
  const aiChatEl = document.getElementById('ai-chat');
@@ -11600,8 +11601,6 @@
  function aiToolLabel(name) {
  return AI_TOOL_LABELS[name] || `Running ${name}`;
  }
-
- const aiSnapshotBtn = document.getElementById('ai-send-snapshot');
 
  function aiSetBusy(busy) {
  aiInput.disabled = busy || aiPassword === null;
