@@ -1209,7 +1209,24 @@ function buildMessages(body, mode = 'unbound') {
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
     if (entry.role === 'user' && typeof entry.content === 'string') {
-      messages.push({ role: 'user', content: entry.content });
+      messages.push({ role: 'user', content: clip(entry.content, 750000) });
+      continue;
+    }
+    if (entry.role === 'user' && Array.isArray(entry.content)) {
+      const parts = [];
+      for (const part of entry.content.slice(0, 4)) {
+        if (part?.type === 'text' && typeof part.text === 'string') {
+          parts.push({ type: 'text', text: clip(part.text, 750000) });
+        } else if (part?.type === 'image_url') {
+          const url = typeof part.image_url === 'string' ? part.image_url : part.image_url?.url;
+          if (typeof url === 'string' &&
+              /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/i.test(url) &&
+              url.length <= 500000) {
+            parts.push({ type: 'image_url', image_url: { url } });
+          }
+        }
+      }
+      if (parts.length) messages.push({ role: 'user', content: parts });
       continue;
     }
     if (entry.role === 'assistant') {
@@ -1251,9 +1268,6 @@ function buildMessages(body, mode = 'unbound') {
   if (context) {
     const { screenshot, ...rest } = context;
     const notes = [];
-    if (typeof screenshot === 'string' && screenshot.startsWith('data:image/')) {
-      notes.push('A screenshot was captured but this text-only model cannot view images, so it was omitted.');
-    }
     const rawGame = rest.gameLabel || rest.game || '';
     const gameLabel = mode === 'minish'
       ? 'The Legend of Zelda: The Minish Cap (GBA)'
@@ -1292,11 +1306,16 @@ export default {
 
     const mode = isMinishCapRust(body.context) ? 'minish' : 'unbound';
     const rawMessages = Array.isArray(body.messages) ? body.messages : [];
-    const lastUser = [...rawMessages].reverse().find((m) => m && m.role === 'user' && typeof m.content === 'string');
+    const lastUser = [...rawMessages].reverse().find((m) => m && m.role === 'user');
+    const lastUserText = typeof lastUser?.content === 'string'
+      ? lastUser.content
+      : Array.isArray(lastUser?.content)
+        ? lastUser.content.filter((part) => part?.type === 'text').map((part) => part.text || '').join('\n')
+        : '';
     const messages = buildMessages(body, mode);
     if (messages.length <= 1) return json({ error: 'No message to send' }, 400);
 
-    const question = String(lastUser?.content || '').trim();
+    const question = String(lastUserText || '').trim();
     const smallTalk = question.length <= 28 &&
       /^(hi|hello|hey|yo|hiya|howdy|sup|thanks|thank you|thx|ok|okay|k|test|good (morning|afternoon|evening))[!?.\s]*$/i.test(question);
     // Self/capability questions ("what tools can you call") should be answered
