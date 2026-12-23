@@ -3117,6 +3117,7 @@
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
  <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" disabled />
+ <button id="ai-send-snapshot" class="secondary" type="button" disabled title="Attach full GBA RAM + CPU state and a native-resolution screenshot">Send + Snapshot</button>
  <button id="ai-chat-send" type="submit" disabled>Send</button>
  </form>
  </div>
@@ -11197,19 +11198,19 @@
 
  function aiBuildContext() {
  if (!aiContextToggle.checked) return null;
- const context = {};
- if (aiContextToggle.checked) {
  const romName = String(currentRomName || '').toLowerCase();
- context.game = currentRomName || null;
+ const context = {
+ game: currentRomName || null,
  // GBA games use the "<rom>_RUST" save key (e.g. minishcap_RUST); the Worker
  // uses it to switch to Minish Cap context + Zelda Wiki search.
- context.gameKey = currentRomName ? getGameKey() : null;
- context.gameLabel = romName.includes('pokemon') || romName.includes('unbound')
+ gameKey: currentRomName ? getGameKey() : null,
+ gameLabel: romName.includes('pokemon') || romName.includes('unbound')
  ? 'Pokémon Unbound'
  : romName.includes('minishcap')
  ? 'The Minish Cap'
- : (currentRomName || null);
- context.backend = emulator?.backend || null;
+ : (currentRomName || null),
+ backend: emulator?.backend || null
+ };
  const core = isRustGbaRuntime() ? emulator?.core : null;
  if (core) {
  try {
@@ -11219,16 +11220,67 @@
  vcount: state.vcount, dispcnt: state.dispcnt
  };
  } catch {}
- try {
- const ram = {};
- for (let addr = 0x03000000; addr < 0x03000040; addr += 4) {
- ram[`0x${addr.toString(16).padStart(8, '0')}`] = core.read8(addr);
- }
- context.ram = ram;
- } catch {}
- }
  }
  return context;
+ }
+
+ // Lossless compact RAM snapshot: each non-zero 256-byte block is stored as
+ // hex at its exact offset; blocks omitted from the file are all zero bytes.
+ // This captures every byte without wasting space on zero-filled memory.
+ function aiBuildFullSnapshot() {
+ const core = aiGbaCore();
+ if (!core) throw new Error('Full RAM + CPU snapshots require the Rust GBA core; the current backend does not expose debug memory.');
+ let cpu;
+ try { cpu = JSON.parse(core.debug_state()); }
+ catch (error) { throw new Error(`Could not read CPU state: ${error?.message || error}`); }
+ const regions = [
+ { name: 'EWRAM', base: 0x02000000, length: 0x40000 },
+ { name: 'IWRAM', base: 0x03000000, length: 0x08000 }
+ ];
+ const output = [
+ 'GBA EMULATOR SNAPSHOT v1',
+ `ROM: ${currentRomName || 'unknown'}`,
+ 'Core: Rust/WASM GBA',
+ 'CPU state (complete debug_state JSON):',
+ JSON.stringify(cpu),
+ 'RAM encoding: lossless 256-byte blocks; each listed line is REGION+OFFSET followed by 256 bytes in hex.',
+ 'Any 256-byte block not listed is exactly 00 repeated 256 times.',
+ 'Regions: EWRAM 0x02000000-0x0203FFFF (256 KiB); IWRAM 0x03000000-0x03007FFF (32 KiB).',
+ 'RAM BLOCKS:'
+ ];
+ for (const region of regions) {
+ const bytes = aiReadCoreBytes(core, region.base, region.length);
+ for (let offset = 0; offset < bytes.length; offset += 256) {
+ const block = bytes.subarray(offset, Math.min(offset + 256, bytes.length));
+ let nonzero = false;
+ for (let i = 0; i < block.length; i++) {
+ if (block[i] !== 0) { nonzero = true; break; }
+ }
+ if (!nonzero) continue;
+ const hex = Array.from(block, aiHex2).join('');
+ output.push(`${region.name}+0x${offset.toString(16).toUpperCase().padStart(5, '0')}=${hex}`);
+ }
+ }
+ return output.join('\n');
+ }
+
+ function aiBuildNativeScreenshot() {
+ const canvas = emulator?.getCanvas?.() || emulator?.canvas ||
+ document.querySelector('#screen-container canvas');
+ if (!(canvas instanceof HTMLCanvasElement) || !canvas.width || !canvas.height) {
+ throw new Error('No live emulator canvas is available for a screenshot.');
+ }
+ return {
+ dataUrl: canvas.toDataURL('image/png'),
+ width: canvas.width,
+ height: canvas.height
+ };
+ }
+
+ function aiBuildAttachments() {
+ const snapshot = aiBuildFullSnapshot();
+ const screenshot = aiBuildNativeScreenshot();
+ return { snapshot, screenshot };
  }
 
  // Tools the Worker hands back to this page: the Worker cannot reach the
@@ -11549,16 +11601,34 @@
  return AI_TOOL_LABELS[name] || `Running ${name}`;
  }
 
+ const aiSnapshotBtn = document.getElementById('ai-send-snapshot');
+
  function aiSetBusy(busy) {
  aiInput.disabled = busy || aiPassword === null;
  aiSendBtn.disabled = busy || aiPassword === null;
+ if (aiSnapshotBtn) aiSnapshotBtn.disabled = busy || aiPassword === null;
  aiStopBtn.hidden = !busy;
  }
 
- async function aiSend(text) {
+ async function aiSend(text, includeSnapshot = false) {
  if (aiPassword === null || aiController) return;
- aiHistory.push({ role: 'user', content: text });
- aiAddMessage('user', text);
+ let userContent = text;
+ let attachmentLabel = '';
+ if (includeSnapshot) {
+ try {
+ const attachments = aiBuildAttachments();
+ userContent = [
+ { type: 'text', text: `${text}\n\nATTACHMENT 1 — gba-emulator-snapshot.txt\nThe following is the complete CPU state and full EWRAM + IWRAM snapshot. Decode the lossless block format exactly as described in the file header.\n\n${attachments.snapshot}` },
+ { type: 'image_url', image_url: { url: attachments.screenshot.dataUrl } }
+ ];
+ attachmentLabel = ` · attached full RAM/CPU snapshot + ${attachments.screenshot.width}×${attachments.screenshot.height} screenshot`;
+ } catch (error) {
+ aiSetStatus(`Could not create attachments: ${error.message}`, 'bad');
+ return;
+ }
+ }
+ aiHistory.push({ role: 'user', content: userContent });
+ aiAddMessage('user', text + attachmentLabel);
  aiInput.value = '';
  aiSetBusy(true);
  aiSetStatus('Waiting for reply…', 'thinking');
@@ -11715,6 +11785,11 @@
  const text = aiInput.value.trim();
  if (!text || aiController || aiPassword === null) return;
  aiSend(text);
+ });
+ aiSnapshotBtn?.addEventListener('click', () => {
+ const text = aiInput.value.trim();
+ if (!text || aiController || aiPassword === null) return;
+ aiSend(text, true);
  });
  aiStopBtn.addEventListener('click', () => aiController?.abort());
  document.getElementById('ai-clear').addEventListener('click', () => {
