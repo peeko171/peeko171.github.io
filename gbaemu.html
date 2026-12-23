@@ -9329,9 +9329,19 @@
  btnCacheSaves.textContent = 'Caching...';
  saveCacheStatus.textContent = 'Caching...';
  saveCacheStatus.classList.remove('cached');
+ const session = window.__gbaLogin;
+ if (!session?.token || !session?.account) {
+   btnCacheSaves.disabled = false;
+   btnCacheSaves.textContent = 'Cache All Saves';
+   saveCacheStatus.textContent = 'Sign in required';
+   setStatus('Sign in before caching cloud saves.');
+   return;
+ }
  const sent = await postToServiceWorker({
  type: 'CACHE_SAVES_NOW',
  games: getKnownSaveGameKeys(),
+ account: session.account,
+ authToken: session.token,
  roms: [PRESET_ROMS.pokemon, PRESET_ROMS.minishcap]
  });
  if (!sent) {
