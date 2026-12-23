@@ -1,6 +1,19 @@
 {
-  "$schema":"node_modules/wrangler/config-schema.json",
-  "name":"gba-login","main":"src/worker.js","compatibility_date":"2026-12-23",
-  "workers_dev":true,"preview_urls":false,
-  "services":[{"binding":"GBA","service":"gba"},{"binding":"GBA_AI","service":"gba-ai"}]
+  "name": "gba-login",
+  "main": "src/worker.js",
+  "workers_dev": true,
+  "preview_urls": false,
+  "compatibility_date": "2026-12-23",
+  "services": [
+    {
+      "binding": "GBA",
+      "service": "gba",
+      "environment": "production"
+    },
+    {
+      "binding": "GBA_AI",
+      "service": "gba-ai",
+      "environment": "production"
+    }
+  ]
 }
