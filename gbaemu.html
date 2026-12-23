@@ -6,6 +6,8 @@
  <title>Web GB / GBC / GBA Emulator</title>
  <meta name="theme-color" content="#18181b" />
  <meta name="apple-mobile-web-app-capable" content="yes" />
+ <meta name="mobile-web-app-capable" content="yes" />
+ <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%237c3aed%22/%3E%3Cpath d=%22M14 18h36v28H14z%22 fill=%22none%22 stroke=%22white%22 stroke-width=%224%22/%3E%3Cpath d=%22M22 26h8v8h-8zm12 0h8v8h-8z%22 fill=%22white%22/%3E%3C/svg%3E" />
  <meta name="apple-mobile-web-app-title" content="Web Emulator" />
  <link rel="manifest" href="gbaemu.webmanifest" />
  <link rel="apple-touch-icon" href="gbaemu-icon-192.png" />
@@ -2813,6 +2815,7 @@
 <label for="gba-login-account">Account</label><select id="gba-login-account"><option value="peeko">peeko</option><option value="peeki">peeki</option></select>
 <label for="gba-login-password">Password</label><input id="gba-login-password" type="password" autocomplete="current-password" required />
 <button id="gba-login-submit" type="submit">Log in</button><div id="gba-login-error" role="alert"></div></form></div>
+<button id="gba-login-logout" type="button" hidden>Log out</button>
 <div id="gba-app-root" hidden inert>
 
  <h1>Web GB / GBC / GBA Emulator</h1>
@@ -7841,6 +7844,10 @@
 
  async function refreshSaveDates() {
  updateCloudPanelHeader();
+ if (!window.__gbaLogin?.account || !window.__gbaLogin?.token) {
+   setCloudSyncState('offline', 'Sign in');
+   return;
+ }
  // The service worker serves the cached save index when offline, so still try
  // the request: it either comes back from cache or fails cleanly below.
  const offline = !navigator.onLine;
@@ -7877,7 +7884,6 @@
  }
 
  window.__refreshGbaSaves = () => refreshSaveDates();
- refreshSaveDates();
  btnRefreshHistory.addEventListener('click', () => {
  setStatus('Refreshing cloud saves...');
  refreshSaveDates().then(() => setStatus('Cloud saves refreshed.'));
@@ -11570,9 +11576,14 @@
  signal: controller.signal
  });
  if (aiController !== controller) return;
- if (response.status === 401 || response.status === 503) {
- aiLock('AI access expired or is unavailable. Enter the password again.', 'bad');
- return;
+ if (response.status === 401) {
+   aiLock();
+   return;
+ }
+ if (response.status === 503) {
+   aiSetStatus('AI service is temporarily unavailable. Please try again shortly.', 'bad');
+   aiSetBusy(false);
+   return;
  }
  if (!response.ok) {
  let message = `HTTP ${response.status}`;
@@ -11871,6 +11882,5 @@
 </script>
 
 </div>
-<button id="gba-login-logout" type="button" hidden>Log out</button>
 </body>
 </html>
