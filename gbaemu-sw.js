@@ -29,7 +29,8 @@ const APP_SHELL = [
 // named cache itself; it asks the worker to cache/query over postMessage so the
 // two files can never drift apart.
 function broadcast(message) {
-  return self.clients.matchAll({ type: 'window' }).then((clients) => {
+  // Include first-load tabs that have not been claimed by this worker yet.
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
     for (const client of clients) client.postMessage(message);
   });
 }
@@ -575,11 +576,23 @@ self.addEventListener('message', (event) => {
   }
 
   if (data.type === 'CACHE_STATUS') {
-    event.waitUntil(
-      cacheStatus(romUrls).then((status) =>
-        broadcast({ type: 'CACHE_STATUS', status })
-      )
-    );
+    // Reply directly to the requesting page; a first-load page may not yet
+    // be controlled by this service worker and would miss a normal broadcast.
+    event.waitUntil((async () => {
+      try {
+        const status = await cacheStatus(romUrls);
+        const reply = { type: 'CACHE_STATUS', status };
+        if (event.source) event.source.postMessage(reply);
+        else await broadcast(reply);
+      } catch (err) {
+        const reply = {
+          type: 'CACHE_STATUS_FAILED',
+          error: err?.message || 'Could not read offline cache status.'
+        };
+        if (event.source) event.source.postMessage(reply);
+        else await broadcast(reply);
+      }
+    })());
     return;
   }
 
