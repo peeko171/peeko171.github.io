@@ -136,11 +136,11 @@ var index_default = {
           return jsonResponse({ error: "Invalid slot or missing save file." }, 400);
         }
 
-        const expectedPwd = baseSlot === "peeko" ? env.PWD_PEEKO : env.PWD_PEEKI;
-        if (!expectedPwd || password !== expectedPwd) {
-          return jsonResponse({ error: "Incorrect password." }, 401);
-        }
-
+        // Authentication and account selection are enforced by the gba-login
+        // Worker before this Worker is reached through its GBA service binding.
+        // Do not require duplicate PWD_PEEKO/PWD_PEEKI secrets here: Worker
+        // secrets are isolated per Worker, so that second check caused saves
+        // to fail even after a successful login.
         const fileBuffer = await file.arrayBuffer();
         if (fileBuffer.byteLength > 1.8 * 1024 * 1024) {
           return jsonResponse({ error: "Save file exceeds 1.8 MB D1 row limit." }, 413);
