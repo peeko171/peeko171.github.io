@@ -20,13 +20,11 @@
  * uses only the Unbound Wiki.
  *
  * Setup:
- *   wrangler secret put AI_PWD               # required to unlock AI
  *   wrangler secret put AI_GATEWAY_API_KEY   # optional for free models
  *   wrangler deploy worker.js --name gba-ai
  *
  * Endpoint: POST /api/chat
- * Unlock: { action: "unlock", password }
- * Chat body: { password, messages, context?, allWiki? }
+ * Chat body: { messages, context?, allWiki? } — authentication is enforced by gba-login.
  * Returns SSE: { tool }, { wiki:[urls] }, { clientToolCalls, messages },
  * { thinking:true }, { delta } for answer text.
  */
@@ -93,21 +91,6 @@ function json(body, status = 200) {
     status,
     headers: corsHeaders({ 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   });
-}
-
-// Check the Worker secret without returning it or forwarding it to the AI gateway.
-async function validAiPassword(candidate, secret) {
-  if (typeof candidate !== 'string' || !candidate) return false;
-  const encoder = new TextEncoder();
-  const [supplied, expected] = await Promise.all([
-    crypto.subtle.digest('SHA-256', encoder.encode(candidate)),
-    crypto.subtle.digest('SHA-256', encoder.encode(secret))
-  ]);
-  const a = new Uint8Array(supplied);
-  const b = new Uint8Array(expected);
-  let mismatch = 0;
-  for (let i = 0; i < a.length; i++) mismatch |= a[i] ^ b[i];
-  return mismatch === 0;
 }
 
 function kiloFetch(payload, apiKey, hasKey) {
@@ -1298,23 +1281,11 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
     if (request.method !== 'POST') return json({ error: 'Use POST /api/chat' }, 405);
 
-    // Fail closed: no password secret means AI is disabled, not public.
-    if (typeof env.AI_PWD !== 'string' || !env.AI_PWD) {
-      return json({ error: 'AI password is not configured on the Worker.' }, 503);
-    }
-
     let body;
     try { body = await request.json(); } catch { return json({ error: 'Invalid JSON body' }, 400); }
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return json({ error: 'Invalid JSON body' }, 400);
     }
-
-    // Every POST is authenticated, including follow-up tool requests.
-    if (!(await validAiPassword(body.password, env.AI_PWD))) {
-      return json({ error: 'Incorrect AI password.' }, 401);
-    }
-    delete body.password;
-    if (body.action === 'unlock') return json({ unlocked: true });
 
     const apiKey = env.AI_GATEWAY_API_KEY || FALLBACK_GATEWAY_KEY;
     const hasKey = !!apiKey && !apiKey.startsWith('REPLACE');

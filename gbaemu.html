@@ -2798,6 +2798,24 @@
 </style>
 </head>
 <body>
+<style>
+#gba-app-root[hidden],#gba-login-screen[hidden],#gba-login-logout[hidden],[hidden]{display:none!important}
+#gba-login-screen{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#111827;color:#f9fafb;padding:24px;font-family:system-ui,sans-serif}
+#gba-login-card{width:min(100%,390px);background:#1f2937;border:1px solid #374151;border-radius:16px;padding:26px;box-shadow:0 20px 70px #0008}
+#gba-login-card h1{font-size:1.45rem;margin:0 0 8px}#gba-login-card p{color:#cbd5e1;margin:0 0 18px}
+#gba-login-card label{display:block;margin:12px 0 6px}#gba-login-card select,#gba-login-card input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #4b5563;border-radius:9px;background:#111827;color:#fff;font:inherit}
+#gba-login-submit,#gba-login-logout{padding:12px;border:0;border-radius:9px;background:#7c3aed;color:white;font-weight:700;margin-top:16px;cursor:pointer}
+#gba-login-submit{width:100%}#gba-login-error{min-height:1.3em;color:#fca5a5;margin-top:10px;font-size:.9rem}
+#gba-login-logout{position:fixed;z-index:2147482000;right:12px;top:12px;width:auto;padding:8px 12px;margin:0}
+#btn-save-peeko[hidden],#btn-save-peeki[hidden]{display:none!important}
+</style>
+<div id="gba-login-screen" role="dialog" aria-modal="true" aria-labelledby="gba-login-title">
+<form id="gba-login-card"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
+<label for="gba-login-account">Account</label><select id="gba-login-account"><option value="peeko">peeko</option><option value="peeki">peeki</option></select>
+<label for="gba-login-password">Password</label><input id="gba-login-password" type="password" autocomplete="current-password" required />
+<button id="gba-login-submit" type="submit">Log in</button><div id="gba-login-error" role="alert"></div></form></div>
+<div id="gba-app-root" hidden inert>
+
  <h1>Web GB / GBC / GBA Emulator</h1>
 
  <div class="container">
@@ -2930,6 +2948,7 @@
  <div class="row">
  <button id="btn-save-peeko" disabled>save (peeko)</button>
  <button id="btn-save-peeki" disabled>save (peeki)</button>
+ <button id="btn-load-latest-account" class="secondary" disabled>Load latest</button>
  <button id="btn-export-archive" class="secondary small-btn" title="Download every cloud save for this game as a portable .zip">Export Archive</button>
  <label class="file-label small-btn" for="import-archive-input" style="background:#3f3f46;" title="Restore save states from a previously exported .zip">Import Archive</label>
  <input type="file" id="import-archive-input" accept=".zip,application/zip" />
@@ -3067,7 +3086,7 @@
  <!-- AI Assistant — requests go through a Cloudflare Worker; the key never reaches this page -->
  <div class="panel" id="ai-chat-panel">
  <div class="panel-title">AI Assistant</div>
- <div id="ai-unlock">
+ <div id="ai-unlock" hidden>
  <label for="ai-password">AI password</label>
  <form class="rtc-chat-compose" id="ai-unlock-form" autocomplete="off">
  <input id="ai-password" type="password" placeholder="Enter password" autocomplete="off" autocapitalize="off" spellcheck="false" required />
@@ -3598,11 +3617,42 @@
  </section>
  </div>
 
- <script type="module">
+ <script>
+(() => {
+ const GATEWAY='https://gba-login.peeko171.workers.dev';
+ const app=document.getElementById('gba-app-root'),screen=document.getElementById('gba-login-screen');
+ const form=document.getElementById('gba-login-card'),accountInput=document.getElementById('gba-login-account');
+ const passwordInput=document.getElementById('gba-login-password'),error=document.getElementById('gba-login-error');
+ const logout=document.getElementById('gba-login-logout');let token=null,account=null;
+ const nativeFetch=window.fetch.bind(window);
+ window.__gbaLogin={get account(){return account;},get token(){return token;},gateway:GATEWAY};
+ function lock(){token=null;account=null;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
+ window.fetch=(input,init={})=>{
+  const url=typeof input==='string'?input:input?.url;
+  if(typeof url==='string'&&url.startsWith(GATEWAY)&&!url.startsWith(GATEWAY+'/login')){
+   const headers=new Headers(init.headers||(input instanceof Request?input.headers:undefined));if(token)headers.set('Authorization','Bearer '+token);init={...init,headers};
+  }
+  return nativeFetch(input,init).then(response=>{if(response.status===401&&token)lock();return response;});
+ };
+ function unlock(data){token=data.token;account=data.account;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;
+  const p=document.getElementById('btn-save-peeko'),i=document.getElementById('btn-save-peeki');if(p&&i){p.hidden=account!=='peeko';i.hidden=account!=='peeki';}
+  const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
+  window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account}}));window.__refreshGbaSaves?.();window.__flushGbaQueue?.();
+ }
+ form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const b=document.getElementById('gba-login-submit');b.disabled=true;b.textContent='Signing in…';
+  try{const res=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:accountInput.value,password:passwordInput.value})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Login failed.');unlock(data);passwordInput.value='';}
+  catch(e){error.textContent=e.message||'Login failed.';}finally{b.disabled=false;b.textContent='Log in';}
+ });
+ logout.addEventListener('click',()=>{lock();location.reload();});
+ window.addEventListener('pagehide',lock);window.addEventListener('pageshow',e=>{if(e.persisted)lock();});window.addEventListener('popstate',lock);
+ lock();
+})();
+</script>
+<script type="module">
  import { Nostalgist } from 'https://cdn.jsdelivr.net/npm/nostalgist/+esm';
 
  // Replace with your deployed Cloudflare Worker URL (no trailing slash)
- const WORKER_URL = 'https://gba.peeko171.workers.dev';
+ const WORKER_URL = 'https://gba-login.peeko171.workers.dev';
  const CLOUD_NAME = 'peeko171';
  const AUTOSAVE_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
  const PRESET_ROMS = {
@@ -5290,6 +5340,7 @@
  let autoSaveEnabled = false;
  let autoSaveSlot = null;
  let autoSavePassword = null;
+ let latestAccountSaveEntry = null;
  let autoSaveTimerId = null;
  let autoSaveInProgress = false;
 
@@ -7496,73 +7547,9 @@
 
  // Modal for Manual Save or Auto-Save Unlock
  function promptSaveDetails(slot, isUnlockOnly = false) {
- return new Promise((resolve) => {
- const backdrop = document.getElementById('pwd-modal-backdrop');
- const title = document.getElementById('pwd-modal-title');
- const slotField = document.getElementById('slot-select-field');
- const slotSelect = document.getElementById('slot-select-input');
- const pwdInput = document.getElementById('pwd-input');
- const noteField = document.getElementById('note-field');
- const noteInput = document.getElementById('note-input');
- const error = document.getElementById('pwd-error');
- const btnCancel = document.getElementById('pwd-cancel');
- const btnConfirm = document.getElementById('pwd-confirm');
-
- if (isUnlockOnly) {
- title.textContent = `Enable Auto-Save — ${getGameKey()}`;
- slotField.style.display = 'flex';
- noteField.style.display = 'none';
- btnConfirm.textContent = 'Enable';
- } else {
- title.textContent = `Save (${slot}) — ${getGameKey()}`;
- slotField.style.display = 'none';
- noteField.style.display = 'flex';
- btnConfirm.textContent = 'Save';
- }
-
- pwdInput.value = '';
- noteInput.value = '';
- error.textContent = '';
- backdrop.classList.add('open');
- setTimeout(() => pwdInput.focus(), 30);
-
- const cleanup = (result) => {
- backdrop.classList.remove('open');
- btnCancel.removeEventListener('click', onCancel);
- btnConfirm.removeEventListener('click', onConfirm);
- pwdInput.removeEventListener('keydown', onKeyDown);
- noteInput.removeEventListener('keydown', onKeyDown);
- resolve(result);
- };
-
- const onCancel = () => cleanup(null);
- const onConfirm = () => {
- if (!pwdInput.value) {
- error.textContent = 'Please enter a password.';
- pwdInput.focus();
- return;
- }
- cleanup({
- slot: isUnlockOnly ? slotSelect.value : slot,
- password: pwdInput.value,
- note: noteInput.value.trim()
- });
- };
- const onKeyDown = (e) => {
- if (e.key === 'Enter') {
- e.preventDefault();
- onConfirm();
- } else if (e.key === 'Escape') {
- e.preventDefault();
- onCancel();
- }
- };
-
- btnCancel.addEventListener('click', onCancel);
- btnConfirm.addEventListener('click', onConfirm);
- pwdInput.addEventListener('keydown', onKeyDown);
- noteInput.addEventListener('keydown', onKeyDown);
- });
+   const account = window.__gbaLogin?.account;
+   if (!account) return Promise.resolve(null);
+   return Promise.resolve({slot:account,password:'session',note:isUnlockOnly?'':(document.getElementById('note-input')?.value||'').trim()});
  }
 
  function promptRestoreConfirmation(description) {
@@ -7866,6 +7853,12 @@
  const res = await fetch(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}&t=${Date.now()}`);
  if (!res.ok) throw new Error(`Worker HTTP ${res.status}`);
  const gameRecord = await res.json();
+ const account = window.__gbaLogin?.account;
+ const latestCandidates = account ? [normalizeSlotEntry(gameRecord[account]), normalizeSlotEntry(gameRecord[account + '_auto'])].filter(Boolean) : [];
+ latestCandidates.sort((a,b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+ latestAccountSaveEntry = latestCandidates[0] || null;
+ const loadLatestButton = document.getElementById('btn-load-latest-account');
+ if (loadLatestButton) loadLatestButton.disabled = !latestAccountSaveEntry || !emulator;
 
  const peekoMeta = normalizeSlotEntry(gameRecord.peeko);
  const peekiMeta = normalizeSlotEntry(gameRecord.peeki);
@@ -7886,6 +7879,7 @@
  }
  }
 
+ window.__refreshGbaSaves = () => refreshSaveDates();
  refreshSaveDates();
  btnRefreshHistory.addEventListener('click', () => {
  setStatus('Refreshing cloud saves...');
@@ -7928,26 +7922,10 @@
  });
  }
 
- async function persistQueuedCredential(id, password) {
- queuedSavePasswords.set(id, password);
- const sent = await postToServiceWorker({ type: 'QUEUE_SET_PASSWORD', id, password });
- if (sent) storedCredentialIds.add(id);
- }
+ async function persistQueuedCredential(id, password) { queuedSavePasswords.set(id, 'session'); }
 
  async function registerQueueBackgroundSync() {
- if (!('serviceWorker' in navigator)) return false;
- try {
- const registration = await Promise.race([
- navigator.serviceWorker.ready,
- new Promise((resolve) => setTimeout(() => resolve(null), 5000))
- ]);
- if (!registration?.sync) return false;
- await registration.sync.register(QUEUE_SYNC_TAG);
- return true;
- } catch (err) {
- console.warn('Background sync registration failed:', err);
- return false;
- }
+   return false; // Uploads require the page's memory-only login session.
  }
 
  async function enqueueOfflineSave(item) {
@@ -8014,7 +7992,7 @@
  };
  });
  } catch {}
- for (const entry of legacy) await persistQueuedCredential(entry.id, entry.password);
+ // Discard legacy credentials; the queued save bytes remain and are authorized after login.
  }
 
  async function getAllQueuedSaves() {
@@ -8075,21 +8053,14 @@
  });
  }
 
- function getQueuedSavePassword(item) {
- if (queuedSavePasswords.has(item.id)) return queuedSavePasswords.get(item.id);
- if (item.auto && autoSavePassword && item.displaySlot === autoSaveSlot) return autoSavePassword;
- return null;
- }
-
- function hasQueuedCredential(item) {
- if (storedCredentialIds.has(item.id)) return true;
- if (queuedSavePasswords.has(item.id)) return true;
- if (item.auto && autoSavePassword && item.displaySlot === autoSaveSlot) return true;
- return false;
- }
+ function getQueuedSavePassword(item) { return window.__gbaLogin?.account ? 'session' : null; }
+ function hasQueuedCredential(item) { return !!window.__gbaLogin?.account; }
 
  async function renderOfflineQueueUI() {
- const items = await getAllQueuedSaves();
+ const account = window.__gbaLogin?.account;
+ const allItems = await getAllQueuedSaves();
+ const items = account ? allItems.filter(item => item.displaySlot === account || item.slot === account || item.slot === account + '_auto') : [];
+
  if (!items.length) {
  offlineQueueBar.hidden = true;
  offlineQueueList.innerHTML = '';
@@ -8176,7 +8147,10 @@
  if (manualTrigger) setStatus('Still offline — queued saves will sync automatically when reconnected.');
  return;
  }
- const items = await getAllQueuedSaves();
+ const account = window.__gbaLogin?.account;
+ const allItems = await getAllQueuedSaves();
+ const items = account ? allItems.filter(item => item.displaySlot === account || item.slot === account || item.slot === account + '_auto') : [];
+
  if (!items.length) {
  if (manualTrigger) setStatus('Offline save queue is empty.');
  return;
@@ -8195,7 +8169,7 @@
 
  // Prefer the service worker so uploads continue in the background (even if
  // this tab closes); fall back to the in-page loop when no worker is active.
- const delegated = await postToServiceWorker({ type: 'QUEUE_SYNC_NOW' });
+ const delegated = false; // Service workers cannot upload with a memory-only login token.
  if (delegated) {
  setCloudSyncState('syncing', `Syncing (${items.length})`);
  return;
@@ -8268,6 +8242,8 @@
  renderOfflineQueueUI();
  }
  }
+
+ window.__flushGbaQueue = () => flushOfflineSaveQueue(false);
 
  function applyQueuedSyncResults(summary) {
  queueSyncInProgress = false;
@@ -8388,6 +8364,9 @@
  throw new Error(data.error || `HTTP ${res.status}`);
  }
 
+ latestAccountSaveEntry = data.entry;
+ const loadLatestButton = document.getElementById('btn-load-latest-account');
+ if (loadLatestButton) loadLatestButton.disabled = !emulator;
  autosaveLastTime.textContent = ` • Last: ${formatDate(data.entry.updatedAt)}`;
  renderBackupHistory(data.gameRecord);
  setCloudSyncState('saved', 'Synced');
@@ -8434,8 +8413,8 @@
  const details = await promptSaveDetails(null, true);
  if (!details) return;
 
- autoSaveSlot = details.slot;
- autoSavePassword = details.password;
+ autoSaveSlot = window.__gbaLogin?.account || details.slot;
+ autoSavePassword = 'session';
  startAutoSaveLoop();
  setStatus(`Auto-save enabled for ${autoSaveSlot} — running initial backup...`);
  runAutoSave();
@@ -8444,6 +8423,7 @@
  // Manual Cloud Save via Cloudflare Worker Proxy (with Offline IndexedDB Queue fallback)
  async function cloudSave(slot) {
  if (!emulator) return;
+ slot = window.__gbaLogin?.account || slot;
  const saveDetails = await promptSaveDetails(slot, false);
  if (!saveDetails) {
  setStatus(`Cloud save (${slot}) cancelled.`);
@@ -8482,7 +8462,10 @@
  throw new Error(data.error || `Save failed (HTTP ${res.status})`);
  }
 
- // Remember valid credentials in memory so Auto-Save can be toggled on with 1 click
+ // The account is supplied by the login gateway; no password is stored here.
+ latestAccountSaveEntry = data.entry;
+ const loadLatestButton = document.getElementById('btn-load-latest-account');
+ if (loadLatestButton) loadLatestButton.disabled = !emulator;
  autoSaveSlot = slot;
  autoSavePassword = password;
 
@@ -8549,6 +8532,8 @@
  setStatus(`Cloud load failed: ${err.message}`);
  }
  }
+
+ document.getElementById('btn-load-latest-account')?.addEventListener('click', () => { if (latestAccountSaveEntry) loadFromCloudUrl(latestAccountSaveEntry); });
 
  // --- Portable save archives (.zip) ---
  // A tiny ZIP reader/writer keeps archives self-contained: no CDN library and
@@ -8940,77 +8925,16 @@
  }
 
  function promptArchiveImport(gameKey, groups, archiveGameKey) {
- return new Promise((resolve) => {
- const backdrop = document.getElementById('archive-import-modal-backdrop');
- const description = document.getElementById('archive-import-description');
- const peekoInput = document.getElementById('archive-import-peeko-password');
- const peekiInput = document.getElementById('archive-import-peeki-password');
- const error = document.getElementById('archive-import-error');
- const cancelButton = document.getElementById('archive-import-cancel');
- const confirmButton = document.getElementById('archive-import-confirm');
- const inputs = { peeko: peekoInput, peeki: peekiInput };
- const required = new Set(groups.map((group) => group.slot));
- const countFor = (slot) => groups.find((group) => group.slot === slot)?.count || 0;
- const total = groups.reduce((sum, group) => sum + group.count, 0);
- const mismatch = archiveGameKey && archiveGameKey !== gameKey
- ? ` This archive was exported from "${archiveGameKey}", but you are playing "${gameKey}".`
- : '';
-
- description.textContent =
- `${navigator.onLine ? 'Upload' : 'Queue'} ${total} archived save state${total === 1 ? '' : 's'} ` +
- `for ${gameKey} — peeko: ${countFor('peeko')}, peeki: ${countFor('peeki')}. ` +
- `Slots and notes are kept; the cloud assigns new timestamps. ` +
- `Enter the password for each slot that has saves. Importing again creates new history entries.${mismatch}`;
- confirmButton.textContent = navigator.onLine ? 'Upload Saves' : 'Queue Saves';
- peekoInput.value = '';
- peekiInput.value = '';
- error.textContent = '';
- backdrop.classList.add('open');
- setTimeout(() => (required.has('peeko') ? peekoInput : peekiInput).focus(), 30);
-
- const cleanup = (result) => {
- backdrop.classList.remove('open');
- cancelButton.removeEventListener('click', onCancel);
- confirmButton.removeEventListener('click', onConfirm);
- for (const input of [peekoInput, peekiInput]) input.removeEventListener('keydown', onKeyDown);
- resolve(result);
- };
- const onCancel = () => cleanup(null);
- const onConfirm = () => {
- const passwords = {};
- for (const slot of ['peeko', 'peeki']) {
- const value = inputs[slot].value;
- if (required.has(slot) && !value) {
- error.textContent = `Please enter the ${slot} password.`;
- inputs[slot].focus();
- return;
- }
- passwords[slot] = value;
- }
- cleanup(passwords);
- };
- const onKeyDown = (event) => {
- if (event.key === 'Enter') {
- event.preventDefault();
- onConfirm();
- } else if (event.key === 'Escape') {
- event.preventDefault();
- onCancel();
- }
- };
-
- cancelButton.addEventListener('click', onCancel);
- confirmButton.addEventListener('click', onConfirm);
- peekoInput.addEventListener('keydown', onKeyDown);
- peekiInput.addEventListener('keydown', onKeyDown);
- });
+   return Promise.resolve(window.__gbaLogin?.account ? {peeko:'session',peeki:'session'} : null);
  }
 
  async function importSaveArchive(file) {
  try {
  setStatus(`Reading archive ${file.name}...`);
  const files = await readSaveArchiveZip(file);
- const groups = collectImportGroups(files);
+ const activeAccount = window.__gbaLogin?.account;
+ const groups = collectImportGroups(files).filter(group => group.slot === activeAccount);
+ if (!groups.length) throw new Error('Archive contains no saves for the signed-in account.');
  const total = groups.reduce((sum, group) => sum + group.entries.length, 0);
  if (!total) throw new Error('Archive contains no save states.');
  if (total > 500) throw new Error('Archive contains too many save states.');
@@ -9034,12 +8958,12 @@
  for (const entry of importEntries) {
  const password = passwords[entry.displaySlot];
  if (!password) continue;
- const slot = typeof entry.slot === 'string' && entry.slot ? entry.slot : entry.displaySlot;
+ const slot = window.__gbaLogin?.account || entry.displaySlot;
  const note = typeof entry.note === 'string' ? entry.note : '';
  const fileName = `${gameKey}_${slot}_${Date.now()}.state`;
  const stateBlob = new Blob([entry.data], { type: 'application/octet-stream' });
  // The folder is authoritative for the display slot, even for legacy entries.
- const displaySlot = entry.displaySlot;
+ const displaySlot = window.__gbaLogin?.account || entry.displaySlot;
 
  if (!online) {
  await enqueueOfflineSave({
@@ -9095,8 +9019,8 @@
  event.target.value = '';
  });
 
- btnSavePeeko.addEventListener('click', () => cloudSave('peeko'));
- btnSavePeeki.addEventListener('click', () => cloudSave('peeki'));
+ btnSavePeeko.addEventListener('click', () => cloudSave(window.__gbaLogin?.account || 'peeko'));
+ btnSavePeeki.addEventListener('click', () => cloudSave(window.__gbaLogin?.account || 'peeki'));
 
  // Manual Cloudinary Public ID / URL Loader
  btnLoadManual.addEventListener('click', async () => {
@@ -10789,7 +10713,7 @@
  const aiAllWikiToggle = document.getElementById('ai-allwiki-toggle');
  const aiSpoilersBtn = document.getElementById('ai-spoilers-btn');
  // Fixed HTTPS endpoint: never send the password to an arbitrary URL or redirect.
- const AI_WORKER_URL = 'https://gba-ai.peeko171.workers.dev/api/chat';
+ const AI_WORKER_URL = 'https://gba-login.peeko171.workers.dev/api/chat';
  let aiPassword = null;
  let aiAuthController = null;
  const AI_SPOILERS_STORAGE_KEY = 'gba-ai-spoilers-off';
@@ -10824,81 +10748,22 @@
  aiUnlockStatus.className = `rtc-chat-status ${kind}`;
  }
 
- function aiLock(message = 'Unlock AI for this page only.', kind = '') {
- // Clear both credentials and in-flight work, including a BFCache snapshot.
- aiPassword = null;
- const auth = aiAuthController;
- aiAuthController = null;
- auth?.abort();
- const chat = aiController;
- aiController = null;
- chat?.abort();
- aiStopTyping();
- aiTypeShown = '';
- aiTypeTarget = '';
- aiHistory = [];
- aiMessagesEl.innerHTML = AI_EMPTY_HTML;
- aiInput.value = '';
- aiPasswordInput.value = '';
- aiPasswordInput.disabled = false;
- aiUnlockBtn.disabled = false;
- aiSetBusy(false);
- aiSetStatus('Unlocked for this page.');
- aiChatEl.hidden = true;
- aiUnlockEl.hidden = false;
- aiSetUnlockStatus(message, kind);
+ function aiLock() {
+   aiPassword = null;
+   const auth = aiAuthController; aiAuthController = null; auth?.abort();
+   const active = aiController; aiController = null; active?.abort();
+   aiStopTyping(); aiTypeShown = ''; aiTypeTarget = ''; aiHistory = [];
+   aiMessagesEl.innerHTML = AI_EMPTY_HTML; aiInput.value = '';
+   aiChatEl.hidden = true; aiUnlockEl.hidden = true; aiSetBusy(false);
  }
-
- aiUnlockForm.addEventListener('submit', async (event) => {
- event.preventDefault();
- if (aiAuthController || aiPassword !== null || !aiPasswordInput.value) return;
- const candidate = aiPasswordInput.value;
- aiPasswordInput.value = '';
- const controller = new AbortController();
- aiAuthController = controller;
- aiPasswordInput.disabled = true;
- aiUnlockBtn.disabled = true;
- aiSetUnlockStatus('Checking password…');
- try {
- const response = await fetch(AI_WORKER_URL, {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ action: 'unlock', password: candidate }),
- cache: 'no-store',
- redirect: 'error',
- signal: controller.signal
+ window.addEventListener('pagehide', aiLock);
+ window.addEventListener('pageshow', event => { if (event.persisted) aiLock(); });
+ window.addEventListener('popstate', aiLock);
+ window.addEventListener('gba-login-success', () => {
+   aiPassword = 'session'; aiUnlockEl.hidden = true; aiChatEl.hidden = false;
+   aiSetBusy(false); aiSetStatus('Signed in.'); aiInput.focus();
  });
- const data = await response.json().catch(() => ({}));
- if (aiAuthController !== controller) return;
- if (!response.ok || data.unlocked !== true) {
- throw new Error(data.error || 'Could not unlock AI.');
- }
- aiPassword = candidate;
- aiUnlockEl.hidden = true;
- aiChatEl.hidden = false;
- aiSetBusy(false);
- aiSetStatus('Unlocked for this page.');
- aiInput.focus();
- } catch (error) {
- if (aiAuthController !== controller) return;
- aiSetUnlockStatus(error.message || 'Could not unlock AI.', 'bad');
- } finally {
- if (aiAuthController === controller) {
- aiAuthController = null;
- aiPasswordInput.disabled = false;
- aiUnlockBtn.disabled = false;
- if (aiPassword === null) aiPasswordInput.focus();
- }
- }
- });
-
- // Normal navigation creates a fresh JS context. BFCache restores the existing
- // one, so clear credentials on pagehide AND again when restoring from cache.
- window.addEventListener('pagehide', () => aiLock());
- window.addEventListener('pageshow', (event) => {
- if (event.persisted) aiLock();
- });
- window.addEventListener('popstate', () => aiLock());
+ window.addEventListener('gba-login-expired', aiLock);
  aiLock();
 
  function aiSetStatus(text, kind = '') {
@@ -11695,7 +11560,6 @@
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
- password: aiPassword,
  messages: wire,
  context: aiBuildContext(),
  allWiki: aiAllWikiToggle.checked,
@@ -12006,5 +11870,8 @@
  // ---------------------------------------------------------------------------
 
 </script>
+
+</div>
+<button id="gba-login-logout" type="button" hidden>Log out</button>
 </body>
 </html>

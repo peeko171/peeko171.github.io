@@ -1,12 +1,12 @@
 // Bump a name to invalidate that cache: the activate handler deletes every
 // older gbaemu-* cache, so stale app files, ROMs, and cloud saves are discarded
 // on update. The save cache is versioned separately so it survives app refreshes.
-const CACHE_NAME = 'gbaemu-v18';
+const CACHE_NAME = 'gbaemu-v19-login';
 const ROM_CACHE_NAME = 'gbaemu-roms-v3';
-const SAVE_CACHE_NAME = 'gbaemu-saves-v2';
+const SAVE_CACHE_NAME = 'gbaemu-saves-v3';
 
 // Offline save queue + background upload
-const SAVE_WORKER_URL = 'https://gba.peeko171.workers.dev';
+const SAVE_WORKER_URL = 'https://gba-login.peeko171.workers.dev';
 const QUEUE_DB_NAME = 'gbaemu-offline-save-queue';
 const QUEUE_STORE_NAME = 'pending_saves';
 const CRED_DB_NAME = 'gbaemu-offline-save-creds';
@@ -509,11 +509,7 @@ async function runQueueSync() {
   }
 }
 
-self.addEventListener('sync', (event) => {
-  if (event.tag === QUEUE_SYNC_TAG) {
-    event.waitUntil(syncOfflineQueue());
-  }
-});
+// Background save uploads are disabled; they cannot use the memory-only login token.
 
 self.addEventListener('install', (event) => {
   event.waitUntil(cacheAllAppShell());
@@ -536,6 +532,8 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key))
         )
       )
+      .then(() => caches.delete(SAVE_CACHE_NAME))
+      .then(() => new Promise(resolve => { try { const req = indexedDB.deleteDatabase(CRED_DB_NAME); req.onsuccess = req.onerror = req.onblocked = () => resolve(); } catch { resolve(); } }))
       .then(() => self.clients.claim())
   );
 });
@@ -609,6 +607,8 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  // Ignore legacy credential and background-upload commands.
+  if (String(data.type || '').startsWith('QUEUE_')) return;
   const queueId = data.id == null ? null : Number(data.id);
   if (data.type === 'QUEUE_SET_PASSWORD' && Number.isFinite(queueId) && typeof data.password === 'string') {
     event.waitUntil(
@@ -650,9 +650,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  const isSaveRequest =
-    url.origin === new URL(SAVE_WORKER_URL).origin &&
-    (url.pathname === '/saves' || url.pathname.startsWith('/file/'));
+  const isSaveRequest = false; // Account-scoped save data must not enter a shared service-worker cache.
   const isAllowedOrigin =
     url.origin === self.location.origin ||
     url.origin === 'https://cdn.jsdelivr.net' ||
