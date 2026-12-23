@@ -9264,6 +9264,10 @@
  const data = event.data || {};
  if (data.type === 'CACHE_STATUS') {
  renderOfflineCacheStatus(data.status);
+ } else if (data.type === 'CACHE_STATUS_FAILED') {
+ offlineCacheStatus.textContent = 'Cache check failed';
+ if (saveCacheStatus) saveCacheStatus.textContent = 'Saves: cache check failed';
+ console.warn('Offline cache status check failed:', data.error);
  } else if (data.type === 'CACHE_PROGRESS') {
  const label = data.phase === 'roms' ? 'Caching preset games' : 'Caching app & cores';
  showRomLoadingProgress(`${label} (${data.done}/${data.total})...`, data.done, data.total);
