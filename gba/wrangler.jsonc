@@ -1,0 +1,32 @@
+{
+  "name": "gba",
+  "main": "src/index.js",
+  "workers_dev": true,
+  "preview_urls": true,
+  "compatibility_date": "2024-11-01",
+  "observability": {
+    "enabled": false,
+    "head_sampling_rate": 1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false,
+      "persist": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://peeko171.github.io"
+  },
+  "d1_databases": [
+    {
+      "binding": "gba",
+      "database_id": "cc0267b8-a9a2-455a-8c51-6d2d8a11ad5c"
+    }
+  ]
+}

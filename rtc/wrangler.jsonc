@@ -1,0 +1,19 @@
+{
+  "name": "rtc",
+  "main": "src/worker.js",
+  "workers_dev": true,
+  "preview_urls": true,
+  "compatibility_date": "2026-12-10",
+  "vars": {
+    "EXPRESSTURN_URLS": "turn:free.expressturn.com:3478?transport=udp,turn:free.expressturn.com:3478?transport=tcp (or turn:free.expressturn.com:3478",
+    "TURNIX_REGION": "eu-central"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "Room"
+      }
+    ]
+  }
+}
