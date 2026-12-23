@@ -1,6 +1,6 @@
 # GBA login gateway rebuild
 
-1. Deploy the existing `gba` Worker with its D1 binding and secrets `PWD_PEEKO`, `PWD_PEEKI`, and `MASTER_PWD`. Disable its public `workers.dev` URL and remove public routes/domains; the gateway uses a private service binding.
+1. The package includes `gba/src/index.js` and a private `gba/wrangler.jsonc`. Deploy that Worker with its D1 binding and secrets `PWD_PEEKO`, `PWD_PEEKI`, and `MASTER_PWD`. Disable its public `workers.dev` URL and remove public routes/domains; the gateway uses a private service binding.
 2. Deploy `gba-ai` privately (`workers_dev:false`, `preview_urls:false`). Do not set `AI_PWD`. Keep `AI_GATEWAY_API_KEY` there if needed.
 3. Deploy `gba-login` from this folder. Add secrets `PWD_PEEKO`, `PWD_PEEKI` (same values as the gba Worker), and `SESSION_SECRET` (random, at least 32 characters).
 4. The login config binds `GBA` to Worker `gba` and `GBA_AI` to Worker `gba-ai`. Adjust service names if yours differ.

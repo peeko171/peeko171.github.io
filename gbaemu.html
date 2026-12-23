@@ -6548,6 +6548,8 @@
  });
 
  function setControlsEnabled(enabled) {
+ const latestButton = document.getElementById('btn-load-latest-account');
+ if (latestButton) latestButton.disabled = !enabled || !latestAccountSaveEntry;
  btnSavePeeko.disabled = !enabled;
  btnSavePeeki.disabled = !enabled;
  btnToggleAutosave.disabled = !enabled;
