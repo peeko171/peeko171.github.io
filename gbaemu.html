@@ -3655,9 +3655,11 @@
  const WORKER_URL = 'https://gba-login.peeko171.workers.dev';
  const CLOUD_NAME = 'peeko171';
  const AUTOSAVE_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+ // These ROMs live beside /gbaemu.html at the site root. Use origin-root
+ // URLs so routes such as /gbaemu or /gbaemu?game=... cannot change the path.
  const PRESET_ROMS = {
- pokemon: new URL('./pokemon.gba', window.location.href).href,
- minishcap: new URL('./minishcap.gba', window.location.href).href
+ pokemon: new URL('/pokemon.gba', window.location.origin).href,
+ minishcap: new URL('/minishcap.gba', window.location.origin).href
  };
  const RTC_WORKER_URL = 'https://rtc.peeko171.workers.dev';
  const RTC_CODE_PATTERN = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
