@@ -11133,7 +11133,8 @@
  }
 
  function aiSetBubble(bubble, text) {
- bubble.innerHTML = aiRenderMarkdown(text);
+ const target = bubble?._aiAnswerContent || bubble;
+ target.innerHTML = aiRenderMarkdown(text);
  aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
  }
 
@@ -11176,6 +11177,10 @@
  log.setAttribute('aria-live', 'polite');
  details.append(summary, log);
  bubble.appendChild(details);
+ const answerContent = document.createElement('div');
+ answerContent.className = 'ai-answer-content';
+ bubble.appendChild(answerContent);
+ bubble._aiAnswerContent = answerContent;
  bubble._aiThoughtDetails = details;
  bubble._aiThoughtSummary = summary;
  bubble._aiThoughtLog = log;
