@@ -11311,6 +11311,10 @@
  let event;
  try { event = JSON.parse(data); } catch { continue; }
  if (event.error) throw new Error(event.error);
+ if (typeof event.progress === 'string') {
+ aiAddThoughtStep(bubble, event.progress);
+ continue;
+ }
  if (Array.isArray(event.wiki)) {
  const label = event.wikiName || (event.source === 'web' ? 'web search' : 'Unbound Wiki');
  const checked = event.wiki.length
@@ -11357,8 +11361,8 @@
  aiSetBubble(bubble, 'No answer came back. Try again with a shorter question.');
  aiHistory.pop();
  } else aiHistory.push({ role: 'assistant', content: full });
- aiFinishThought(bubble);
- aiAddThoughtStep(bubble, 'Finished composing the response.');
+ aiFinishThought(bubble, 'Reasoning summary');
+ aiAddThoughtStep(bubble, 'I’ve gathered the relevant references, checked the information needed for your question, and prepared the answer.');
  aiSetStatus('Done.');
  } catch (error) {
  if (aiController !== controller) return;
