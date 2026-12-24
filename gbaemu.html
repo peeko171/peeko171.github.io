@@ -2787,17 +2787,16 @@
 #gba-login-card{width:min(100%,390px);background:#1f2937;border:1px solid #374151;border-radius:16px;padding:26px;box-shadow:0 20px 70px #0008}
 #gba-login-card h1{font-size:1.45rem;margin:0 0 8px}#gba-login-card p{color:#cbd5e1;margin:0 0 18px}
 #gba-login-card label{display:block;margin:12px 0 6px}#gba-login-card select,#gba-login-card input{box-sizing:border-box;width:100%;padding:12px;border:1px solid #4b5563;border-radius:9px;background:#111827;color:#fff;font:inherit}
-#gba-login-submit,#gba-login-logout,#gba-login-revalidate{padding:12px;border:0;border-radius:9px;background:#7c3aed;color:white;font-weight:700;margin-top:16px;cursor:pointer}
+#gba-login-submit,#gba-login-logout{padding:12px;border:0;border-radius:9px;background:#7c3aed;color:white;font-weight:700;margin-top:16px;cursor:pointer}
 #gba-login-submit{width:100%}#gba-login-error{min-height:1.3em;color:#fca5a5;margin-top:10px;font-size:.9rem}
 #gba-login-logout{position:fixed;z-index:2147482000;right:12px;top:12px;width:auto;padding:8px 12px;margin:0}
-#gba-login-revalidate{position:fixed;z-index:2147482000;right:88px;top:12px;width:auto;padding:8px 12px;margin:0;background:#2563eb}
 </style>
 <div id="gba-login-screen" role="dialog" aria-modal="true" aria-labelledby="gba-login-title">
 <form id="gba-login-card"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
 <label for="gba-login-account">Account</label><select id="gba-login-account"><option value="peeko">peeko</option><option value="peeki">peeki</option></select>
 <label for="gba-login-password">Password</label><input id="gba-login-password" type="password" autocomplete="current-password" required />
 <button id="gba-login-submit" type="submit">Log in online</button><button id="gba-login-offline" type="button" style="width:100%;padding:11px;border:1px solid #6b7280;border-radius:9px;background:#374151;color:#fff;font-weight:700;margin-top:9px;cursor:pointer">Log in offline</button><div id="gba-login-error" role="alert"></div></form></div>
-<button id="gba-login-logout" type="button" hidden>Log out</button><button id="gba-login-revalidate" type="button" hidden title="Renew offline access for 24 hours">Revalidate</button>
+<button id="gba-login-logout" type="button" hidden>Log out</button>
 <div id="gba-app-root" hidden inert>
 
  <h1>Web GB / GBC / GBA Emulator</h1>
@@ -3418,9 +3417,14 @@
  </div>
  <div class="tool-pane" id="settings-pane-saves" role="tabpanel" aria-labelledby="settings-tab-btn-saves">
  <div class="tool-section">
- <h3>Offline &amp; app</h3>
+ <h3>Offline access</h3>
+ <div class="tool-row" id="settings-offline-login-row"><span>Offline login is disabled after an online login.</span><button id="settings-enable-offline-login" class="secondary" type="button">Enable Offline Login</button><span id="settings-offline-login-status" class="tool-hint" aria-live="polite"></span></div>
+ <p class="tool-hint">Online login is preferred whenever the login server is reachable. Enabling offline login stores a password verifier on this device; it is not your server token.</p>
  <div class="tool-row" id="settings-cache-row"></div>
  <div class="tool-row" id="settings-saves-cache-row"></div>
+ </div>
+ <div class="tool-section">
+ <h3>App</h3>
  <div class="tool-row" id="settings-install-row"></div>
  </div>
  <div class="tool-section">
@@ -3605,12 +3609,12 @@
  const app=document.getElementById('gba-app-root'),screen=document.getElementById('gba-login-screen');
  const form=document.getElementById('gba-login-card'),accountInput=document.getElementById('gba-login-account');
  const passwordInput=document.getElementById('gba-login-password'),error=document.getElementById('gba-login-error');
- const logout=document.getElementById('gba-login-logout'),offlineButton=document.getElementById('gba-login-offline'),revalidateButton=document.getElementById('gba-login-revalidate');let token=null,account=null,offlineSession=false,offlineExpiryTimer=null;
+ const logout=document.getElementById('gba-login-logout'),offlineButton=document.getElementById('gba-login-offline');let token=null,account=null,offlineSession=false,offlineExpiryTimer=null;
  const nativeFetch=window.fetch.bind(window);
  const OFFLINE_CREDENTIAL_PREFIX='gba-offline-login-v1:',OFFLINE_REVALIDATE_MS=24*60*60*1000;
  const encoder=new TextEncoder();
  window.__gbaLogin={get account(){return account;},get token(){return token;},get offline(){return offlineSession;},gateway:GATEWAY};
- function lock(){if(offlineExpiryTimer)clearTimeout(offlineExpiryTimer);offlineExpiryTimer=null;token=null;account=null;offlineSession=false;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;revalidateButton.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
+ function lock(){if(offlineExpiryTimer)clearTimeout(offlineExpiryTimer);offlineExpiryTimer=null;token=null;account=null;offlineSession=false;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
  window.fetch=(input,init={})=>{
   const url=typeof input==='string'?input:input?.url;
   if(typeof url==='string'&&url.startsWith(GATEWAY)&&!url.startsWith(GATEWAY+'/login')){
@@ -3649,7 +3653,7 @@
   if(remaining<=0){error.textContent='Offline access expired. Please log in again.';lock();return;}
   offlineExpiryTimer=setTimeout(()=>{error.textContent='Offline access expired. Please log in again.';lock();},remaining);
  }
- function unlock(data,{offline=false}={}){token=offline?null:data.token;account=data.account;offlineSession=offline;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;revalidateButton.hidden=false;
+ function unlock(data,{offline=false}={}){token=offline?null:data.token;account=data.account;offlineSession=offline;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;
   if(offline)scheduleOfflineExpiry();
     const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
   window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account,offline}}));
@@ -3657,24 +3661,29 @@
  }
  form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const b=document.getElementById('gba-login-submit');b.disabled=true;b.textContent='Signing in…';
   try{const password=passwordInput.value;const res=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:accountInput.value,password})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Login failed.');
-   try{await saveOfflineCredential(data.account,password);}catch(storageError){console.warn('Could not set up offline login:',storageError);}
+   localStorage.removeItem(OFFLINE_CREDENTIAL_PREFIX+data.account);
    unlock(data);passwordInput.value='';
   }
   catch(e){error.textContent=e.message||'Login failed.';}finally{b.disabled=false;b.textContent='Log in online';}
  });
- offlineButton.addEventListener('click',async()=>{error.textContent='';offlineButton.disabled=true;offlineButton.textContent='Checking…';
-  try{await verifyOfflineCredential(accountInput.value,passwordInput.value);unlock({account:accountInput.value},{offline:true});passwordInput.value='';}
-  catch(e){error.textContent=e.message||'Offline login failed.';}finally{offlineButton.disabled=false;offlineButton.textContent='Log in offline';}
- });
- revalidateButton.addEventListener('click',()=>{
-  if(!account)return;
-  try{const key=OFFLINE_CREDENTIAL_PREFIX+account,raw=localStorage.getItem(key);if(!raw)throw new Error('Offline login is not configured. Log in online first.');
-   const record=JSON.parse(raw);record.lastRevalidatedAt=Date.now();localStorage.setItem(key,JSON.stringify(record));
-   if(offlineSession)scheduleOfflineExpiry();
-   revalidateButton.textContent='Revalidated ✓';setTimeout(()=>{revalidateButton.textContent='Revalidate';},1800);
-  }catch(e){error.textContent=e.message||'Could not revalidate offline access.';}
+ offlineButton.addEventListener('click',async()=>{error.textContent='';offlineButton.disabled=true;offlineButton.textContent='Checking server…';
+  const user=accountInput.value,password=passwordInput.value;
+  try{
+   let response;
+   try{response=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:user,password}),cache:'no-store'});}catch(networkError){response=null;}
+   if(response){const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Online login failed.');localStorage.removeItem(OFFLINE_CREDENTIAL_PREFIX+data.account);unlock(data);passwordInput.value='';return;}
+   offlineButton.textContent='Checking offline access…';await verifyOfflineCredential(user,password);unlock({account:user},{offline:true});passwordInput.value='';
+  }catch(e){error.textContent=e.message||'Login failed.';}finally{offlineButton.disabled=false;offlineButton.textContent='Log in offline (server first)';}
  });
  document.addEventListener('visibilitychange',()=>{if(offlineSession&&!document.hidden)scheduleOfflineExpiry();});
+ document.getElementById('settings-enable-offline-login')?.addEventListener('click',async()=>{
+  const status=document.getElementById('settings-offline-login-status');
+  if(!account||offlineSession){if(status)status.textContent='Log in online first to enable offline access.';return;}
+  const password=prompt('Enter your account password to enable offline login on this device:');
+  if(password===null)return;
+  try{await saveOfflineCredential(account,password);if(status)status.textContent='Offline login enabled on this device for 24 hours.';}
+  catch(e){if(status)status.textContent=e.message||'Could not enable offline login.';}
+ });
  logout.addEventListener('click',()=>{lock();location.reload();});
  window.addEventListener('pagehide',lock);window.addEventListener('pageshow',e=>{if(e.persisted)lock();});window.addEventListener('popstate',lock);
  lock();
@@ -10351,8 +10360,8 @@
  moveToSettings('btn-compact-mode', 'settings-compact-row', 'Compact layout');
  moveToSettings('btn-controller', 'settings-controller-row', 'Gamepads', ['controller-status', 'controller-battery']);
  moveToSettings('btn-keyboard-map', 'settings-keyboard-row', 'Keyboard bindings');
- moveToSettings('btn-cache-offline', 'settings-cache-row', 'Cache for offline play', ['offline-cache-status']);
- moveToSettings('btn-cache-saves', 'settings-saves-cache-row', 'Cache all saves for offline play', ['save-cache-status']);
+ moveToSettings('btn-cache-offline', 'settings-cache-row', 'Cache app, cores & games', ['offline-cache-status']);
+ moveToSettings('btn-cache-saves', 'settings-saves-cache-row', 'Cache all saves', ['save-cache-status']);
  moveToSettings('btn-install-app', 'settings-install-row', 'Install as an app');
  moveToSettings('btn-rtc-time', 'settings-rtc-row', 'Cartridge real-time clock');
  moveToSettings('btn-diagnostics', 'settings-diagnostics-row', 'Diagnostics & network tests');
