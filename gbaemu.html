@@ -2765,7 +2765,7 @@
   .ai-chat-status.thinking { color: #c4b5fd; font-weight: 600; }
 
   .ai-thinking { display: block; width: 100%; color: var(--text-muted); font-size: 0.8rem; }
-  .ai-thinking summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; color: #c4b5fd; font-weight: 700; cursor: pointer; list-style: none; user-select: none; }
+  .ai-thinking summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; color: #c4b5fd; font-weight: 700; cursor: pointer; list-style: none; user-select: none; white-space: pre; }
   .ai-thinking summary::-webkit-details-marker { display: none; }
   .ai-thinking summary::after { content: "▾"; color: var(--text-muted); font-size: 0.75rem; transition: transform 160ms ease; }
   .ai-thinking[open] summary::after { transform: rotate(180deg); }
@@ -11147,7 +11147,7 @@
  const summary = document.createElement('summary');
  const thinkingLabel = document.createTextNode('Computing.');
  summary.append(thinkingLabel);
- const thinkingFrames = ['Computing.', 'Computing..', 'Computing...', 'Computing ..', 'Computing  .', 'Computing   '];
+ const thinkingFrames = ['Computing.  ', 'Computing.. ', 'Computing...', 'Computing ..', 'Computing  .', 'Computing   '];
  let thinkingFrame = 0;
  const thinkingTimer = setInterval(() => {
    if (!details.isConnected || details.classList.contains('done')) {
