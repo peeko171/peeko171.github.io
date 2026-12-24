@@ -11688,7 +11688,25 @@
    return;
  }
  if (response.status === 503) {
-   aiSetStatus('AI service is temporarily unavailable. Please try again shortly.', 'bad');
+   let detail = '';
+   try {
+     const body = await response.text();
+     if (body) {
+       try {
+         const data = JSON.parse(body);
+         detail = data.error?.message || data.error || data.message || '';
+         if (typeof detail !== 'string') detail = JSON.stringify(detail);
+       } catch {
+         detail = body;
+       }
+     }
+   } catch {}
+   const message = detail
+     ? `AI service returned 503: ${detail}`
+     : 'AI service returned 503 (temporarily unavailable). Please try again shortly.';
+   aiSetStatus(message, 'bad');
+   aiSetBubble(bubble, `Error: ${message}`);
+   aiHistory.pop();
    aiSetBusy(false);
    return;
  }
