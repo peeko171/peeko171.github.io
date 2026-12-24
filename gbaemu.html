@@ -3629,10 +3629,17 @@
   const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,256);
   return new Uint8Array(bits);
  }
+ function makeOfflineCredentialId(user){
+  const username=String(user).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12)||'USER';
+  const random=crypto.getRandomValues(new Uint8Array(8));
+  const suffix=Array.from(random,b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+  return 'OFFL-'+username+'-'+suffix.slice(0,4)+'-'+suffix.slice(4,8)+'-'+suffix.slice(8,12)+'-'+suffix.slice(12,16);
+ }
  async function saveOfflineCredential(user,password){
   if(!crypto?.subtle)throw new Error('Offline login requires a secure browser context (HTTPS).');
-  const salt=crypto.getRandomValues(new Uint8Array(16)),verifier=await makePasswordVerifier(password,salt);
-  localStorage.setItem(OFFLINE_CREDENTIAL_PREFIX+user,JSON.stringify({salt:toBase64(salt),verifier:toBase64(verifier),createdAt:Date.now(),lastRevalidatedAt:Date.now(),version:1}));
+  const salt=crypto.getRandomValues(new Uint8Array(16)),verifier=await makePasswordVerifier(password,salt),credentialId=makeOfflineCredentialId(user);
+  localStorage.setItem(OFFLINE_CREDENTIAL_PREFIX+user,JSON.stringify({credentialId,salt:toBase64(salt),verifier:toBase64(verifier),createdAt:Date.now(),lastRevalidatedAt:Date.now(),version:1}));
+  return credentialId;
  }
  async function verifyOfflineCredential(user,password){
   if(!crypto?.subtle)throw new Error('Offline login requires HTTPS.');
@@ -3681,7 +3688,7 @@
   if(!account||offlineSession){if(status)status.textContent='Log in online first to enable offline access.';return;}
   const password=prompt('Enter your account password to enable offline login on this device:');
   if(password===null)return;
-  try{await saveOfflineCredential(account,password);if(status)status.textContent='Offline login enabled on this device for 24 hours.';}
+  try{const credentialId=await saveOfflineCredential(account,password);if(status)status.textContent='Offline login enabled for 24 hours. Device ID: '+credentialId;}
   catch(e){if(status)status.textContent=e.message||'Could not enable offline login.';}
  });
  logout.addEventListener('click',()=>{lock();location.reload();});
