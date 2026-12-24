@@ -3093,7 +3093,7 @@
  <span class="tool-hint">Worker: <code>gba-ai.peeko171.workers.dev</code></span>
  <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
- <p class="tool-hint">Answers are spoiler-free and hint-first by default. The assistant only gives future-game spoilers when you explicitly ask for them. The model uses <strong>tools</strong>: it calls them instead of narrating a search. Reference tools run in the <strong>Worker</strong>: Pokémon Unbound searches only <a href="https://unboundwiki.com/" target="_blank" rel="noopener noreferrer">unboundwiki.com</a>; when the game key is <code>minishcap_RUST</code> (The Minish Cap) it may use <a href="https://zeldawiki.wiki/" target="_blank" rel="noopener noreferrer">zeldawiki.wiki</a>, <a href="https://www.zeldadungeon.net/" target="_blank" rel="noopener noreferrer">zeldadungeon.net</a> walkthrough guides, or a web search, and can fetch a specific result page with <code>fetch_page</code>. Pages are passed through as the APIs return them (no HTML stripping). Emulator tools run <strong>here in the page</strong> against the live Rust GBA core: <code>search_memory</code>, <code>search_save</code>, <code>get_cpu_state</code>, <code>read_vram</code>, <code>read_palette</code> and <code>read_oam</code> (RAM/save/VRAM/palette/sprite inspection only — the model cannot press buttons or change the game). A keyword dictionary is kept as a fallback when the model skips searching. Requests go to <code>gba-ai.peeko171.workers.dev</code> using OpenRouter's free <code>nvidia/nemotron-3.5-super-vl:free</code> model only. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
+ <p class="tool-hint">Answers are spoiler-free and hint-first by default. The assistant uses reference tools in the Worker: Pokémon Unbound searches the Unbound Wiki; The Minish Cap can use Zelda Wiki, Zelda Dungeon walkthrough guides, and web search. A keyword lookup is also available as a fallback. Requests go to <code>gba-ai.peeko171.workers.dev</code> using OpenRouter's free <code>nvidia/nemotron-3.5-super-vl:free</code> model. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
@@ -11220,378 +11220,12 @@
  return context;
  }
 
- // Lossless compact RAM snapshot: each non-zero 256-byte block is stored as
- // hex at its exact offset; blocks omitted from the file are all zero bytes.
- // This captures every byte without wasting space on zero-filled memory.
- function aiBuildFullSnapshot() {
- const core = aiGbaCore();
- if (!core) throw new Error('Full RAM + CPU snapshots require the Rust GBA core; the current backend does not expose debug memory.');
- let cpu;
- try { cpu = JSON.parse(core.debug_state()); }
- catch (error) { throw new Error(`Could not read CPU state: ${error?.message || error}`); }
- const regions = [
- { name: 'EWRAM', base: 0x02000000, length: 0x40000 },
- { name: 'IWRAM', base: 0x03000000, length: 0x08000 }
- ];
- const output = [
- 'GBA EMULATOR SNAPSHOT v1',
- `ROM: ${currentRomName || 'unknown'}`,
- 'Core: Rust/WASM GBA',
- 'CPU state (complete debug_state JSON):',
- JSON.stringify(cpu),
- 'RAM encoding: lossless 256-byte blocks; each listed line is REGION+OFFSET followed by 256 bytes in hex.',
- 'Any 256-byte block not listed is exactly 00 repeated 256 times.',
- 'Regions: EWRAM 0x02000000-0x0203FFFF (256 KiB); IWRAM 0x03000000-0x03007FFF (32 KiB).',
- 'RAM BLOCKS:'
- ];
- for (const region of regions) {
- const bytes = aiReadCoreBytes(core, region.base, region.length);
- for (let offset = 0; offset < bytes.length; offset += 256) {
- const block = bytes.subarray(offset, Math.min(offset + 256, bytes.length));
- let nonzero = false;
- for (let i = 0; i < block.length; i++) {
- if (block[i] !== 0) { nonzero = true; break; }
- }
- if (!nonzero) continue;
- const hex = Array.from(block, aiHex2).join('');
- output.push(`${region.name}+0x${offset.toString(16).toUpperCase().padStart(5, '0')}=${hex}`);
- }
- }
- return output.join('\n');
- }
-
- function aiBuildNativeScreenshot() {
- const canvas = emulator?.getCanvas?.() || emulator?.canvas ||
- document.querySelector('#screen-container canvas');
- if (!(canvas instanceof HTMLCanvasElement) || !canvas.width || !canvas.height) {
- throw new Error('No live emulator canvas is available for a screenshot.');
- }
- return {
- dataUrl: canvas.toDataURL('image/png'),
- width: canvas.width,
- height: canvas.height
- };
- }
-
- function aiBuildAttachments() {
- const snapshot = aiBuildFullSnapshot();
- const screenshot = aiBuildNativeScreenshot();
- return { snapshot, screenshot };
- }
-
- // Tools the Worker hands back to this page: the Worker cannot reach the
- // emulator, so it streams { clientToolCalls, messages }, the page runs these
- // against the live Rust GBA core, and POSTs the results as role:"tool".
- function aiGbaCore() {
- return isRustGbaRuntime() ? emulator?.core || null : null;
- }
-
- function aiParseAddress(value, fallback = 0) {
- if (typeof value === 'number' && Number.isFinite(value)) return value >>> 0;
- const text = String(value ?? '').trim();
- if (!text) return fallback >>> 0;
- if (/^0x[0-9a-f]+$/i.test(text)) return parseInt(text.slice(2), 16) >>> 0;
- if (/^[0-9]+$/.test(text)) return Number(text) >>> 0;
- if (/^[0-9a-f]+$/i.test(text)) return parseInt(text, 16) >>> 0;
- return fallback >>> 0;
- }
-
- function aiHex2(value) {
- return (Number(value) & 0xFF).toString(16).toUpperCase().padStart(2, '0');
- }
-
- function aiFormatDump(bytes, base, perRow = 16) {
- const lines = [];
- for (let offset = 0; offset < bytes.length; offset += perRow) {
- const addr = (base + offset) >>> 0;
- const cells = [];
- let ascii = '';
- for (let i = 0; i < perRow; i++) {
- const value = offset + i < bytes.length ? bytes[offset + i] : null;
- cells.push(value === null ? '  ' : aiHex2(value));
- ascii += value === null ? ' ' : (value >= 0x20 && value <= 0x7E ? String.fromCharCode(value) : '.');
- }
- lines.push(`${addr.toString(16).toUpperCase().padStart(8, '0')}  ${cells.join(' ')}  |${ascii}|`);
- }
- return lines.join('\n');
- }
-
- function aiReadCoreBytes(core, base, length) {
- const bytes = new Uint8Array(length);
- for (let i = 0; i < length; i++) {
- try { bytes[i] = Number(core.read8((base + i) >>> 0)) & 0xFF; } catch { bytes[i] = 0; }
- }
- return bytes;
- }
-
- function aiFindBytes(haystack, needle) {
- const offsets = [];
- const last = haystack.length - needle.length;
- for (let i = 0; i <= last; i++) {
- let hit = true;
- for (let j = 0; j < needle.length; j++) {
- if (haystack[i + j] !== needle[j]) { hit = false; break; }
- }
- if (hit) offsets.push(i);
- }
- return offsets;
- }
-
- function aiBuildPattern(args) {
- const raw = String(args?.value ?? '').trim();
- if (!raw) return null;
- const format = String(args?.format || '').toLowerCase();
- const toHexBytes = (hex) => {
- if (!hex || hex.length % 2 || !/^[0-9a-f]+$/i.test(hex)) return null;
- const bytes = new Uint8Array(hex.length / 2);
- for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
- return bytes;
- };
- if (format === 'u8' || format === 'u16' || format === 'u32') {
- const size = format === 'u8' ? 1 : format === 'u16' ? 2 : 4;
- const value = aiParseAddress(raw, 0);
- const bytes = new Uint8Array(size);
- for (let i = 0; i < size; i++) bytes[i] = (value >>> (8 * i)) & 0xFF;
- return bytes;
- }
- if (format === 'text') return new TextEncoder().encode(raw);
- if (format === 'hex') return toHexBytes(raw.replace(/^0x/i, '').replace(/[\s,:-]+/g, ''));
- const compact = raw.replace(/^0x/i, '').replace(/[\s,:-]+/g, '');
- const looksHex = /^0x/i.test(raw) || /[\s,:-]/.test(raw)
- || (/^[0-9a-f]+$/i.test(compact) && compact.length > 2 && /[0-9]/.test(compact));
- if (looksHex) {
- const bytes = toHexBytes(compact);
- if (bytes) return bytes;
- }
- return new TextEncoder().encode(raw);
- }
-
- function aiSaveType(core) {
- try { return String(core.save_type?.() || 'unknown'); } catch { return 'unknown'; }
- }
-
- function aiNoCoreMessage() {
- return 'RAM/save inspection needs the Rust GBA core; this build is running the mGBA/Nostalgist backend, which exposes no debug memory API.';
- }
-
- const AI_CLIENT_TOOLS = {
- search_memory(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- const pattern = aiBuildPattern(args);
- if (!pattern?.length) return 'No usable search pattern was provided. Pass text, hex bytes, or a number with format u8/u16/u32.';
- const hasStart = args.start !== undefined && args.start !== null && args.start !== '';
- const hasEnd = args.end !== undefined && args.end !== null && args.end !== '';
- const ranges = [];
- if (hasStart || hasEnd) {
- const start = aiParseAddress(args.start, 0x02000000);
- const end = hasEnd ? aiParseAddress(args.end, start + 0x10000) : start + 0x10000;
- if (end > start) ranges.push([start, Math.min(end, start + 0x80000)]);
- } else {
- ranges.push([0x02000000, 0x02040000]); // EWRAM
- ranges.push([0x03000000, 0x03008000]); // IWRAM
- }
- const MAX_SCAN = 0x80000;
- const MAX_MATCHES = 24;
- const matches = [];
- let scanned = 0;
- let skipped = 0;
- for (const [start, end] of ranges) {
- if (matches.length >= MAX_MATCHES) break;
- const span = Math.min(end - start, MAX_SCAN - scanned);
- if (span <= 0) { skipped += Math.max(0, end - start); continue; }
- const buffer = aiReadCoreBytes(core, start, span);
- for (const offset of aiFindBytes(buffer, pattern)) {
- matches.push((start + offset) >>> 0);
- if (matches.length >= MAX_MATCHES) break;
- }
- scanned += span;
- skipped += Math.max(0, end - start - span);
- }
- const wanted = Array.from(pattern, aiHex2).join(' ');
- if (!matches.length) {
- return `No match for ${wanted} in ${scanned} bytes scanned${skipped ? ` (${skipped} bytes skipped by the scan cap; pass start/end to narrow the range)` : ''}.`;
- }
- const lines = matches.map((addr, index) => {
- let line = `0x${addr.toString(16).toUpperCase().padStart(8, '0')}`;
- if (index < 8) {
- const from = Math.max(0, addr - 4);
- const context = [];
- for (let i = 0; i < 24; i++) {
- try { context.push(Number(core.read8((from + i) >>> 0)) & 0xFF); } catch { context.push(0); }
- }
- line += `  ${context.map(aiHex2).join(' ')}`;
- }
- return line;
- });
- return `Found ${matches.length}${matches.length >= MAX_MATCHES ? '+' : ''} match(es) for ${wanted} (${scanned} bytes scanned):\n${lines.join('\n')}`;
- },
-
- search_save(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- const pattern = aiBuildPattern(args);
- if (!pattern?.length) return 'No usable search pattern was provided. Pass text, hex bytes, or a number with format u8/u16/u32.';
- let data;
- try { data = core.save_ram(); } catch (error) { return `Could not read the battery save: ${error?.message || error}`; }
- if (!data || !data.length) return 'The game has not written a battery save yet, so there is no save data to search.';
- const matches = aiFindBytes(data, pattern);
- const wanted = Array.from(pattern, aiHex2).join(' ');
- if (!matches.length) return `No match for ${wanted} in the ${data.length}-byte battery save (${aiSaveType(core)}).`;
- const lines = matches.slice(0, 24).map((offset, index) => {
- let line = `0x${offset.toString(16).toUpperCase().padStart(8, '0')}`;
- if (index < 8) {
- const from = Math.max(0, offset - 4);
- const slice = data.subarray(from, Math.min(data.length, from + 24));
- line += `  ${Array.from(slice, aiHex2).join(' ')}`;
- }
- return line;
- });
- return `Found ${matches.length}${matches.length > 24 ? '+' : ''} match(es) for ${wanted} in the ${data.length}-byte battery save (${aiSaveType(core)}):\n${lines.join('\n')}`;
- },
-
- get_cpu_state() {
- const core = aiGbaCore();
- const lines = [`ROM: ${currentRomName || 'unknown'}`];
- if (!core) { lines.push('Core: mGBA/Nostalgist (no debug surface)'); return lines.join('\n'); }
- lines.push('Core: Rust/WASM GBA');
- lines.push(`Battery save type: ${aiSaveType(core)}`);
- try { lines.push(`Frames rendered: ${core.frame_count()}`); } catch {}
- try {
- const state = JSON.parse(core.debug_state());
- const regs = (state.r || []).map((value, index) => `R${index}=0x${(Number(value) >>> 0).toString(16).toUpperCase().padStart(8, '0')}`).join(' ');
- lines.push(`Registers: ${regs}`);
- const cpsr = Number(state.cpsr) >>> 0;
- lines.push(`CPSR=0x${cpsr.toString(16).toUpperCase()} (mode ${cpsr & 0x1F}, ${cpsr & 0x20 ? 'Thumb' : 'ARM'}, IRQ ${cpsr & 0x80 ? 'disabled' : 'enabled'})`);
- lines.push(`Halted: ${state.halted ? 'yes' : 'no'}, VCOUNT=${state.vcount ?? 0}, DISPCNT=0x${(Number(state.dispcnt) >>> 0).toString(16).toUpperCase()}`);
- } catch (error) { lines.push('CPU state unavailable.'); }
- return lines.join('\n');
- },
-
- read_vram(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- let data;
- try { data = core.vram(); } catch (error) { return `Could not read VRAM: ${error?.message || error}`; }
- if (!data || !data.length) return 'VRAM is unavailable.';
- const offset = Math.min(aiParseAddress(args.offset, 0), Math.max(0, data.length - 1));
- const length = Math.min(Math.max(1, aiParseAddress(args.length, 64)), 512, data.length - offset);
- const header = `VRAM: ${data.length} bytes (0x0-0x${(data.length - 1).toString(16).toUpperCase()}); showing 0x${offset.toString(16).toUpperCase()}-0x${(offset + length - 1).toString(16).toUpperCase()}`;
- return `${header}\n${aiFormatDump(data.subarray(offset, offset + length), offset)}`;
- },
-
- read_palette(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- let data;
- try { data = core.pram(); } catch (error) { return `Could not read palette RAM: ${error?.message || error}`; }
- if (!data || data.length < 2) return 'Palette RAM is unavailable.';
- const total = Math.floor(data.length / 2);
- const start = Math.min(aiParseAddress(args.start, 0), Math.max(0, total - 1));
- const count = Math.min(Math.max(1, aiParseAddress(args.count, 16)), 256, total - start);
- const lines = [];
- for (let i = 0; i < count; i++) {
- const index = start + i;
- const raw = data[index * 2] | (data[index * 2 + 1] << 8);
- const r = (raw & 0x1F) * 8;
- const g = ((raw >> 5) & 0x1F) * 8;
- const b = ((raw >> 10) & 0x1F) * 8;
- const hex = `#${[r, g, b].map((v) => (v & 0xFF).toString(16).toUpperCase().padStart(2, '0')).join('')}`;
- lines.push(`palette[${index}] 0x${raw.toString(16).toUpperCase().padStart(4, '0')} ${hex}`);
- }
- const zone = start >= 256 ? 'sprite (OBJ) palette' : 'background palette';
- const note = start < 256 && start + count > 256 ? ' (spans BG and OBJ palettes)' : '';
- return `Palette RAM: ${total} colors (BGR555). Showing ${zone}${note}; 4bpp sub-palettes are 16 colors, OBJ bank N starts at 256 + N*16.\n${lines.join('\n')}`;
- },
-
- read_oam(args) {
- const core = aiGbaCore();
- if (!core) return aiNoCoreMessage();
- let data;
- try { data = core.oam(); } catch (error) { return `Could not read OAM: ${error?.message || error}`; }
- if (!data || data.length < 8) return 'OAM is unavailable.';
- const sizes = {
- 0: [[8, 8], [16, 16], [32, 32], [64, 64]], // square
- 1: [[16, 8], [32, 8], [32, 16], [64, 32]], // horizontal
- 2: [[8, 16], [8, 32], [16, 32], [32, 64]] // vertical
- };
- const total = Math.min(128, Math.floor(data.length / 8));
- // Omit `sprite` (or pass a negative value like -1) to list all on-screen sprites.
- const spriteText = args.sprite === undefined || args.sprite === null ? '' : String(args.sprite).trim();
- const hasOnly = spriteText !== '' && !spriteText.startsWith('-');
- const only = hasOnly ? Math.min(aiParseAddress(args.sprite, 0), 127) : null;
- const lines = [];
- let truncated = false;
- let blank = 0;
- for (let i = 0; i < total; i++) {
- if (only !== null && i !== only) continue;
- const o = i * 8;
- const attr0 = data[o] | (data[o + 1] << 8);
- const attr1 = data[o + 2] | (data[o + 3] << 8);
- const attr2 = data[o + 4] | (data[o + 5] << 8);
- // Unused OAM slots are left all-zero by most games; they would show up as
- // 8x8 sprites at (0,0), so skip them unless the entry was asked for.
- if (only === null && attr0 === 0 && attr1 === 0 && attr2 === 0
- && (data[o + 6] | (data[o + 7] << 8)) === 0) { blank++; continue; }
- const mode = (attr0 >> 8) & 3;
- const shape = (attr0 >> 14) & 3;
- const size = (attr1 >> 14) & 3;
- const dims = sizes[shape]?.[size] || [8, 8];
- const x = attr1 & 0x1FF;
- const y = attr0 & 0xFF;
- const disabled = mode === 2 || shape === 3;
- const offscreen = disabled || x >= 240 || y >= 160;
- if (only === null && offscreen) continue;
- if (only === null && lines.length >= 64) { truncated = true; break; }
- const bpp = (attr0 >> 13) & 1 ? '8bpp' : '4bpp';
- const tile = attr2 & 0x3FF;
- const prio = (attr2 >> 10) & 3;
- const pal = (attr2 >> 12) & 0xF;
- const flipH = (attr1 >> 12) & 1;
- const flipV = (attr1 >> 13) & 1;
- const affine = (attr0 >> 8) & 1;
- const doubleSize = affine && ((attr0 >> 9) & 1);
- const mosaic = (attr0 >> 12) & 1;
- const flags = [
- flipH ? 'flipH' : '',
- flipV ? 'flipV' : '',
- affine ? `affine(param ${(attr1 >> 9) & 0x1F}${doubleSize ? ', double-size' : ''})` : '',
- mosaic ? 'mosaic' : '',
- disabled ? '[disabled]' : ''
- ].filter(Boolean).join(' ');
- lines.push(`OBJ ${i}: ${dims[0]}x${dims[1]} at (${x},${y}) ${bpp} tile 0x${tile.toString(16).toUpperCase()} pal ${pal} prio ${prio}${flags ? ` ${flags}` : ''}`);
- }
- if (only !== null) {
- return `OAM has ${total} entries (128 sprites max). Requested OBJ ${only}:\n${lines[0] || `OBJ ${only}: not available`}`;
- }
- if (!lines.length) return `OAM: ${total} entries, no on-screen sprites${blank ? ` (${blank} blank entries skipped)` : ''}.`;
- return `OAM: ${total} entries, ${lines.length} on-screen sprite${lines.length === 1 ? '' : 's'}${truncated ? ' (truncated at 64)' : ''}${blank ? `, ${blank} blank skipped` : ''}:\n${lines.join('\n')}`;
- }
- };
-
- async function aiRunClientTool(call) {
- const handler = AI_CLIENT_TOOLS[String(call?.name || '')];
- if (!handler) return `Unknown tool: ${call?.name}`;
- let args = {};
- try {
- args = typeof call.arguments === 'string' ? JSON.parse(call.arguments || '{}') : (call.arguments || {});
- } catch { args = {}; }
- try { return String(await handler(args && typeof args === 'object' ? args : {})); }
- catch (error) { return `Tool failed: ${error?.message || error}`; }
- }
-
  const AI_TOOL_LABELS = {
  search_unbound_wiki: 'Searching the Unbound Wiki',
  search_zelda_wiki: 'Searching Zelda Wiki',
  search_zeldadungeon: 'Searching Zelda Dungeon',
  search_web: 'Searching the web',
  fetch_page: 'Reading a page',
- search_memory: 'Searching GBA memory',
- search_save: 'Searching the save file',
- get_cpu_state: 'Reading CPU state',
- read_vram: 'Reading VRAM',
- read_palette: 'Reading palette RAM',
- read_oam: 'Reading sprite table'
  };
  function aiToolLabel(name) {
  return AI_TOOL_LABELS[name] || `Running ${name}`;
@@ -11603,23 +11237,9 @@
  aiStopBtn.hidden = !busy;
  }
 
- async function aiSend(text, includeSnapshot = false) {
+ async function aiSend(text) {
  if (aiPassword === null || aiController) return;
- let userContent = text;
- let attachmentLabel = '';
- if (includeSnapshot) {
- try {
- const attachments = aiBuildAttachments();
- userContent = [
- { type: 'text', text: `${text}\n\nATTACHMENT 1 — gba-emulator-snapshot.txt\nThe following is the complete CPU state and full EWRAM + IWRAM snapshot. Decode the lossless block format exactly as described in the file header.\n\n${attachments.snapshot}` },
- { type: 'image_url', image_url: { url: attachments.screenshot.dataUrl } }
- ];
- attachmentLabel = ` · attached full RAM/CPU snapshot + ${attachments.screenshot.width}×${attachments.screenshot.height} screenshot`;
- } catch (error) {
- aiSetStatus(`Could not create attachments: ${error.message}`, 'bad');
- return;
- }
- }
+ const userContent = text;
  aiHistory.push({ role: 'user', content: userContent });
  aiAddMessage('user', text + attachmentLabel);
  aiInput.value = '';
@@ -11634,14 +11254,7 @@
  let raw = '';
  let full = '';
  let answerStarted = false;
- // Wire history for this turn: the conversation plus the tool protocol
- // messages that shuttle between the Worker and this page. When the Worker
- // streams clientToolCalls, the page runs them here and POSTs the whole
- // wire back so the model can continue.
- let wire = aiHistory.slice(-20);
- // Identical client tool calls are answered from cache: models sometimes
- // repeat the same call instead of using the result they already got.
- const answeredCalls = new Map();
+ const wire = aiHistory.slice(-20);
  try {
  for (let hop = 0; hop < 50; hop++) {
  if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
@@ -11695,9 +11308,7 @@
  const reader = response.body.getReader();
  const decoder = new TextDecoder();
  let buffer = '';
- let pendingCalls = null;
- let pendingMessages = [];
- while (true) {
+  while (true) {
  const { done, value } = await reader.read();
  if (aiController !== controller) return;
  if (done) break;
@@ -11732,12 +11343,7 @@
  aiAddThoughtStep(bubble, `Finished ${aiToolLabel(event.tool.name)}.`);
  continue;
  }
- if (event.clientToolCalls) {
- pendingCalls = Array.isArray(event.clientToolCalls) ? event.clientToolCalls : [];
- pendingMessages = Array.isArray(event.messages) ? event.messages : [];
- continue;
- }
- if (event.thinking || event.reasoning) {
+  if (event.thinking || event.reasoning) {
  // Private model reasoning is intentionally not displayed; show observable tool activity.
  continue;
  }
@@ -11757,27 +11363,9 @@
  }
  }
  }
- if (!pendingCalls?.length) break;
- wire = wire.concat(pendingMessages);
- for (const call of pendingCalls) {
- if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
- const cacheKey = `${call.name}\u0000${String(call.arguments ?? '')}`;
- let result;
- if (answeredCalls.has(cacheKey)) {
- result = `You already called ${call.name} with these exact arguments; reuse the earlier result:\n${answeredCalls.get(cacheKey)}`;
- } else {
- const activity = `Inspecting emulator with ${aiToolLabel(call.name)}`;
- aiAddThoughtStep(bubble, activity);
- aiSetStatus(activity + '…', 'thinking');
- result = await aiRunClientTool(call);
- if (aiController !== controller) return;
- answeredCalls.set(cacheKey, result);
- aiAddThoughtStep(bubble, `Finished ${aiToolLabel(call.name)}.`);
- }
- wire.push({ role: 'tool', tool_call_id: call.id, content: String(result ?? '') });
- }
- }
- if (!full) {
+ break;
+  }
+  if (!full) {
  aiStopTyping();
  aiSetBubble(bubble, 'No answer came back. Try again with a shorter question.');
  aiHistory.pop();
