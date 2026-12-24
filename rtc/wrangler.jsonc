@@ -1,7 +1,7 @@
 {
   "name": "rtc",
   "main": "src/worker.js",
-  "workers_dev": false,
+  "workers_dev": true,
   "preview_urls": false,
   "compatibility_date": "2026-12-10",
   "vars": {
