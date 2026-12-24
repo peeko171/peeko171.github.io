@@ -831,9 +831,9 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
     }));
     wire.push({ role: 'assistant', content: content || null, tool_calls: calls });
 
-for (const call of calls) {
+    for (const call of calls) {
       const name = call.function.name;
-events.push({ tool: { name, status: 'running' } });
+      events.push({ tool: { name, status: 'running' } });
       const result = await runServerTool(name, parseArgs(call.function.arguments), { mode, allWiki, question });
       events.push({ tool: { name, status: 'done' } });
       if (result.event) {
@@ -849,7 +849,7 @@ events.push({ tool: { name, status: 'running' } });
       wire.push({ role: 'tool', tool_call_id: call.id, content: clip(result.content) });
     }
 
-}
+  }
 
   // The model ignored its tools (or ran out of rounds) and produced no answer:
   // fall back to the deterministic keyword/plan lookup, then ask it to write.
@@ -1193,8 +1193,7 @@ function buildMessages(body, mode = 'unbound') {
   const raw = Array.isArray(body.messages) ? body.messages : [];
   const messages = [];
 
-  // Keep user/assistant text plus the tool protocol messages the page replays
-  // after a client tool call, so the model sees its own tool_calls and results.
+  // Keep the plain user/assistant conversation history.
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
     if (entry.role === 'user' && typeof entry.content === 'string') {
@@ -1223,14 +1222,12 @@ function buildMessages(body, mode = 'unbound') {
     }
 }
 
-  // Trim old turns, but start on a user message so a tool_calls message never
-  // loses the tool results that answer it.
+  // Trim old conversation turns.
   if (messages.length > MAX_WIRE_MESSAGES) {
     let start = messages.length - MAX_WIRE_MESSAGES;
     while (start < messages.length && messages[start].role !== 'user') start++;
     if (start >= messages.length) start = messages.length - MAX_WIRE_MESSAGES;
     messages.splice(0, start);
-    while (messages.length && messages[0].role === 'tool') messages.shift();
   }
 
   const context = body.context && typeof body.context === 'object' ? body.context : null;
@@ -1328,7 +1325,7 @@ let finalText = result.finalText || '';
         for (const event of result.events) {
           await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         }
-await writer.write(encoder.encode('data: {"thinking":true}\n\n'));
+        await writer.write(encoder.encode('data: {"thinking":true}\n\n'));
         for (let i = 0; i < finalText.length; i += 48) {
           await writer.write(encoder.encode(`data: ${JSON.stringify({ delta: finalText.slice(i, i + 48) })}\n\n`));
           await new Promise((resolve) => setTimeout(resolve, 12));
