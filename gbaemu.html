@@ -2792,7 +2792,7 @@
 #gba-login-logout{position:fixed;z-index:2147482000;right:12px;top:12px;width:auto;padding:8px 12px;margin:0}
 </style>
 <div id="gba-login-screen" role="dialog" aria-modal="true" aria-labelledby="gba-login-title">
-<form id="gba-login-card"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
+<form id="gba-login-card" action="#" method="post" onsubmit="event.preventDefault(); return false;"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
 <label for="gba-login-account">Account</label><select id="gba-login-account"><option value="peeko">peeko</option><option value="peeki">peeki</option></select>
 <label for="gba-login-password">Password</label><input id="gba-login-password" type="password" autocomplete="current-password" required />
 <button id="gba-login-submit" type="submit">Log in online</button><button id="gba-login-offline" type="button" style="width:100%;padding:11px;border:1px solid #6b7280;border-radius:9px;background:#374151;color:#fff;font-weight:700;margin-top:9px;cursor:pointer">Log in offline</button><div id="gba-login-error" role="alert"></div></form></div>
