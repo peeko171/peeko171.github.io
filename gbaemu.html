@@ -11315,6 +11315,10 @@
  aiAddThoughtStep(bubble, event.progress);
  continue;
  }
+ if (typeof event.reasoning_summary === 'string') {
+ aiAddThoughtStep(bubble, 'Model summary: ' + event.reasoning_summary);
+ continue;
+ }
  if (Array.isArray(event.wiki)) {
  const label = event.wikiName || (event.source === 'web' ? 'web search' : 'Unbound Wiki');
  const checked = event.wiki.length
