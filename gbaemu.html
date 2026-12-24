@@ -2835,6 +2835,7 @@
  <button id="btn-debugger" class="secondary" aria-haspopup="dialog">Debugger</button>
  <button id="btn-rom-info" class="secondary" aria-haspopup="dialog" disabled>ROM Info</button>
  <button id="btn-settings" class="secondary" aria-haspopup="dialog">⚙ Settings</button>
+ <button id="btn-field-guide" class="secondary" type="button" title="Open the Pokémon Unbound Field Guide">📖 Field Guide</button>
  <button id="btn-shortcuts" class="secondary" aria-label="Keyboard shortcuts" aria-haspopup="dialog">?</button>
  <span id="controller-status">No controller detected</span>
  <span id="controller-battery" aria-live="polite">Battery unavailable</span>
@@ -10267,6 +10268,9 @@
  });
 
  bindToolModal('btn-settings', 'settings-modal-backdrop', 'settings-close');
+ document.getElementById('btn-field-guide')?.addEventListener('click', () => {
+  window.open('https://jimineybillybob1.github.io/pokemon-unbound-guide/', '_blank', 'noopener,noreferrer');
+ });
  bindToolModal('btn-shortcuts', 'shortcuts-modal-backdrop', 'shortcuts-close');
  bindToolModal('btn-rom-info', 'rominfo-modal-backdrop', 'rominfo-close');
  bindToolModal('btn-debugger', 'debugger-modal-backdrop', 'debugger-close');
