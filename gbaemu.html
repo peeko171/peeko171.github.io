@@ -2795,7 +2795,7 @@
 <form id="gba-login-card"><h1 id="gba-login-title">Emulator login</h1><p>Sign in to access the emulator, cloud saves and AI assistant.</p>
 <label for="gba-login-account">Account</label><select id="gba-login-account"><option value="peeko">peeko</option><option value="peeki">peeki</option></select>
 <label for="gba-login-password">Password</label><input id="gba-login-password" type="password" autocomplete="current-password" required />
-<button id="gba-login-submit" type="submit">Log in</button><div id="gba-login-error" role="alert"></div></form></div>
+<button id="gba-login-submit" type="submit">Log in online</button><button id="gba-login-offline" type="button" style="width:100%;padding:11px;border:1px solid #6b7280;border-radius:9px;background:#374151;color:#fff;font-weight:700;margin-top:9px;cursor:pointer">Log in offline</button><div id="gba-login-error" role="alert"></div></form></div>
 <button id="gba-login-logout" type="button" hidden>Log out</button>
 <div id="gba-app-root" hidden inert>
 
@@ -3604,10 +3604,12 @@
  const app=document.getElementById('gba-app-root'),screen=document.getElementById('gba-login-screen');
  const form=document.getElementById('gba-login-card'),accountInput=document.getElementById('gba-login-account');
  const passwordInput=document.getElementById('gba-login-password'),error=document.getElementById('gba-login-error');
- const logout=document.getElementById('gba-login-logout');let token=null,account=null;
+ const logout=document.getElementById('gba-login-logout'),offlineButton=document.getElementById('gba-login-offline');let token=null,account=null,offlineSession=false;
  const nativeFetch=window.fetch.bind(window);
- window.__gbaLogin={get account(){return account;},get token(){return token;},gateway:GATEWAY};
- function lock(){token=null;account=null;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
+ const OFFLINE_CREDENTIAL_PREFIX='gba-offline-login-v1:';
+ const encoder=new TextEncoder();
+ window.__gbaLogin={get account(){return account;},get token(){return token;},get offline(){return offlineSession;},gateway:GATEWAY};
+ function lock(){token=null;account=null;offlineSession=false;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
  window.fetch=(input,init={})=>{
   const url=typeof input==='string'?input:input?.url;
   if(typeof url==='string'&&url.startsWith(GATEWAY)&&!url.startsWith(GATEWAY+'/login')){
@@ -3615,13 +3617,42 @@
   }
   return nativeFetch(input,init).then(response=>{if(response.status===401&&token)lock();return response;});
  };
- function unlock(data){token=data.token;account=data.account;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;
+ function toBase64(bytes){let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary);}
+ function fromBase64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
+ async function makePasswordVerifier(password,salt){
+  const material=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,256);
+  return new Uint8Array(bits);
+ }
+ async function saveOfflineCredential(user,password){
+  if(!crypto?.subtle)throw new Error('Offline login requires a secure browser context (HTTPS).');
+  const salt=crypto.getRandomValues(new Uint8Array(16)),verifier=await makePasswordVerifier(password,salt);
+  localStorage.setItem(OFFLINE_CREDENTIAL_PREFIX+user,JSON.stringify({salt:toBase64(salt),verifier:toBase64(verifier),createdAt:Date.now(),version:1}));
+ }
+ async function verifyOfflineCredential(user,password){
+  if(!crypto?.subtle)throw new Error('Offline login requires HTTPS.');
+  const raw=localStorage.getItem(OFFLINE_CREDENTIAL_PREFIX+user);if(!raw)throw new Error('Offline login is not set up for this account. Log in online once first.');
+  let record;try{record=JSON.parse(raw);}catch{throw new Error('Offline login data is invalid. Log in online again.');}
+  const actual=await makePasswordVerifier(password,fromBase64(record.salt)),expected=fromBase64(record.verifier);
+  if(actual.length!==expected.length)throw new Error('Incorrect password.');
+  let diff=0;for(let i=0;i<actual.length;i++)diff|=actual[i]^expected[i];
+  if(diff!==0)throw new Error('Incorrect password.');
+ }
+ function unlock(data,{offline=false}={}){token=offline?null:data.token;account=data.account;offlineSession=offline;screen.hidden=true;app.hidden=false;app.inert=false;logout.hidden=false;
     const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
-  window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account}}));window.__refreshGbaSaves?.();window.__flushGbaQueue?.();
+  window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account,offline}}));
+  if(!offline){window.__refreshGbaSaves?.();window.__flushGbaQueue?.();}
  }
  form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const b=document.getElementById('gba-login-submit');b.disabled=true;b.textContent='Signing in…';
-  try{const res=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:accountInput.value,password:passwordInput.value})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Login failed.');unlock(data);passwordInput.value='';}
-  catch(e){error.textContent=e.message||'Login failed.';}finally{b.disabled=false;b.textContent='Log in';}
+  try{const password=passwordInput.value;const res=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:accountInput.value,password})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Login failed.');
+   try{await saveOfflineCredential(data.account,password);}catch(storageError){console.warn('Could not set up offline login:',storageError);}
+   unlock(data);passwordInput.value='';
+  }
+  catch(e){error.textContent=e.message||'Login failed.';}finally{b.disabled=false;b.textContent='Log in online';}
+ });
+ offlineButton.addEventListener('click',async()=>{error.textContent='';offlineButton.disabled=true;offlineButton.textContent='Checking…';
+  try{await verifyOfflineCredential(accountInput.value,passwordInput.value);unlock({account:accountInput.value},{offline:true});passwordInput.value='';}
+  catch(e){error.textContent=e.message||'Offline login failed.';}finally{offlineButton.disabled=false;offlineButton.textContent='Log in offline';}
  });
  logout.addEventListener('click',()=>{lock();location.reload();});
  window.addEventListener('pagehide',lock);window.addEventListener('pageshow',e=>{if(e.persisted)lock();});window.addEventListener('popstate',lock);
