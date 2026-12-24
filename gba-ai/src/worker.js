@@ -996,11 +996,11 @@ async function fetchBulbapedia(query) {
         if (!title || !extract) continue;
         const url = BULBAPEDIA_BASE + encodeURIComponent(title.replace(/ /g, '_'));
         if (urls.includes(url)) continue;
-        chunks.push(`SOURCE: ${url}\\nTITLE: ${title}\\n${extract}`);
+        chunks.push(`SOURCE: ${url}\nTITLE: ${title}\n${extract}`);
         urls.push(url);
         if (chunks.length >= WIKI_RESULTS) break;
       }
-      if (chunks.length) return { text: chunks.join('\\n\\n'), urls };
+      if (chunks.length) return { text: chunks.join('\n\n'), urls };
     }
     return null;
   } catch {
