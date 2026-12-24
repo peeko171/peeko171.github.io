@@ -862,6 +862,9 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
     }
 
     if (clientCalls.length) {
+      for (const call of clientCalls) {
+        events.push({ tool: { name: call.function.name, status: 'running' } });
+      }
       return { wire, events, clientToolCalls: clientCalls, finalText: '', searched, wiki, source, label };
     }
   }
