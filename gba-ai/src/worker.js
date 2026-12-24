@@ -1,15 +1,9 @@
 /**
  * AI chat proxy for gbaemu.html — Kilo Gateway (free), wiki & web search tools.
  *
- * Tool-calling design: the model gets real tools and is expected to call them.
+ * Tool-calling design: the model gets server-side reference tools and is expected to call them.
  *   - Server tools run in this Worker: Unbound Wiki / Zelda Wiki / Zelda Dungeon
  *     / web search / full-page fetch.
- *   - Client tools run in gbaemu.html against the live Rust GBA core:
- *     search_memory, search_save, get_cpu_state,
- *     read_vram, read_palette, read_oam.
- * The page and Worker alternate statelessly: the Worker streams
- * { clientToolCalls, messages }, the page runs them, appends { role: 'tool' }
- * results and POSTs the whole history back for the next round.
  *
  * The deterministic keyword dictionaries below stay as the fallback when the
  * model ignores its tools and answers without searching.
@@ -25,8 +19,7 @@
  *
  * Endpoint: POST /api/chat
  * Chat body: { messages, context?, allWiki? } — authentication is enforced by gba-login.
- * Returns SSE: { tool }, { wiki:[urls] }, { clientToolCalls, messages },
- * { thinking:true }, { delta } for answer text.
+ * Returns SSE: { tool }, { wiki:[urls] }, { thinking:true }, { delta } for answer text.
  */
 
 const KILO_CHAT_URL = 'https://api.kilo.ai/api/gateway/chat/completions';
@@ -668,8 +661,6 @@ function extractKeywords(text, mode = 'unbound') {
 // ---------------------------------------------------------------------------
 const MAX_TOOL_ROUNDS = 50;      // model calls per request (server tools only)
 const MAX_TOOL_CHARS = 200000;  // cap on a single tool result sent back
-const CLIENT_TOOL_NAMES = new Set();
-
 function fnTool(name, description, properties, required = []) {
   return {
     type: 'function',
@@ -809,9 +800,7 @@ async function callModel(messages, tools, forceTool, apiKey, hasKey) {
   return data.choices?.[0]?.message || null;
 }
 
-// Run the tool loop. Server tools execute here; the first client tool call
-// stops the loop and hands the call back to the page, which resumes by POSTing
-// the returned wire messages plus its { role: 'tool' } results.
+// Run the tool loop. All available tools execute in this Worker.
 async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey }) {
   const events = [];
   let searched = 0;
@@ -842,14 +831,9 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
     }));
     wire.push({ role: 'assistant', content: content || null, tool_calls: calls });
 
-    const clientCalls = [];
-    for (const call of calls) {
+for (const call of calls) {
       const name = call.function.name;
-      if (CLIENT_TOOL_NAMES.has(name)) {
-        clientCalls.push({ id: call.id, name, arguments: call.function.arguments });
-        continue;
-      }
-      events.push({ tool: { name, status: 'running' } });
+events.push({ tool: { name, status: 'running' } });
       const result = await runServerTool(name, parseArgs(call.function.arguments), { mode, allWiki, question });
       events.push({ tool: { name, status: 'done' } });
       if (result.event) {
@@ -865,13 +849,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       wire.push({ role: 'tool', tool_call_id: call.id, content: clip(result.content) });
     }
 
-    if (clientCalls.length) {
-      for (const call of clientCalls) {
-        events.push({ tool: { name: call.function.name, status: 'running' } });
-      }
-      return { wire, events, clientToolCalls: clientCalls, finalText: '', searched, wiki, source, label };
-    }
-  }
+}
 
   // The model ignored its tools (or ran out of rounds) and produced no answer:
   // fall back to the deterministic keyword/plan lookup, then ask it to write.
@@ -913,7 +891,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
     }
   }
 
-  return { wire, events, clientToolCalls: null, finalText, searched, wiki, source, label };
+  return { wire, events, finalText, searched, wiki, source, label };
 }
 
 // WordPress returns results roughly by date, not relevance. Rank by how many
@@ -1240,30 +1218,10 @@ function buildMessages(body, mode = 'unbound') {
       if (parts.length) messages.push({ role: 'user', content: parts });
       continue;
     }
-    if (entry.role === 'assistant') {
-      const content = typeof entry.content === 'string' ? entry.content : '';
-      const calls = Array.isArray(entry.tool_calls)
-        ? entry.tool_calls
-          .filter((call) => call?.function?.name)
-          .map((call) => ({
-            id: String(call.id || ''),
-            type: 'function',
-            function: {
-              name: String(call.function.name),
-              arguments: typeof call.function.arguments === 'string'
-                ? call.function.arguments
-                : JSON.stringify(call.function.arguments ?? {})
-            }
-          }))
-        : [];
-      if (calls.length) messages.push({ role: 'assistant', content: content || null, tool_calls: calls });
-      else if (content) messages.push({ role: 'assistant', content });
-      continue;
+    if (entry.role === 'assistant' && typeof entry.content === 'string') {
+      messages.push({ role: 'assistant', content: entry.content });
     }
-    if (entry.role === 'tool' && typeof entry.content === 'string' && entry.tool_call_id) {
-      messages.push({ role: 'tool', tool_call_id: String(entry.tool_call_id), content: clip(entry.content) });
-    }
-  }
+}
 
   // Trim old turns, but start on a user message so a tool_calls message never
   // loses the tool results that answer it.
@@ -1334,12 +1292,7 @@ export default {
     const metaQuestion = question.length <= 120 &&
       /^(?:what|which|who|how|list|show|tell|can|could|do)\b/i.test(question) &&
       /\b(?:tools?|functions?|capabilit(?:y|ies)|abilities|can you (?:do|call|use|access)|what are you|who are you|how do you work|your (?:name|model|sources?))\b/i.test(question);
-    // A POST whose last message is a tool result is a resume from the page
-    // after client tools ran; the model must be free to answer, not forced
-    // into another tool call (that looped until the page gave up).
-    const rawLast = rawMessages[rawMessages.length - 1];
-    const resuming = !!rawLast && rawLast.role === 'tool';
-    const forceFirst = !smallTalk && !metaQuestion && !resuming;
+        const forceFirst = !smallTalk && !metaQuestion;
 
     const allWiki = body.allWiki === true;
     const tools = mode === 'minish'
@@ -1349,8 +1302,7 @@ export default {
     // Messages the model sees are built once; runAssistant appends its own
     // assistant/tool messages, and the slice after the run is what the page
     // needs to replay when a client tool call comes back.
-    const baseLength = messages.length;
-    let result;
+let result;
     try {
       result = await runAssistant({
         wire: messages, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey
@@ -1358,10 +1310,8 @@ export default {
     } catch (error) {
       return json({ error: error.message }, 502);
     }
-    const appended = messages.slice(baseLength);
-
-    let finalText = result.finalText || '';
-    if (!finalText && !result.clientToolCalls?.length) {
+let finalText = result.finalText || '';
+    if (!finalText) {
       const wikiName = result.label || (result.source === 'web'
         ? 'a web search'
         : mode === 'minish' ? 'the Zelda Wiki' : 'the Unbound Wiki');
@@ -1378,17 +1328,7 @@ export default {
         for (const event of result.events) {
           await writer.write(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
         }
-        if (result.clientToolCalls?.length) {
-          // Hand the emulator calls to the page; it runs them and POSTs the
-          // history back with the tool results attached.
-          await writer.write(encoder.encode(`data: ${JSON.stringify({
-            clientToolCalls: result.clientToolCalls,
-            messages: appended
-          })}\n\n`));
-          await writer.write(encoder.encode('data: [DONE]\n\n'));
-          return;
-        }
-        await writer.write(encoder.encode('data: {"thinking":true}\n\n'));
+await writer.write(encoder.encode('data: {"thinking":true}\n\n'));
         for (let i = 0; i < finalText.length; i += 48) {
           await writer.write(encoder.encode(`data: ${JSON.stringify({ delta: finalText.slice(i, i + 48) })}\n\n`));
           await new Promise((resolve) => setTimeout(resolve, 12));
