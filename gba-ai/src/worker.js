@@ -820,6 +820,21 @@ async function callModel(messages, tools, forceTool, apiKey, hasKey) {
   return data.choices?.[0]?.message || null;
 }
 
+// Only accept an explicitly provider-labelled SUMMARY. Never forward raw
+// reasoning_content, reasoning tokens, or free-form reasoning_details.
+function safeReasoningSummary(message) {
+  if (!message || typeof message !== 'object') return '';
+  const direct = typeof message.reasoning_summary === 'string'
+    ? message.reasoning_summary : '';
+  const detailSummaries = Array.isArray(message.reasoning_details)
+    ? message.reasoning_details
+        .filter((item) => /summary/i.test(String(item?.type || '')))
+        .map((item) => typeof item?.text === 'string' ? item.text : '')
+        .filter(Boolean)
+    : [];
+  return clip([direct, ...detailSummaries].join('\\n'), 1800).trim();
+}
+
 // Run the tool loop. All available tools execute in this Worker.
 async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey }) {
   const events = [];
@@ -831,6 +846,8 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const msg = await callModel(wire, tools, round === 0 && forceFirst, apiKey, hasKey);
+    const modelSummary = safeReasoningSummary(msg);
+    if (modelSummary) events.push({ reasoning_summary: modelSummary });
     const content = messageText(msg?.content).trim();
     const rawCalls = Array.isArray(msg?.tool_calls) ? msg.tool_calls : [];
 
@@ -934,6 +951,8 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       });
       try {
         const msg = await callModel(wire, [], false, apiKey, hasKey);
+        const modelSummary = safeReasoningSummary(msg);
+        if (modelSummary) events.push({ reasoning_summary: modelSummary });
         finalText = messageText(msg?.content).trim();
       } catch {}
     }
