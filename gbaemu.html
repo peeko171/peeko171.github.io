@@ -3102,7 +3102,6 @@
  </div>
  <form class="rtc-chat-compose" id="ai-chat-form">
  <input id="ai-chat-input" type="text" maxlength="1000" placeholder="Ask the assistant..." autocomplete="off" disabled />
- <button id="ai-send-snapshot" class="secondary" type="button" disabled title="Attach full GBA RAM + CPU state and a native-resolution screenshot">Send + Snapshot</button>
  <button id="ai-chat-send" type="submit" disabled>Send</button>
  </form>
  </div>
@@ -10713,7 +10712,6 @@
  const aiForm = document.getElementById('ai-chat-form');
  const aiInput = document.getElementById('ai-chat-input');
  const aiSendBtn = document.getElementById('ai-chat-send');
- const aiSnapshotBtn = document.getElementById('ai-send-snapshot');
  const aiStopBtn = document.getElementById('ai-stop');
  const aiStatusEl = document.getElementById('ai-status');
  const aiChatEl = document.getElementById('ai-chat');
@@ -11622,7 +11620,6 @@
  function aiSetBusy(busy) {
  aiInput.disabled = busy || aiPassword === null;
  aiSendBtn.disabled = busy || aiPassword === null;
- if (aiSnapshotBtn) aiSnapshotBtn.disabled = busy || aiPassword === null;
  aiStopBtn.hidden = !busy;
  }
 
@@ -11835,11 +11832,6 @@
  const text = aiInput.value.trim();
  if (!text || aiController || aiPassword === null) return;
  aiSend(text);
- });
- aiSnapshotBtn?.addEventListener('click', () => {
- const text = aiInput.value.trim();
- if (!text || aiController || aiPassword === null) return;
- aiSend(text, true);
  });
  aiStopBtn.addEventListener('click', () => aiController?.abort());
  document.getElementById('ai-clear').addEventListener('click', () => {
