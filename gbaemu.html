@@ -3091,7 +3091,7 @@
  <summary>Options · Game context</summary>
  <div class="ai-options-body">
  <span class="tool-hint">Worker: <code>gba-ai.peeko171.workers.dev</code></span>
- <label><input type="checkbox" id="ai-context-toggle" checked /> Include game context (game, CPU, a few RAM bytes)</label>
+ <label><input type="checkbox" id="ai-context-toggle" checked /> Include game identification</label>
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
  <p class="tool-hint">Answers are spoiler-free and hint-first by default. The assistant uses reference tools in the Worker: Pokémon Unbound searches the Unbound Wiki; The Minish Cap can use Zelda Wiki, Zelda Dungeon walkthrough guides, and web search. A keyword lookup is also available as a fallback. Requests go to <code>gba-ai.peeko171.workers.dev</code> using OpenRouter's free <code>nvidia/nemotron-3.5-super-vl:free</code> model. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
@@ -11193,177 +11193,17 @@
  }
 
  function aiBuildContext() {
- if (!aiContextToggle.checked) return null;
- const romName = String(currentRomName || '').toLowerCase();
- const context = {
- game: currentRomName || null,
- // GBA games use the "<rom>_RUST" save key (e.g. minishcap_RUST); the Worker
- // uses it to switch to Minish Cap context + Zelda Wiki search.
- gameKey: currentRomName ? getGameKey() : null,
- gameLabel: romName.includes('pokemon') || romName.includes('unbound')
- ? 'Pokémon Unbound'
- : romName.includes('minishcap')
- ? 'The Minish Cap'
- : (currentRomName || null),
- backend: emulator?.backend || null
- };
- const core = isRustGbaRuntime() ? emulator?.core : null;
- if (core) {
- try {
- const state = JSON.parse(core.debug_state());
- context.cpu = {
- pc: state.r?.[15], cpsr: state.cpsr,
- vcount: state.vcount, dispcnt: state.dispcnt
- };
- } catch {}
- }
- return context;
- }
-
- const AI_TOOL_LABELS = {
- search_unbound_wiki: 'Searching the Unbound Wiki',
- search_zelda_wiki: 'Searching Zelda Wiki',
- search_zeldadungeon: 'Searching Zelda Dungeon',
- search_web: 'Searching the web',
- fetch_page: 'Reading a page',
- };
- function aiToolLabel(name) {
- return AI_TOOL_LABELS[name] || `Running ${name}`;
- }
-
- function aiSetBusy(busy) {
- aiInput.disabled = busy || aiPassword === null;
- aiSendBtn.disabled = busy || aiPassword === null;
- aiStopBtn.hidden = !busy;
- }
-
- async function aiSend(text) {
- if (aiPassword === null || aiController) return;
- const userContent = text;
- aiHistory.push({ role: 'user', content: userContent });
- aiAddMessage('user', text + attachmentLabel);
- aiInput.value = '';
- aiSetBusy(true);
- aiSetStatus('Waiting for reply…', 'thinking');
- const bubble = aiAddMessage('assistant', '', true);
- const controller = new AbortController();
- aiController = controller;
- aiStopTyping();
- aiTypeShown = '';
- aiTypeTarget = '';
- let raw = '';
- let full = '';
- let answerStarted = false;
- const wire = aiHistory.slice(-20);
- try {
- for (let hop = 0; hop < 50; hop++) {
- if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
- const response = await fetch(AI_WORKER_URL, {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({
- messages: wire,
- context: aiBuildContext(),
- allWiki: aiAllWikiToggle.checked,
- stream: true
- }),
- cache: 'no-store',
- redirect: 'error',
- signal: controller.signal
- });
- if (aiController !== controller) return;
- if (response.status === 401) {
-   aiLock();
-   return;
- }
- if (response.status === 503) {
-   let detail = '';
-   try {
-     const body = await response.text();
-     if (body) {
-       try {
-         const data = JSON.parse(body);
-         detail = data.error?.message || data.error || data.message || '';
-         if (typeof detail !== 'string') detail = JSON.stringify(detail);
-       } catch {
-         detail = body;
-       }
-     }
-   } catch {}
-   const message = detail
-     ? `AI service returned 503: ${detail}`
-     : 'AI service returned 503 (temporarily unavailable). Please try again shortly.';
-   aiSetStatus(message, 'bad');
-   aiSetBubble(bubble, `Error: ${message}`);
-   aiHistory.pop();
-   aiSetBusy(false);
-   return;
- }
- if (!response.ok) {
- let message = `HTTP ${response.status}`;
- try { const data = await response.json(); message = data.error || message; } catch {}
- throw new Error(message);
- }
- if (!response.body) throw new Error('No response stream from the Worker.');
- const reader = response.body.getReader();
- const decoder = new TextDecoder();
- let buffer = '';
-  while (true) {
- const { done, value } = await reader.read();
- if (aiController !== controller) return;
- if (done) break;
- buffer += decoder.decode(value, { stream: true });
- let split;
- while ((split = buffer.indexOf('\n\n')) !== -1) {
- const chunk = buffer.slice(0, split).trim();
- buffer = buffer.slice(split + 2);
- const line = chunk.split('\n').find((part) => part.startsWith('data:'));
- if (!line) continue;
- const data = line.slice(5).trim();
- if (data === '[DONE]') continue;
- let event;
- try { event = JSON.parse(data); } catch { continue; }
- if (event.error) throw new Error(event.error);
- if (Array.isArray(event.wiki)) {
- const label = event.wikiName || (event.source === 'web' ? 'web search' : 'Unbound Wiki');
- const checked = event.wiki.length
- ? `Checked ${label} · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
- : `No matching pages from ${label}`;
- aiAddThoughtStep(bubble, checked);
- aiSetStatus(checked, 'thinking');
- continue;
- }
- if (event.tool && event.tool.status === 'running') {
- const activity = `Using ${aiToolLabel(event.tool.name)}`;
- aiAddThoughtStep(bubble, activity);
- aiSetStatus(activity + '…', 'thinking');
- continue;
- }
- if (event.tool && event.tool.status === 'done') {
- aiAddThoughtStep(bubble, `Finished ${aiToolLabel(event.tool.name)}.`);
- continue;
- }
-  if (event.thinking || event.reasoning) {
- // Private model reasoning is intentionally not displayed; show observable tool activity.
- continue;
- }
- if (typeof event.delta === 'string') {
- raw += event.delta;
- const visible = aiStripThinking(raw);
- if (visible !== full) {
- full = visible;
- if (!answerStarted && full.length) {
- answerStarted = true;
- aiFinishThought(bubble);
- }
- if (answerStarted) {
- aiQueueTypedText(bubble, visible);
- }
- }
- }
- }
- }
- break;
+  if (!aiContextToggle.checked) return null;
+  const romName = String(currentRomName || '').toLowerCase();
+  return {
+    game: currentRomName || null,
+    gameKey: currentRomName ? getGameKey() : null,
+    gameLabel: romName.includes('pokemon') || romName.includes('unbound')
+      ? 'Pokémon Unbound'
+      : romName.includes('minishcap')
+        ? 'The Minish Cap'
+        : (currentRomName || null)
+  };
   }
   if (!full) {
  aiStopTyping();
