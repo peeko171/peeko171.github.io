@@ -2767,6 +2767,14 @@
   .ai-thinking { display: block; width: 100%; color: var(--text-muted); font-size: 0.8rem; }
   .ai-thinking summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; color: #c4b5fd; font-weight: 700; cursor: pointer; list-style: none; user-select: none; }
   .ai-thinking summary::-webkit-details-marker { display: none; }
+  .ai-thinking-dots::after { content: "."; display: inline-block; min-width: 1.2em; text-align: left; animation: ai-thinking-dots 1.25s steps(1, end) infinite; }
+  @keyframes ai-thinking-dots {
+    0%, 100% { content: "."; }
+    20% { content: ".."; }
+    40% { content: "..."; }
+    60% { content: ".."; }
+    80% { content: "."; }
+  }
   .ai-thinking summary::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: ai-thinking-pulse 1.1s infinite ease-in-out; }
   .ai-thinking summary::after { content: "▾"; color: var(--text-muted); font-size: 0.75rem; transition: transform 160ms ease; }
   .ai-thinking[open] summary::after { transform: rotate(180deg); }
@@ -11149,7 +11157,10 @@
  const details = document.createElement('details');
  details.className = 'ai-thinking';
  const summary = document.createElement('summary');
- summary.textContent = 'Thinking…';
+ summary.append('Thinking');
+ const dots = document.createElement('span');
+ dots.className = 'ai-thinking-dots';
+ summary.appendChild(dots);
  const log = document.createElement('div');
  log.className = 'ai-thinking-log';
  log.setAttribute('aria-live', 'polite');
