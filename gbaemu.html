@@ -3667,7 +3667,8 @@
   if(offline)scheduleOfflineExpiry();
     const pd=document.getElementById('peeko-date'),id=document.getElementById('peeki-date');if(pd?.parentElement)pd.parentElement.hidden=account!=='peeko';if(id?.parentElement)id.parentElement.hidden=account!=='peeki';
   window.dispatchEvent(new CustomEvent('gba-login-success',{detail:{account,offline}}));
-  if(!offline){if(offlineExpiryTimer)clearTimeout(offlineExpiryTimer);window.__refreshGbaSaves?.();window.__flushGbaQueue?.();}
+  if(offline){setTimeout(()=>window.__refreshGbaSaves?.(),0);}
+  else{if(offlineExpiryTimer)clearTimeout(offlineExpiryTimer);window.__refreshGbaSaves?.();window.__flushGbaQueue?.();}
  }
  form.addEventListener('submit',async event=>{event.preventDefault();error.textContent='';const b=document.getElementById('gba-login-submit');b.disabled=true;b.textContent='Signing in…';
   try{const password=passwordInput.value;const res=await nativeFetch(GATEWAY+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:accountInput.value,password})});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.error||'Login failed.');
@@ -7895,15 +7896,58 @@
  }
  }
 
+ async function getAccountCachedSaveResponse(input, account) {
+ if (!('caches' in window) || !['peeko', 'peeki'].includes(account)) return null;
+ try {
+ const url = new URL(input, window.location.href);
+ const game = url.pathname.endsWith('/saves') ? url.searchParams.get('game') : null;
+ url.search = game ? `?game=${encodeURIComponent(game)}` : '';
+ url.searchParams.set('__account', account);
+ const cache = await caches.open('gbaemu-saves-v5');
+ return await cache.match(url.href, { ignoreVary: true });
+ } catch (err) {
+ console.warn('Could not read account offline save cache:', err);
+ return null;
+ }
+ }
+
  async function refreshSaveDates() {
  updateCloudPanelHeader();
- if (!window.__gbaLogin?.account || !window.__gbaLogin?.token) {
+ const session = window.__gbaLogin;
+ if (!session?.account) {
    setCloudSyncState('offline', 'Sign in');
    return;
  }
- // The service worker serves the cached save index when offline, so still try
- // the request: it either comes back from cache or fails cleanly below.
- const offline = !navigator.onLine;
+ const offline = !navigator.onLine || !session.token;
+ if (offline) {
+   const cached = await getAccountCachedSaveResponse(`${WORKER_URL}/saves?game=${encodeURIComponent(getGameKey())}`, session.account);
+   if (!cached) {
+     setCloudSyncState('offline', 'No cached saves');
+     backupHistoryList.innerHTML = '<div class="history-empty">No offline saves cached for this account. While online, sign in as this account and choose Cache All Saves.</div>';
+     peekoDateEl.textContent = 'Not cached';
+     peekiDateEl.textContent = 'Not cached';
+     latestAccountSaveEntry = null;
+     const loadLatestButton = document.getElementById('btn-load-latest-account');
+     if (loadLatestButton) loadLatestButton.disabled = true;
+     return;
+   }
+   try {
+     const gameRecord = await cached.json();
+     const latestCandidates = [normalizeSlotEntry(gameRecord[session.account]), normalizeSlotEntry(gameRecord[session.account + '_auto'])].filter(Boolean);
+     latestCandidates.sort((a,b) => new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime());
+     latestAccountSaveEntry = latestCandidates[0] || null;
+     const loadLatestButton = document.getElementById('btn-load-latest-account');
+     if (loadLatestButton) loadLatestButton.disabled = !latestAccountSaveEntry || !emulator;
+     updateLatestSummary(peekoDateEl, normalizeSlotEntry(gameRecord.peeko));
+     updateLatestSummary(peekiDateEl, normalizeSlotEntry(gameRecord.peeki));
+     renderBackupHistory(gameRecord);
+     setCloudSyncState('offline', 'Offline (cached)');
+   } catch (err) {
+     console.warn('Could not read cached save index:', err);
+     setCloudSyncState('offline', 'Cache error');
+   }
+   return;
+ }
  setCloudSyncState('syncing', offline ? 'Loading cached' : 'Checking');
  try {
  const gameKey = getGameKey();
@@ -8573,8 +8617,15 @@
  try {
  setCloudSyncState('syncing', 'Loading');
  setStatus(`Loading ${gameKey} save: ${label}...`);
- const sep = entry.url.includes('?') ? '&' : '?';
- const fileRes = await fetch(`${entry.url}${sep}t=${Date.now()}`);
+ let fileRes;
+ const session = window.__gbaLogin;
+ if (!navigator.onLine || !session?.token) {
+   fileRes = await getAccountCachedSaveResponse(entry.url, session?.account);
+   if (!fileRes) throw new Error('This save is not cached offline for the signed-in account. Connect online and use Cache All Saves.');
+ } else {
+   const sep = entry.url.includes('?') ? '&' : '?';
+   fileRes = await fetch(`${entry.url}${sep}t=${Date.now()}`);
+ }
  if (!fileRes.ok) throw new Error(`Download HTTP ${fileRes.status}`);
  const blob = await fileRes.blob();
 
