@@ -853,11 +853,23 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
 
     for (const call of calls) {
       const name = call.function.name;
+      const args = parseArgs(call.function.arguments);
+      const toolReason = ({
+        search_unbound_wiki: 'This is a Pokémon Unbound question, so I’m checking its dedicated wiki first. If it has no usable answer, the search tool can fall back to broader Pokémon references.',
+        search_bulbapedia: 'I’m checking Bulbapedia for general Pokémon mechanics, items, moves, abilities or species information.',
+        search_zelda_wiki: 'This is a Minish Cap question, so I’m checking the Zelda Wiki for game-specific information.',
+        search_zeldadungeon: 'This sounds like a walkthrough or progression question, so I’m checking Zelda Dungeon’s Minish Cap guides.',
+        search_web: 'I’m using web search as a backup because a broader set of sources may cover this question.',
+        fetch_page: 'I’m opening a relevant search result to check its fuller explanation rather than relying only on a snippet.'
+      })[name];
+      if (toolReason) events.push({ progress: toolReason });
       events.push({ tool: { name, status: 'running' } });
-      const result = await runServerTool(name, parseArgs(call.function.arguments), { mode, allWiki, question });
+      const result = await runServerTool(name, args, { mode, allWiki, question });
       events.push({ tool: { name, status: 'done' } });
       if (result.event) {
         events.push(result.event);
+        const foundLabel = result.event.wikiName || 'the reference source';
+        events.push({ progress: `I found ${result.event.wiki.length} usable page${result.event.wiki.length === 1 ? '' : 's'} from ${foundLabel}. I’ll use those pages to check the relevant details.` });
         searched++;
         // Remember the last reference set for the no-answer fallback below.
         if (result.event.source === 'wiki' || result.event.source === 'web') {
@@ -865,6 +877,8 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
           source = result.event.source;
           label = result.event.wikiName || null;
         }
+      } else if (result.content) {
+        events.push({ progress: `That search did not return a usable page: ${clip(result.content, 180)} I’ll try another available source if needed.` });
       }
       wire.push({ role: 'tool', tool_call_id: call.id, content: clip(result.content) });
     }
@@ -877,6 +891,19 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
     if (!searched) {
       const plan = await generateSearchPlan(question, mode, apiKey, hasKey);
       if (!plan || plan.needsSearch !== false) {
+        const plannedSource = plan?.source || 'wiki';
+        const sourceReason = mode === 'minish'
+          ? (plannedSource === 'dungeon'
+            ? 'The question appears to involve progression, so I’m prioritizing a Minish Cap walkthrough guide.'
+            : plannedSource === 'web'
+              ? 'I couldn’t identify a sufficiently specific wiki lookup, so I’m using web search as a backup.'
+              : 'I’m prioritizing Zelda Wiki because it is the main reference for Minish Cap game facts.')
+          : (plannedSource === 'bulbapedia'
+            ? 'This appears to be a general Pokémon question, so Bulbapedia is the best starting reference.'
+            : plannedSource === 'web'
+              ? 'I’m using Pokémon Unbound-targeted web search because the usual wiki references may not cover this.'
+              : 'This appears to need Pokémon Unbound-specific information, so I’m prioritizing the Unbound Wiki.');
+        events.push({ progress: sourceReason });
         const ref = await lookupReference({
           mode,
           query: plan?.query || question,
@@ -895,6 +922,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
             wikiName: ref.label || (mode === 'minish' ? 'Zelda Wiki' : 'Unbound Wiki'),
             query: plan?.query || question
           });
+          events.push({ progress: `The lookup returned ${ref.wiki.urls.length} usable page${ref.wiki.urls.length === 1 ? '' : 's'} from ${ref.label || (mode === 'minish' ? 'Zelda Wiki' : 'Unbound Wiki')}. I’ll base the answer on those references and keep it within the spoiler-free rules.` });
           wire.push({ role: 'user', content: wikiMessage(ref.wiki, ref.source, mode, ref.label) });
         }
       }
