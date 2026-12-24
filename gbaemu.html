@@ -11193,17 +11193,163 @@
  }
 
  function aiBuildContext() {
-  if (!aiContextToggle.checked) return null;
-  const romName = String(currentRomName || '').toLowerCase();
-  return {
-    game: currentRomName || null,
-    gameKey: currentRomName ? getGameKey() : null,
-    gameLabel: romName.includes('pokemon') || romName.includes('unbound')
-      ? 'Pokémon Unbound'
-      : romName.includes('minishcap')
-        ? 'The Minish Cap'
-        : (currentRomName || null)
-  };
+ if (!aiContextToggle.checked) return null;
+ const romName = String(currentRomName || '').toLowerCase();
+ return {
+ game: currentRomName || null,
+ gameKey: currentRomName ? getGameKey() : null,
+ gameLabel: romName.includes('pokemon') || romName.includes('unbound')
+ ? 'Pokémon Unbound'
+ : romName.includes('minishcap')
+ ? 'The Minish Cap'
+ : (currentRomName || null)
+ };
+ }
+
+ const AI_TOOL_LABELS = {
+ search_unbound_wiki: 'Searching the Unbound Wiki',
+ search_zelda_wiki: 'Searching Zelda Wiki',
+ search_zeldadungeon: 'Searching Zelda Dungeon',
+ search_web: 'Searching the web',
+ fetch_page: 'Reading a page',
+ };
+ function aiToolLabel(name) {
+ return AI_TOOL_LABELS[name] || `Running ${name}`;
+ }
+
+ function aiSetBusy(busy) {
+ aiInput.disabled = busy || aiPassword === null;
+ aiSendBtn.disabled = busy || aiPassword === null;
+ aiStopBtn.hidden = !busy;
+ }
+
+ async function aiSend(text) {
+ if (aiPassword === null || aiController) return;
+ const userContent = text;
+ aiHistory.push({ role: 'user', content: userContent });
+ aiAddMessage('user', text);
+ aiInput.value = '';
+ aiSetBusy(true);
+ aiSetStatus('Waiting for reply…', 'thinking');
+ const bubble = aiAddMessage('assistant', '', true);
+ const controller = new AbortController();
+ aiController = controller;
+ aiStopTyping();
+ aiTypeShown = '';
+ aiTypeTarget = '';
+ let raw = '';
+ let full = '';
+ let answerStarted = false;
+ const wire = aiHistory.slice(-20);
+ try {
+ for (let hop = 0; hop < 50; hop++) {
+ if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
+ const response = await fetch(AI_WORKER_URL, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ messages: wire,
+ context: aiBuildContext(),
+ allWiki: aiAllWikiToggle.checked,
+ stream: true
+ }),
+ cache: 'no-store',
+ redirect: 'error',
+ signal: controller.signal
+ });
+ if (aiController !== controller) return;
+ if (response.status === 401) {
+   aiLock();
+   return;
+ }
+ if (response.status === 503) {
+   let detail = '';
+   try {
+     const body = await response.text();
+     if (body) {
+       try {
+         const data = JSON.parse(body);
+         detail = data.error?.message || data.error || data.message || '';
+         if (typeof detail !== 'string') detail = JSON.stringify(detail);
+       } catch {
+         detail = body;
+       }
+     }
+   } catch {}
+   const message = detail
+     ? `AI service returned 503: ${detail}`
+     : 'AI service returned 503 (temporarily unavailable). Please try again shortly.';
+   aiSetStatus(message, 'bad');
+   aiSetBubble(bubble, `Error: ${message}`);
+   aiHistory.pop();
+   aiSetBusy(false);
+   return;
+ }
+ if (!response.ok) {
+ let message = `HTTP ${response.status}`;
+ try { const data = await response.json(); message = data.error || message; } catch {}
+ throw new Error(message);
+ }
+ if (!response.body) throw new Error('No response stream from the Worker.');
+ const reader = response.body.getReader();
+ const decoder = new TextDecoder();
+ let buffer = '';
+  while (true) {
+ const { done, value } = await reader.read();
+ if (aiController !== controller) return;
+ if (done) break;
+ buffer += decoder.decode(value, { stream: true });
+ let split;
+ while ((split = buffer.indexOf('\n\n')) !== -1) {
+ const chunk = buffer.slice(0, split).trim();
+ buffer = buffer.slice(split + 2);
+ const line = chunk.split('\n').find((part) => part.startsWith('data:'));
+ if (!line) continue;
+ const data = line.slice(5).trim();
+ if (data === '[DONE]') continue;
+ let event;
+ try { event = JSON.parse(data); } catch { continue; }
+ if (event.error) throw new Error(event.error);
+ if (Array.isArray(event.wiki)) {
+ const label = event.wikiName || (event.source === 'web' ? 'web search' : 'Unbound Wiki');
+ const checked = event.wiki.length
+ ? `Checked ${label} · ${event.wiki.length} page${event.wiki.length === 1 ? '' : 's'}`
+ : `No matching pages from ${label}`;
+ aiAddThoughtStep(bubble, checked);
+ aiSetStatus(checked, 'thinking');
+ continue;
+ }
+ if (event.tool && event.tool.status === 'running') {
+ const activity = `Using ${aiToolLabel(event.tool.name)}`;
+ aiAddThoughtStep(bubble, activity);
+ aiSetStatus(activity + '…', 'thinking');
+ continue;
+ }
+ if (event.tool && event.tool.status === 'done') {
+ aiAddThoughtStep(bubble, `Finished ${aiToolLabel(event.tool.name)}.`);
+ continue;
+ }
+  if (event.thinking || event.reasoning) {
+ // Private model reasoning is intentionally not displayed; show observable tool activity.
+ continue;
+ }
+ if (typeof event.delta === 'string') {
+ raw += event.delta;
+ const visible = aiStripThinking(raw);
+ if (visible !== full) {
+ full = visible;
+ if (!answerStarted && full.length) {
+ answerStarted = true;
+ aiFinishThought(bubble);
+ }
+ if (answerStarted) {
+ aiQueueTypedText(bubble, visible);
+ }
+ }
+ }
+ }
+ }
+ break;
   }
   if (!full) {
  aiStopTyping();
