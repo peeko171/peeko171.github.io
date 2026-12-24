@@ -2767,14 +2767,6 @@
   .ai-thinking { display: block; width: 100%; color: var(--text-muted); font-size: 0.8rem; }
   .ai-thinking summary { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; color: #c4b5fd; font-weight: 700; cursor: pointer; list-style: none; user-select: none; }
   .ai-thinking summary::-webkit-details-marker { display: none; }
-  .ai-thinking-dots::after { content: "."; display: inline-block; min-width: 1.2em; text-align: left; animation: ai-thinking-dots 1.25s steps(1, end) infinite; }
-  @keyframes ai-thinking-dots {
-    0%, 100% { content: "."; }
-    20% { content: ".."; }
-    40% { content: "..."; }
-    60% { content: ".."; }
-    80% { content: "."; }
-  }
   .ai-thinking summary::after { content: "▾"; color: var(--text-muted); font-size: 0.75rem; transition: transform 160ms ease; }
   .ai-thinking[open] summary::after { transform: rotate(180deg); }
   .ai-thinking.done summary { color: var(--text-muted); }
@@ -11153,10 +11145,19 @@
  const details = document.createElement('details');
  details.className = 'ai-thinking';
  const summary = document.createElement('summary');
- summary.append('Thinking');
- const dots = document.createElement('span');
- dots.className = 'ai-thinking-dots';
- summary.appendChild(dots);
+ const thinkingLabel = document.createTextNode('Computing.');
+ summary.append(thinkingLabel);
+ const thinkingFrames = ['Computing.', 'Computing..', 'Computing...', 'Computing ..', 'Computing  .', 'Computing   '];
+ let thinkingFrame = 0;
+ const thinkingTimer = setInterval(() => {
+   if (!details.isConnected || details.classList.contains('done')) {
+     clearInterval(thinkingTimer);
+     return;
+   }
+   thinkingFrame = (thinkingFrame + 1) % thinkingFrames.length;
+   thinkingLabel.textContent = thinkingFrames[thinkingFrame];
+ }, 350);
+ bubble._aiThinkingTimer = thinkingTimer;
  const log = document.createElement('div');
  log.className = 'ai-thinking-log';
  log.setAttribute('aria-live', 'polite');
@@ -11195,6 +11196,10 @@
  function aiFinishThought(bubble, label = 'What I checked') {
  const details = bubble?._aiThoughtDetails;
  if (!details) return;
+ if (bubble._aiThinkingTimer) {
+   clearInterval(bubble._aiThinkingTimer);
+   bubble._aiThinkingTimer = null;
+ }
  details.classList.add('done');
  if (bubble._aiThoughtSummary) bubble._aiThoughtSummary.textContent = label;
  }
