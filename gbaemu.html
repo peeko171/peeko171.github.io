@@ -3418,7 +3418,7 @@
  <div class="tool-pane" id="settings-pane-saves" role="tabpanel" aria-labelledby="settings-tab-btn-saves">
  <div class="tool-section">
  <h3>Offline access</h3>
- <div class="tool-row" id="settings-offline-login-row"><span>Offline login is disabled after an online login.</span><button id="settings-enable-offline-login" class="secondary" type="button">Enable Offline Login</button><span id="settings-offline-login-status" class="tool-hint" aria-live="polite"></span></div>
+ <div class="tool-row" id="settings-offline-login-row"><span>Offline login is disabled after an online login.</span><button id="settings-enable-offline-login" class="secondary" type="button">Enable Offline Login</button><span id="settings-offline-login-status" class="tool-hint" aria-live="polite"></span></div><div class="tool-row" id="settings-offline-password-row" hidden><label for="settings-offline-password">Confirm account password</label><input id="settings-offline-password" type="password" autocomplete="current-password" placeholder="Account password" /><button id="settings-offline-password-confirm" type="button">Verify &amp; Enable</button><button id="settings-offline-password-cancel" class="secondary" type="button">Cancel</button></div>
  <p class="tool-hint">Online login is preferred whenever the login server is reachable. Enabling offline login stores a password verifier on this device; it is not your server token.</p>
  <div class="tool-row" id="settings-cache-row"></div>
  <div class="tool-row" id="settings-saves-cache-row"></div>
@@ -3687,13 +3687,53 @@
   }catch(e){error.textContent=e.message||'Login failed.';}finally{offlineButton.disabled=false;offlineButton.textContent='Log in offline (server first)';}
  });
  document.addEventListener('visibilitychange',()=>{if(offlineSession&&!document.hidden)scheduleOfflineExpiry();});
- document.getElementById('settings-enable-offline-login')?.addEventListener('click',async()=>{
-  const status=document.getElementById('settings-offline-login-status');
-  if(!account||offlineSession){if(status)status.textContent='Log in online first to enable offline access.';return;}
-  const password=prompt('Enter your account password to enable offline login on this device:');
-  if(password===null)return;
-  try{const credentialId=await saveOfflineCredential(account,password);if(status)status.textContent='Offline login enabled for 24 hours. Device ID: '+credentialId;}
-  catch(e){if(status)status.textContent=e.message||'Could not enable offline login.';}
+ const enableOfflineButton=document.getElementById('settings-enable-offline-login');
+ const offlinePasswordRow=document.getElementById('settings-offline-password-row');
+ const offlinePasswordInput=document.getElementById('settings-offline-password');
+ const offlinePasswordConfirm=document.getElementById('settings-offline-password-confirm');
+ const offlinePasswordCancel=document.getElementById('settings-offline-password-cancel');
+ const offlinePasswordStatus=document.getElementById('settings-offline-login-status');
+ enableOfflineButton?.addEventListener('click',()=>{
+  if(!account||offlineSession){if(offlinePasswordStatus)offlinePasswordStatus.textContent='Log in online first to enable offline access.';return;}
+  offlinePasswordRow.hidden=false;
+  offlinePasswordInput.value='';
+  if(offlinePasswordStatus)offlinePasswordStatus.textContent='Enter your account password. It will be checked with the login server before offline access is enabled.';
+  offlinePasswordInput.focus();
+ });
+ offlinePasswordCancel?.addEventListener('click',()=>{
+  offlinePasswordRow.hidden=true;
+  offlinePasswordInput.value='';
+  if(offlinePasswordStatus)offlinePasswordStatus.textContent='';
+ });
+ offlinePasswordConfirm?.addEventListener('click',async()=>{
+  const password=offlinePasswordInput.value;
+  if(!password){if(offlinePasswordStatus)offlinePasswordStatus.textContent='Enter your password first.';offlinePasswordInput.focus();return;}
+  if(!account||offlineSession){if(offlinePasswordStatus)offlinePasswordStatus.textContent='Log in online first to enable offline access.';return;}
+  offlinePasswordConfirm.disabled=true;
+  enableOfflineButton.disabled=true;
+  offlinePasswordConfirm.textContent='Verifying…';
+  if(offlinePasswordStatus)offlinePasswordStatus.textContent='Checking password with the login server…';
+  try{
+   const response=await nativeFetch(GATEWAY+'/login',{
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({account,password}),
+    cache:'no-store'
+   });
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(data.error||'Password verification failed.');
+   if(String(data.account||'').toLowerCase()!==String(account).toLowerCase()||!data.token)throw new Error('The login server did not confirm this account. Offline access was not enabled.');
+   const credentialId=await saveOfflineCredential(account,password);
+   offlinePasswordRow.hidden=true;
+   offlinePasswordInput.value='';
+   if(offlinePasswordStatus)offlinePasswordStatus.textContent='Password verified. Offline login enabled for 24 hours. Device ID: '+credentialId;
+  }catch(e){
+   if(offlinePasswordStatus)offlinePasswordStatus.textContent=e.message||'Could not verify password. Offline access was not enabled.';
+  }finally{
+   offlinePasswordConfirm.disabled=false;
+   enableOfflineButton.disabled=false;
+   offlinePasswordConfirm.textContent='Verify & Enable';
+  }
  });
  logout.addEventListener('click',()=>{lock();location.reload();});
  window.addEventListener('pagehide',lock);window.addEventListener('pageshow',e=>{if(e.persisted)lock();});window.addEventListener('popstate',lock);
