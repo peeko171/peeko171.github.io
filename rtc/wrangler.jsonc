@@ -1,8 +1,8 @@
 {
   "name": "rtc",
   "main": "src/worker.js",
-  "workers_dev": true,
-  "preview_urls": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-12-10",
   "vars": {
     "EXPRESSTURN_URLS": "turn:free.expressturn.com:3478?transport=udp,turn:free.expressturn.com:3478?transport=tcp (or turn:free.expressturn.com:3478",
