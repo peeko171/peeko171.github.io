@@ -575,6 +575,59 @@ self.addEventListener('message', (event) => {
     return;
   }
 
+  // Keep save-cache access and cache naming entirely inside this worker.
+  if (data.type === 'READ_SAVE_CACHE') {
+    event.waitUntil((async () => {
+      try {
+        if (!['peeko', 'peeki'].includes(data.account) || typeof data.url !== 'string') {
+          throw new Error('Invalid account or save-cache URL.');
+        }
+        const url = new URL(data.url, self.location.origin);
+        if (url.origin !== 'https://gba-login.peeko171.workers.dev' || !url.pathname.endsWith('/saves')) {
+          throw new Error('Invalid save-cache URL.');
+        }
+        const cache = await caches.open(SAVE_CACHE_NAME);
+        const key = normalizeSaveUrl(url.href, data.account);
+        const cached = await cache.match(key, { ignoreVary: true });
+        if (!cached) {
+          event.ports?.[0]?.postMessage({ found: false });
+          return;
+        }
+        event.ports?.[0]?.postMessage({
+          found: true,
+          body: await cached.text(),
+          status: cached.status,
+          contentType: cached.headers.get('Content-Type') || 'application/json'
+        });
+      } catch (err) {
+        event.ports?.[0]?.postMessage({ error: err?.message || 'Could not read cached save.' });
+      }
+    })());
+    return;
+  }
+
+  if (data.type === 'CLEAR_SAVE_CACHE') {
+    event.waitUntil((async () => {
+      try {
+        const cache = await caches.open(SAVE_CACHE_NAME);
+        if (typeof data.gameKey === 'string' && data.gameKey) {
+          const indexUrl = saveIndexUrl(data.gameKey);
+          for (const account of ['peeko', 'peeki']) {
+            await cache.delete(normalizeSaveUrl(indexUrl, account), { ignoreVary: true });
+          }
+        }
+        if (typeof data.fileId === 'string' && data.fileId) {
+          const fileUrl = `${SAVE_WORKER_URL}/file/${encodeURIComponent(data.fileId)}`;
+          await cache.delete(fileUrl, { ignoreSearch: true, ignoreVary: true });
+        }
+        event.ports?.[0]?.postMessage({ ok: true });
+      } catch (err) {
+        event.ports?.[0]?.postMessage({ error: err?.message || 'Could not clear cached save.' });
+      }
+    })());
+    return;
+  }
+
   if (data.type === 'CACHE_STATUS') {
     // Reply directly to the requesting page; a first-load page may not yet
     // be controlled by this service worker and would miss a normal broadcast.
