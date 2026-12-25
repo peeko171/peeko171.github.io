@@ -6979,6 +6979,35 @@
  ]).catch(() => false);
  }
 
+ function requestServiceWorkerData(message, timeoutMs = 5000) {
+ if (!('serviceWorker' in navigator) || typeof MessageChannel === 'undefined') {
+ return Promise.reject(new Error('Service worker messaging is unavailable.'));
+ }
+ return Promise.race([
+ navigator.serviceWorker.ready.then((registration) => new Promise((resolve, reject) => {
+ const worker = navigator.serviceWorker.controller || registration.active;
+ if (!worker) {
+ reject(new Error('No active service worker.'));
+ return;
+ }
+ const channel = new MessageChannel();
+ const timer = setTimeout(() => {
+ channel.port1.close();
+ reject(new Error('Service worker request timed out.'));
+ }, timeoutMs);
+ channel.port1.onmessage = (event) => {
+ clearTimeout(timer);
+ channel.port1.close();
+ const data = event.data || {};
+ if (data.error) reject(new Error(data.error));
+ else resolve(data);
+ };
+ worker.postMessage(message, [channel.port2]);
+ })),
+ new Promise((_, reject) => setTimeout(() => reject(new Error('Service worker request timed out.')), timeoutMs + 100))
+ ]);
+ }
+
  async function writeCachedRomBlob(romUrl, blob, contentType = 'application/octet-stream') {
  if (!(blob instanceof Blob)) return;
  try {
@@ -7761,18 +7790,12 @@
  }
 
  async function clearDeletedSaveFromCache(gameKey, fileId) {
- if (!('caches' in window)) return;
  try {
- const cache = await caches.open('gbaemu-saves-v1');
- // Drop the cached index so the next refresh fetches fresh metadata; the
- // service worker then repopulates it from the network.
- await cache.delete(`${WORKER_URL}/saves?game=${encodeURIComponent(gameKey)}`, { ignoreVary: true });
- if (fileId) {
- await cache.delete(`${WORKER_URL}/file/${encodeURIComponent(fileId)}`, {
- ignoreSearch: true,
- ignoreVary: true
+ await requestServiceWorkerData({
+ type: 'CLEAR_SAVE_CACHE',
+ gameKey,
+ fileId
  });
- }
  } catch (err) {
  console.warn('Could not clear cached cloud save:', err);
  }
@@ -7949,14 +7972,22 @@
  }
 
  async function getAccountCachedSaveResponse(input, account) {
- if (!('caches' in window) || !['peeko', 'peeki'].includes(account)) return null;
+ if (!('serviceWorker' in navigator) || !['peeko', 'peeki'].includes(account)) return null;
  try {
  const url = new URL(input, window.location.href);
  const game = url.pathname.endsWith('/saves') ? url.searchParams.get('game') : null;
  url.search = game ? `?game=${encodeURIComponent(game)}` : '';
  url.searchParams.set('__account', account);
- const cache = await caches.open('gbaemu-saves-v5');
- return await cache.match(url.href, { ignoreVary: true });
+ const result = await requestServiceWorkerData({
+ type: 'READ_SAVE_CACHE',
+ url: url.href,
+ account
+ });
+ if (!result?.found) return null;
+ return new Response(result.body, {
+ status: result.status || 200,
+ headers: { 'Content-Type': result.contentType || 'application/json' }
+ });
  } catch (err) {
  console.warn('Could not read account offline save cache:', err);
  return null;
