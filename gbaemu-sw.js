@@ -1,9 +1,9 @@
 // Bump a name to invalidate that cache: the activate handler deletes every
 // older gbaemu-* cache, so stale app files, ROMs, and cloud saves are discarded
 // on update. The save cache is versioned separately so it survives app refreshes.
-const CACHE_NAME = 'gbaemu-v23-login';
-const ROM_CACHE_NAME = 'gbaemu-roms-v7';
-const SAVE_CACHE_NAME = 'gbaemu-saves-v7';
+const CACHE_NAME = 'gbaemu-v24-login';
+const ROM_CACHE_NAME = 'gbaemu-roms-v8';
+const SAVE_CACHE_NAME = 'gbaemu-saves-v8';
 
 // Offline save queue + background upload
 const SAVE_WORKER_URL = 'https://gba-login.peeko171.workers.dev';
