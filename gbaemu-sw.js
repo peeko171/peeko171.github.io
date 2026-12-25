@@ -598,12 +598,15 @@ self.addEventListener('message', (event) => {
           event.ports?.[0]?.postMessage({ found: false });
           return;
         }
-        event.ports?.[0]?.postMessage({
+        const body = await cached.arrayBuffer();
+        const reply = event.ports?.[0];
+        if (!reply) throw new Error('No response channel for cached save.');
+        reply.postMessage({
           found: true,
-          body: await cached.text(),
+          body,
           status: cached.status,
-          contentType: cached.headers.get('Content-Type') || 'application/json'
-        });
+          contentType: cached.headers.get('Content-Type') || 'application/octet-stream'
+        }, [body]);
       } catch (err) {
         event.ports?.[0]?.postMessage({ error: err?.message || 'Could not read cached save.' });
       }
