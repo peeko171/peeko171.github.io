@@ -583,12 +583,17 @@ self.addEventListener('message', (event) => {
           throw new Error('Invalid account or save-cache URL.');
         }
         const url = new URL(data.url, self.location.origin);
-        if (url.origin !== 'https://gba-login.peeko171.workers.dev' || !url.pathname.endsWith('/saves')) {
+        const isSaveIndex = url.pathname === '/saves';
+        const isSaveFile = /^\/file\/[^/]+$/.test(url.pathname);
+        if (url.origin !== SAVE_WORKER_URL || (!isSaveIndex && !isSaveFile)) {
           throw new Error('Invalid save-cache URL.');
         }
         const cache = await caches.open(SAVE_CACHE_NAME);
         const key = normalizeSaveUrl(url.href, data.account);
-        const cached = await cache.match(key, { ignoreVary: true });
+        const cached = await cache.match(key, {
+          ignoreSearch: isSaveFile,
+          ignoreVary: true
+        });
         if (!cached) {
           event.ports?.[0]?.postMessage({ found: false });
           return;
