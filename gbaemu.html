@@ -3611,7 +3611,7 @@
  const passwordInput=document.getElementById('gba-login-password'),error=document.getElementById('gba-login-error');
  const logout=document.getElementById('gba-login-logout'),offlineButton=document.getElementById('gba-login-offline');let token=null,account=null,offlineSession=false,offlineExpiryTimer=null;
  const nativeFetch=window.fetch.bind(window);
- const OFFLINE_CREDENTIAL_PREFIX='gba-offline-login-v1:',OFFLINE_REVALIDATE_MS=24*60*60*1000;
+ const OFFLINE_CREDENTIAL_PREFIX='gba-offline-login-v1:',OFFLINE_REVALIDATE_MS=7*24*60*60*1000;
  const encoder=new TextEncoder();
  window.__gbaLogin={get account(){return account;},get token(){return token;},get offline(){return offlineSession;},gateway:GATEWAY};
  function lock(){if(offlineExpiryTimer)clearTimeout(offlineExpiryTimer);offlineExpiryTimer=null;token=null;account=null;offlineSession=false;app.hidden=true;app.inert=true;screen.hidden=false;logout.hidden=true;passwordInput.value='';window.dispatchEvent(new Event('gba-login-expired'));}
@@ -3738,7 +3738,7 @@
    const credentialId=await saveOfflineCredential(account,password);
    offlinePasswordRow.hidden=true;
    offlinePasswordInput.value='';
-   if(offlinePasswordStatus)offlinePasswordStatus.textContent='Password verified. Offline login enabled for 24 hours. Device ID: '+credentialId;
+   if(offlinePasswordStatus)offlinePasswordStatus.textContent='Password verified. Offline login enabled for 7 days. Device ID: '+credentialId;
   }catch(e){
    if(offlinePasswordStatus)offlinePasswordStatus.textContent=e.message||'Could not verify password. Offline access was not enabled.';
   }finally{
