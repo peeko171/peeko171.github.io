@@ -684,7 +684,7 @@ const SEARCH_TOOLS = {
   ),
   map: fnTool(
     'search_unbound_map',
-    'Search the structured Pokémon Unbound map dataset for map sections, nearby areas and recorded cardinal connections. Use for map-layout and route questions. Do not assume a recorded connection proves a crossing is walkable; doors, scripted warps and story gates are not represented.',
+    'Search the expanded Pokémon Unbound world database: 619 map sections, location aliases, section metadata, connection-coordinate references, and a derived route graph. Use for map-layout and route questions. Walkability confidence is preserved; doors, scripted warps, landmarks, floor names and story gates are explicitly unknown when the source does not provide them.',
     { query: { type: 'string', description: 'Map name, area, or concise route/location search phrase.' } },
     ['query']
   ),
@@ -795,11 +795,25 @@ function normalizeMapName(value) {
 function findMapSections(data, name) {
   const needle = normalizeMapName(name);
   if (!needle) return [];
+  const indexed = data.locationIndex?.[needle];
+  if (indexed?.ids?.length) {
+    return indexed.ids.map(id => ({ id, section: data.sections[id], matchedAs: indexed.matchedAs }))
+      .filter(entry => entry.section);
+  }
   const entries = Object.entries(data.sections).map(([id, section]) => ({
     id, section, normalized: normalizeMapName(section.name)
   }));
   const exact = entries.filter(entry => entry.normalized === needle);
   if (exact.length) return exact;
+  const aliasHits = Object.entries(data.locationIndex || {}).filter(([alias]) =>
+    alias.includes(needle) || needle.includes(alias)
+  );
+  if (aliasHits.length) {
+    const bestLength = Math.max(...aliasHits.map(([alias]) => alias.length));
+    const best = aliasHits.filter(([alias]) => alias.length === bestLength);
+    const ids = new Set(best.flatMap(([, value]) => value.ids || []));
+    return entries.filter(entry => ids.has(entry.id));
+  }
   let matches = entries.filter(entry => entry.normalized.includes(needle) || needle.includes(entry.normalized));
   if (!matches.length) {
     const words = needle.split(' ').filter(word => word.length > 2);
@@ -912,10 +926,21 @@ async function runServerTool(name, args, ctx) {
       if (!section) {
         return { content: 'The current map ID (' + id + ') was read, but it is not present in the available Unbound map-name dataset. Player tile: (' + location.x + ', ' + location.y + '). Do not guess the area name.' };
       }
+      const meta = data.sectionMetadata?.[id] || null;
+      const exits = (section.connections || []).map(edge => {
+        const dx = Number(edge.x) - location.x;
+        const dy = Number(edge.y) - location.y;
+        return { edge, distance: Math.abs(dx) + Math.abs(dy) };
+      }).sort((a, b) => a.distance - b.distance).slice(0, 4);
+      const nearby = exits.length ? '\\nNearest recorded map-header connection coordinates (Manhattan tile distance; not a pathfinding guarantee): ' +
+        exits.map(({ edge, distance }) => edge.direction + ' at (' + edge.x + ',' + edge.y + '), ' +
+          distance + ' tiles by coordinate distance, to ' + (edge.targetName || data.sections[edge.target]?.name || edge.target) +
+          (edge.traversableEdgePair ? '' : ' [walkability unconfirmed]')).join('; ') : '';
       return { content: 'Current Pokémon Unbound location: ' + section.name +
         '. Map section ID: ' + id + '. Map group: ' + location.mapGroup +
         '. Map number: ' + location.mapNumber + '. Player tile coordinates: X=' +
-        location.x + ', Y=' + location.y + '. These values came from a targeted read of only the location and position fields, not a RAM dump.' };
+        location.x + ', Y=' + location.y + '. Recorded cardinal exits: ' + (meta?.connectionCount ?? (section.connections || []).length) +
+        '.' + nearby + ' These values came from a targeted read of only the location and position fields, not a RAM dump.' };
     } catch (error) {
       return { content: 'Current location map lookup failed: ' + clip(error.message, 250) };
     }
