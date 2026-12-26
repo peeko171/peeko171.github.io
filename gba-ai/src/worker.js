@@ -909,7 +909,12 @@ async function searchUnboundMap(args, question) {
         edge.direction + " -> " + (edge.targetName || data.sections[edge.target]?.name || edge.target) +
         (edge.traversableEdgePair ? "" : " (walkable crossing unconfirmed)")
       );
-      return "section " + id + (links.length ? ": " + links.join("; ") : ": no cardinal connections recorded");
+      const network = data.connectivityIndex?.[id];
+      const networkNote = network
+        ? " [network component " + network.undirectedComponent + "; " + network.recordedExits +
+          " recorded exits, " + network.confirmedExits + " confirmed walkable]"
+        : "";
+      return "section " + id + (links.length ? ": " + links.join("; ") : ": no cardinal connections recorded") + networkNote;
     });
     return name + ": " + details.join(" | ");
   });
