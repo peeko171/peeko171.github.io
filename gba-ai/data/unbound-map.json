@@ -29296,13 +29296,247 @@
       "mapSectionIds": [],
       "recordStatus": "catalog-only",
       "source": "Pokémon Unbound Wiki all-locations index; catalog name only, with no unverified map IDs or transitions."
+    },
+    "cave of being": {
+      "name": "Cave of Being",
+      "aliases": [],
+      "mapSectionIds": [
+        "1.82"
+      ],
+      "recordStatus": "mapped",
+      "source": "Exact map-section name and section ID from the pinned Pokémon Unbound map dataset."
+    },
+    "island cave": {
+      "name": "Island Cave",
+      "aliases": [],
+      "mapSectionIds": [
+        "2.53"
+      ],
+      "recordStatus": "mapped",
+      "source": "Exact map-section name and section ID from the pinned Pokémon Unbound map dataset."
     }
   },
   "locationCatalogMetadata": {
-    "entryCount": 193,
-    "mappedEntries": 71,
+    "entryCount": 195,
+    "mappedEntries": 73,
     "catalogOnlyEntries": 122,
-    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated. Added every distinct named location from the v2.1.1.1 location guide; exact-label entries without independently verified map-header IDs remain catalog-only. Cross-referenced against the Pokémon Unbound Wiki all-locations index; missing named areas were added as catalog-only where map IDs could not be independently verified.",
+    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated. Added every distinct named location from the v2.1.1.1 location guide; exact-label entries without independently verified map-header IDs remain catalog-only. Cross-referenced against the Pokémon Unbound Wiki all-locations index; missing named areas were added as catalog-only where map IDs could not be independently verified. Added Cave of Being and Island Cave from exact map-section names/IDs. Added caveSectionIndex with source-backed section IDs and only explicitly recorded cardinal connections; entrance warps and doors remain unverified where absent from the source.",
     "source": "https://jimineybillybob1.github.io/pokemon-unbound-guide/"
+  },
+  "caveSectionIndex": {
+    "source": "Pinned map-section dataset in this file",
+    "note": "These are exact section names and IDs from the source map data. recordedConnections contains only source-recorded cardinal MapConnection links; it is not a complete entrance/door/warp index. Empty recordedConnections does not mean a cave has no entrance.",
+    "entries": {
+      "Frost Mountain": {
+        "mapSectionIds": [
+          "1.26",
+          "48.1",
+          "50.0",
+          "50.1"
+        ],
+        "recordedConnections": []
+      },
+      "Valley Cave": {
+        "mapSectionIds": [
+          "1.27",
+          "47.0",
+          "47.1",
+          "47.2",
+          "47.3"
+        ],
+        "recordedConnections": []
+      },
+      "Icicle Cave": {
+        "mapSectionIds": [
+          "1.28",
+          "1.93",
+          "43.0",
+          "43.1",
+          "43.2",
+          "43.3",
+          "43.4",
+          "43.5",
+          "43.6",
+          "43.7"
+        ],
+        "recordedConnections": []
+      },
+      "Cinder Volcano": {
+        "mapSectionIds": [
+          "1.29",
+          "1.46",
+          "1.47",
+          "1.48",
+          "1.49",
+          "1.50",
+          "1.51",
+          "1.52",
+          "1.53",
+          "1.54",
+          "45.3",
+          "45.4",
+          "45.5"
+        ],
+        "recordedConnections": []
+      },
+      "Victory Road": {
+        "mapSectionIds": [
+          "1.30",
+          "1.55",
+          "1.95",
+          "2.48",
+          "2.49",
+          "2.50",
+          "55.0",
+          "55.1",
+          "55.2",
+          "55.3",
+          "55.4",
+          "55.5",
+          "55.6",
+          "55.7",
+          "55.8"
+        ],
+        "recordedConnections": []
+      },
+      "Underground Pass": {
+        "mapSectionIds": [
+          "1.31",
+          "1.32"
+        ],
+        "recordedConnections": [
+          {
+            "from": "1.31",
+            "direction": "west",
+            "target": "1.32",
+            "targetName": "Underground Pass",
+            "x": 0,
+            "y": 3,
+            "targetX": 79,
+            "targetY": 3,
+            "traversableEdgePair": true
+          },
+          {
+            "from": "1.32",
+            "direction": "east",
+            "target": "1.31",
+            "targetName": "Underground Pass",
+            "x": 79,
+            "y": 3,
+            "targetX": 0,
+            "targetY": 3,
+            "traversableEdgePair": true
+          }
+        ]
+      },
+      "Rift Cave": {
+        "mapSectionIds": [
+          "1.33",
+          "1.34",
+          "1.35",
+          "1.36"
+        ],
+        "recordedConnections": [
+          {
+            "from": "1.35",
+            "direction": "south",
+            "target": "1.35",
+            "targetName": "Rift Cave",
+            "x": 29,
+            "y": 38,
+            "targetX": 29,
+            "targetY": 0,
+            "traversableEdgePair": true
+          },
+          {
+            "from": "1.35",
+            "direction": "north",
+            "target": "1.35",
+            "targetName": "Rift Cave",
+            "x": 29,
+            "y": 0,
+            "targetX": 29,
+            "targetY": 38,
+            "traversableEdgePair": true
+          },
+          {
+            "from": "1.35",
+            "direction": "west",
+            "target": "1.35",
+            "targetName": "Rift Cave",
+            "x": 0,
+            "y": 14,
+            "targetX": 58,
+            "targetY": 14,
+            "traversableEdgePair": true
+          },
+          {
+            "from": "1.35",
+            "direction": "east",
+            "target": "1.35",
+            "targetName": "Rift Cave",
+            "x": 58,
+            "y": 14,
+            "targetX": 0,
+            "targetY": 14,
+            "traversableEdgePair": true
+          }
+        ]
+      },
+      "Cave of Being": {
+        "mapSectionIds": [
+          "1.82"
+        ],
+        "recordedConnections": [
+          {
+            "from": "1.82",
+            "direction": "north",
+            "target": "3.7",
+            "targetName": "Crystal Peak",
+            "x": 13,
+            "y": 0,
+            "targetX": 25,
+            "targetY": 39,
+            "traversableEdgePair": false
+          }
+        ]
+      },
+      "Lost Tunnel": {
+        "mapSectionIds": [
+          "1.121",
+          "2.59"
+        ],
+        "recordedConnections": []
+      },
+      "Icy Hole": {
+        "mapSectionIds": [
+          "2.0",
+          "2.14"
+        ],
+        "recordedConnections": []
+      },
+      "Battle Mine": {
+        "mapSectionIds": [
+          "2.4",
+          "2.5"
+        ],
+        "recordedConnections": []
+      },
+      "Cliff Cave": {
+        "mapSectionIds": [
+          "2.34",
+          "52.0",
+          "52.1",
+          "52.2"
+        ],
+        "recordedConnections": []
+      },
+      "Island Cave": {
+        "mapSectionIds": [
+          "2.53"
+        ],
+        "recordedConnections": []
+      }
+    }
   }
 }
