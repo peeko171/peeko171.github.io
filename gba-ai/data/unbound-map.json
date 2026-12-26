@@ -29250,13 +29250,32 @@
       "mapSectionIds": [],
       "recordStatus": "catalog-only",
       "source": "Community Pokémon Unbound field-guide location index; cross-check against game data before treating as a map ID"
+    },
+    "ice hole": {
+      "name": "Ice Hole",
+      "aliases": [
+        "Ice Hole"
+      ],
+      "mapSectionIds": [],
+      "recordStatus": "catalog-only",
+      "source": "Pokémon Unbound Location Guide v2.1.1.1 (community field-guide data); entry name is sourced, but no map-header ID is verified for this exact label."
+    },
+    "route 9 autl woods": {
+      "name": "Route 9 + Autl Woods",
+      "aliases": [
+        "Route 9 and Autl Woods",
+        "Route 9 / Autl Woods"
+      ],
+      "mapSectionIds": [],
+      "recordStatus": "catalog-only",
+      "source": "Pokémon Unbound Location Guide v2.1.1.1 (community field-guide data); entry name is sourced, but no map-header ID is verified for this exact label."
     }
   },
   "locationCatalogMetadata": {
-    "entryCount": 188,
+    "entryCount": 190,
     "mappedEntries": 71,
-    "catalogOnlyEntries": 117,
-    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated.",
+    "catalogOnlyEntries": 119,
+    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated. Added every distinct named location from the v2.1.1.1 location guide; exact-label entries without independently verified map-header IDs remain catalog-only.",
     "source": "https://jimineybillybob1.github.io/pokemon-unbound-guide/"
   }
 }
