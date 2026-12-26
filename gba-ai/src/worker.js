@@ -890,7 +890,7 @@ async function searchUnboundMap(args, question) {
       ". Unconfirmed walkable crossings: " + uncertainCount +
       ". Route score: " + found.cost + " (confirmed crossing=1, unconfirmed crossing=6); the planner prioritizes confirmed walkability over raw hop count. " +
       (uncertainCount ? "At least one transition still needs in-game verification. " : "Every listed transition has a paired walkable edge in the source data. ") +
-      "This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: "
+      "This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: " +
       data.source + " (CC0-1.0)." };
   }
 
