@@ -682,6 +682,12 @@ const SEARCH_TOOLS = {
     {},
     []
   ),
+  map: fnTool(
+    'search_unbound_map',
+    'Search the structured Pokémon Unbound map dataset for map sections, nearby areas and recorded cardinal connections. Use for map-layout and route questions. Do not assume a recorded connection proves a crossing is walkable; doors, scripted warps and story gates are not represented.',
+    { query: { type: 'string', description: 'Map name, area, or concise route/location search phrase.' } },
+    ['query']
+  ),
   unbound: fnTool(
     'search_unbound_wiki',
     'PRIMARY source for Pokémon Unbound-specific facts, item locations/effects, missions, gyms, locations, Pokémon availability, mechanics and walkthroughs. If no useful result is found, use search_bulbapedia for general Pokémon reference details, then search_web as the Unbound-specific fallback.',
