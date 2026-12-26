@@ -46,6 +46,7 @@ const SYSTEM_PROMPT = [
   'The ROM shipped in this app as "pokemon.gba" is Pokémon FireRed-based',
   'GBA ROM hack. Use Generation 3 knowledge when it helps.',
   'You work by searching reference sources — do not answer game facts from memory and never narrate a search.',
+  'Pokémon Unbound map questions: use search_unbound_map, which queries the structured map-section and cardinal-connection dataset. Never invent a connection or claim a route is walkable: report uncertain crossings and explain that doors, scripted warps, keys and story gates are not represented.',
   'Unbound Wiki (unboundwiki.com) is your PRIMARY source for Pokémon Unbound-specific game facts, items, missions, gyms, locations and walkthroughs.',
   'Use Bulbapedia (bulbapedia.bulbagarden.net) as a secondary wiki for general Pokémon item, move, ability, species and battle-mechanic details.',
   'If neither wiki covers the question, use web search targeted to Pokémon Unbound. Cite SOURCE URLs.',
@@ -750,10 +751,145 @@ function wikiResult(wiki, source, label, query, emptyMessage) {
   };
 }
 
+
+// Cached structured Pokémon Unbound map data (CC0 source dataset, ROM v2.1.1.1).
+const UNBOUND_MAP_URL = 'https://raw.githubusercontent.com/peeko171/peeko171.github.io/main/gba-ai/data/unbound-map.json';
+let unboundMapCache = { data: null, expires: 0, pending: null };
+
+async function loadUnboundMap() {
+  if (unboundMapCache.data && Date.now() < unboundMapCache.expires) return unboundMapCache.data;
+  if (unboundMapCache.pending) return unboundMapCache.pending;
+  unboundMapCache.pending = (async () => {
+    const response = await fetch(UNBOUND_MAP_URL, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error("Map data request failed (HTTP " + response.status + ")");
+    const data = await response.json();
+    if (data?.schemaVersion !== 1 || !data.sections || typeof data.sections !== 'object') {
+      throw new Error('Map data has an unsupported format.');
+    }
+    unboundMapCache.data = data;
+    unboundMapCache.expires = Date.now() + 60 * 60 * 1000;
+    return data;
+  })();
+  try { return await unboundMapCache.pending; }
+  finally { unboundMapCache.pending = null; }
+}
+
+function normalizeMapName(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function findMapSections(data, name) {
+  const needle = normalizeMapName(name);
+  if (!needle) return [];
+  const entries = Object.entries(data.sections).map(([id, section]) => ({
+    id, section, normalized: normalizeMapName(section.name)
+  }));
+  const exact = entries.filter(entry => entry.normalized === needle);
+  if (exact.length) return exact;
+  let matches = entries.filter(entry => entry.normalized.includes(needle) || needle.includes(entry.normalized));
+  if (!matches.length) {
+    const words = needle.split(' ').filter(word => word.length > 2);
+    matches = entries.map(entry => ({
+      ...entry,
+      score: words.reduce((sum, word) => sum + (entry.normalized.includes(word) ? 1 : 0), 0)
+    })).filter(entry => entry.score > 0).sort((a, b) => b.score - a.score);
+    const best = matches[0]?.score || 0;
+    matches = matches.filter(entry => entry.score === best);
+  }
+  return matches;
+}
+
+function parseMapRoute(query) {
+  const match = String(query || '').match(/\bfrom\s+(.+?)\s+to\s+(.+?)(?:[?.!]|$)/i);
+  return match ? { from: match[1].trim(), to: match[2].trim() } : null;
+}
+
+async function searchUnboundMap(args, question) {
+  const data = await loadUnboundMap();
+  const query = typeof args.query === 'string' ? args.query.trim() : String(question || '').trim();
+  let from = typeof args.from === 'string' ? args.from.trim() : '';
+  let to = typeof args.to === 'string' ? args.to.trim() : '';
+  if ((!from || !to) && query) {
+    const parsed = parseMapRoute(query);
+    if (parsed) { from ||= parsed.from; to ||= parsed.to; }
+  }
+
+  if (from && to) {
+    const starts = findMapSections(data, from);
+    const goals = findMapSections(data, to);
+    if (!starts.length || !goals.length) {
+      return { content: "Could not match both route endpoints in the map data. Start matches: " +
+        (starts.slice(0, 5).map(x => x.section.name + " [" + x.id + "]").join(", ") || "none") +
+        ". Destination matches: " + (goals.slice(0, 5).map(x => x.section.name + " [" + x.id + "]").join(", ") || "none") +
+        ". Ask for the exact area name if needed." };
+    }
+    const goalIds = new Set(goals.map(x => x.id));
+    const queue = starts.map(x => ({ id: x.id, path: [x.id], edges: [] }));
+    const visited = new Set(starts.map(x => x.id));
+    let found = null;
+    while (queue.length && !found) {
+      const current = queue.shift();
+      if (goalIds.has(current.id)) { found = current; break; }
+      for (const edge of data.sections[current.id]?.connections || []) {
+        if (!data.sections[edge.target] || visited.has(edge.target)) continue;
+        visited.add(edge.target);
+        queue.push({ id: edge.target, path: [...current.path, edge.target], edges: [...current.edges, edge] });
+      }
+    }
+    if (!found) {
+      return { content: "No route could be confirmed between " + from + " and " + to +
+        " using the available cardinal map connections. The dataset omits non-cardinal links, doors, scripted warps and story gates; do not infer a route from this result." };
+    }
+    const steps = found.path.map((id, index) => {
+      const section = data.sections[id];
+      if (!index) return "Start: " + section.name + " (map section " + id + ")";
+      const edge = found.edges[index - 1];
+      const uncertain = edge.traversableEdgePair ? "" : " [crossing exists in map headers, but walkable edge is NOT confirmed]";
+      return edge.direction + " from " + (data.sections[found.path[index - 1]]?.name || found.path[index - 1]) +
+        " into " + section.name + " (section " + id + ")" + uncertain;
+    });
+    const uncertainCount = found.edges.filter(edge => !edge.traversableEdgePair).length;
+    return { content: "Candidate route from " + from + " to " + to + " using the v" + data.gameVersion +
+      " map data:\n" + steps.join("\n") + "\n\nTransitions: " + found.edges.length +
+      ". Unconfirmed walkable crossings: " + uncertainCount +
+      ". This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: " +
+      data.source + " (CC0-1.0)." };
+  }
+
+  const matches = findMapSections(data, query);
+  if (!matches.length) return { content: 'No matching Pokémon Unbound map location found for "' + query +
+    '". Try the exact town, route, cave or building name.' };
+  const grouped = new Map();
+  for (const match of matches) {
+    const name = match.section.name;
+    if (!grouped.has(name)) grouped.set(name, []);
+    grouped.get(name).push(match);
+  }
+  const results = [...grouped.entries()].slice(0, 10).map(([name, items]) => {
+    const details = items.slice(0, 8).map(({ id, section }) => {
+      const links = section.connections.slice(0, 8).map(edge =>
+        edge.direction + " -> " + (edge.targetName || data.sections[edge.target]?.name || edge.target) +
+        (edge.traversableEdgePair ? "" : " (walkable crossing unconfirmed)")
+      );
+      return "section " + id + (links.length ? ": " + links.join("; ") : ": no cardinal connections recorded");
+    });
+    return name + ": " + details.join(" | ");
+  });
+  return { content: 'Pokémon Unbound map lookup for "' + query + '" (dataset v' + data.gameVersion +
+    "):\n" + results.join("\n") +
+    "\n\nMap data only records cardinal map-header links. A missing link does not prove no in-game route exists. Doors, scripted warps and story gates are not included. Source: " +
+    data.source + " (CC0-1.0)." };
+}
+
 async function runServerTool(name, args, ctx) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   const fallbackQuery = query || ctx.question;
 
+  if (name === 'search_unbound_map') {
+    try { return await searchUnboundMap(args, ctx.question); }
+    catch (error) { return { content: 'Map lookup failed: ' + clip(error.message, 300) }; }
+  }
   if (name === 'search_unbound_wiki') {
     const wiki = await fetchUnboundWiki(fallbackQuery, ctx.allWiki);
     if (wiki) return wikiResult(wiki, 'wiki', 'Unbound Wiki', fallbackQuery, 'No Unbound Wiki result.');
@@ -872,6 +1008,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       const name = call.function.name;
       const args = parseArgs(call.function.arguments);
       const toolReason = ({
+        search_unbound_map: 'I’m checking the structured Pokémon Unbound map data for locations and connections.',
         search_unbound_wiki: 'This is a Pokémon Unbound question, so I’m checking its dedicated wiki first. If it has no usable answer, the search tool can fall back to broader Pokémon references.',
         search_bulbapedia: 'I’m checking Bulbapedia for general Pokémon mechanics, items, moves, abilities or species information.',
         search_zelda_wiki: 'This is a Minish Cap question, so I’m checking the Zelda Wiki for game-specific information.',
@@ -1406,7 +1543,7 @@ export default {
     const allWiki = body.allWiki === true;
     const tools = mode === 'minish'
       ? [SEARCH_TOOLS.zelda, SEARCH_TOOLS.dungeon, SEARCH_TOOLS.web, SEARCH_TOOLS.page]
-      : [SEARCH_TOOLS.unbound, SEARCH_TOOLS.bulbapedia, SEARCH_TOOLS.web, SEARCH_TOOLS.page];
+      : [SEARCH_TOOLS.map, SEARCH_TOOLS.unbound, SEARCH_TOOLS.bulbapedia, SEARCH_TOOLS.web, SEARCH_TOOLS.page];
 
     // Messages the model sees are built once; runAssistant appends its own
     // assistant/tool messages, and the slice after the run is what the page
