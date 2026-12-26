@@ -29269,13 +29269,40 @@
       "mapSectionIds": [],
       "recordStatus": "catalog-only",
       "source": "Pokémon Unbound Location Guide v2.1.1.1 (community field-guide data); entry name is sourced, but no map-header ID is verified for this exact label."
+    },
+    "underground pass": {
+      "name": "Underground Pass",
+      "aliases": [
+        "Underground Passage"
+      ],
+      "mapSectionIds": [],
+      "recordStatus": "catalog-only",
+      "source": "Pokémon Unbound Wiki all-locations index; catalog name only, with no unverified map IDs or transitions."
+    },
+    "autumn waterway": {
+      "name": "Autumn Waterway",
+      "aliases": [
+        "Autumn Waterway"
+      ],
+      "mapSectionIds": [],
+      "recordStatus": "catalog-only",
+      "source": "Pokémon Unbound Wiki all-locations index; catalog name only, with no unverified map IDs or transitions."
+    },
+    "black ferrothorn turf": {
+      "name": "Black Ferrothorn Turf",
+      "aliases": [
+        "Black Ferrothorn Turf"
+      ],
+      "mapSectionIds": [],
+      "recordStatus": "catalog-only",
+      "source": "Pokémon Unbound Wiki all-locations index; catalog name only, with no unverified map IDs or transitions."
     }
   },
   "locationCatalogMetadata": {
-    "entryCount": 190,
+    "entryCount": 193,
     "mappedEntries": 71,
-    "catalogOnlyEntries": 119,
-    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated. Added every distinct named location from the v2.1.1.1 location guide; exact-label entries without independently verified map-header IDs remain catalog-only.",
+    "catalogOnlyEntries": 122,
+    "coverageNote": "This index expands searchable named areas and subareas from a community field-guide index. Catalog-only entries are not verified map-header sections; no map IDs, coordinates, floor links or transitions are fabricated. Added every distinct named location from the v2.1.1.1 location guide; exact-label entries without independently verified map-header IDs remain catalog-only. Cross-referenced against the Pokémon Unbound Wiki all-locations index; missing named areas were added as catalog-only where map IDs could not be independently verified.",
     "source": "https://jimineybillybob1.github.io/pokemon-unbound-guide/"
   }
 }
