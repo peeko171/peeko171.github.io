@@ -22,7 +22,7 @@
  * Returns SSE: { tool }, { wiki:[urls] }, { thinking:true }, { delta } for answer text.
  */
 
-const KILO_CHAT_URL = 'https://api.kilo.ai/api/gateway/chat/completions';
+const KILO_CHAT_URL = 'https://ai-gateway.kilo.ai/api/v1/chat/completions';
 const FALLBACK_GATEWAY_KEY = ''; // prefer a Worker secret over pasting a key here
 
 // Always the free Nemotron model; the page can't select another one.
