@@ -11412,6 +11412,36 @@
  if (bubble._aiThoughtSummary) bubble._aiThoughtSummary.textContent = label;
  }
 
+ function aiReadUnboundLocation() {
+ // This profile is pinned to the exact Unbound 2.1.1.1 ROM hash in unbound-map.json.
+ // Read only gSaveBlock1Ptr (4 bytes), player position (4 bytes), and map group/number (2 bytes).
+ if (!isRustGbaRuntime() || emulator?.romId !== 'sha256:7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7') return null;
+ const core = emulator.core;
+ const read8 = (address) => Number(core.read8(address)) & 0xFF;
+ try {
+  const ptrAddress = 0x03005008; // FireRed/CFRU gSaveBlock1Ptr; Unbound retains this location.
+  const saveBlock1 = (
+   read8(ptrAddress) |
+   (read8(ptrAddress + 1) << 8) |
+   (read8(ptrAddress + 2) << 16) |
+   (read8(ptrAddress + 3) << 24)
+  ) >>> 0;
+  // SaveBlock1 must point into GBA external work RAM; reject null/corrupt pointers.
+  if (saveBlock1 < 0x02000000 || saveBlock1 >= 0x02040000) return null;
+  const u16 = (address) => read8(address) | (read8(address + 1) << 8);
+  const signed16 = (value) => value & 0x8000 ? value - 0x10000 : value;
+  const x = signed16(u16(saveBlock1));
+  const y = signed16(u16(saveBlock1 + 2));
+  const mapGroup = read8(saveBlock1 + 4);
+  const mapNumber = read8(saveBlock1 + 5);
+  if (mapGroup === 0xFF || mapNumber === 0xFF || x < 0 || y < 0) return null;
+  return { mapGroup, mapNumber, x, y };
+ } catch (error) {
+  console.warn('Could not read the small Unbound location record:', error);
+  return null;
+ }
+ }
+
  function aiBuildContext() {
  if (!aiContextToggle.checked) return null;
  const romName = String(currentRomName || '').toLowerCase();
@@ -11422,12 +11452,14 @@
  ? 'Pokémon Unbound'
  : romName.includes('minishcap')
  ? 'The Minish Cap'
- : (currentRomName || null)
+ : (currentRomName || null),
+ currentLocation: aiReadUnboundLocation()
  };
  }
 
  const AI_TOOL_LABELS = {
  search_unbound_map: 'Checking the Unbound Map',
+ get_current_unbound_location: 'Reading your current Unbound location',
  search_unbound_wiki: 'Searching the Unbound Wiki',
  search_bulbapedia: 'Searching Bulbapedia',
  search_zelda_wiki: 'Searching Zelda Wiki',
@@ -11463,6 +11495,7 @@
  let full = '';
  let answerStarted = false;
  const wire = aiHistory.slice(-20);
+ const aiContext = aiBuildContext();
  try {
  for (let hop = 0; hop < 50; hop++) {
  if (controller.signal.aborted || aiPassword === null) throw Object.assign(new Error('stopped'), { name: 'AbortError' });
@@ -11471,7 +11504,7 @@
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
  messages: wire,
- context: aiBuildContext(),
+ context: aiContext,
  allWiki: aiAllWikiToggle.checked,
  stream: true
  }),
