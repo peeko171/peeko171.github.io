@@ -47,6 +47,7 @@ const SYSTEM_PROMPT = [
   'GBA ROM hack. Use Generation 3 knowledge when it helps.',
   'You work by searching reference sources — do not answer game facts from memory and never narrate a search.',
   'Pokémon Unbound map questions: use search_unbound_map, which queries the structured map-section and cardinal-connection dataset. Never invent a connection or claim a route is walkable: report uncertain crossings and explain that doors, scripted warps, keys and story gates are not represented.',
+  'When the user asks where they are, what area they are currently in, or asks for directions starting from their current position, call get_current_unbound_location first. This tool returns only the current map group, map number, and player tile coordinates read by the browser from a small, version-pinned RAM record; it never receives a RAM dump. If unavailable, say location reading is unavailable rather than guessing.',
   'Unbound Wiki (unboundwiki.com) is your PRIMARY source for Pokémon Unbound-specific game facts, items, missions, gyms, locations and walkthroughs.',
   'Use Bulbapedia (bulbapedia.bulbagarden.net) as a secondary wiki for general Pokémon item, move, ability, species and battle-mechanic details.',
   'If neither wiki covers the question, use web search targeted to Pokémon Unbound. Cite SOURCE URLs.',
@@ -675,6 +676,12 @@ function fnTool(name, description, properties, required = []) {
 // Reference search — runs in the Worker. The page never sees a tool call for
 // these; the Worker executes them and feeds the full pages back to the model.
 const SEARCH_TOOLS = {
+  currentLocation: fnTool(
+    'get_current_unbound_location',
+    'Read the player’s current Pokémon Unbound location only. Use when asked where the player currently is or when planning directions from the player’s current position. Returns the map name, map group/number and player tile coordinates. No RAM dump is provided.',
+    {},
+    []
+  ),
   unbound: fnTool(
     'search_unbound_wiki',
     'PRIMARY source for Pokémon Unbound-specific facts, item locations/effects, missions, gyms, locations, Pokémon availability, mechanics and walkthroughs. If no useful result is found, use search_bulbapedia for general Pokémon reference details, then search_web as the Unbound-specific fallback.',
@@ -886,6 +893,27 @@ async function runServerTool(name, args, ctx) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   const fallbackQuery = query || ctx.question;
 
+  if (name === 'get_current_unbound_location') {
+    const location = ctx.currentLocation;
+    if (!location || !Number.isInteger(location.mapGroup) || !Number.isInteger(location.mapNumber) ||
+        !Number.isInteger(location.x) || !Number.isInteger(location.y)) {
+      return { content: 'Current Pokémon Unbound location is unavailable. The exact supported ROM may not be running, the game may still be loading, or its location pointer could not be validated. Do not guess.' };
+    }
+    try {
+      const data = await loadUnboundMap();
+      const id = location.mapGroup + '.' + location.mapNumber;
+      const section = data.sections[id];
+      if (!section) {
+        return { content: 'The current map ID (' + id + ') was read, but it is not present in the available Unbound map-name dataset. Player tile: (' + location.x + ', ' + location.y + '). Do not guess the area name.' };
+      }
+      return { content: 'Current Pokémon Unbound location: ' + section.name +
+        '. Map section ID: ' + id + '. Map group: ' + location.mapGroup +
+        '. Map number: ' + location.mapNumber + '. Player tile coordinates: X=' +
+        location.x + ', Y=' + location.y + '. These values came from a targeted read of only the location and position fields, not a RAM dump.' };
+    } catch (error) {
+      return { content: 'Current location map lookup failed: ' + clip(error.message, 250) };
+    }
+  }
   if (name === 'search_unbound_map') {
     try { return await searchUnboundMap(args, ctx.question); }
     catch (error) { return { content: 'Map lookup failed: ' + clip(error.message, 300) }; }
@@ -972,7 +1000,7 @@ function safeReasoningSummary(message) {
 }
 
 // Run the tool loop. All available tools execute in this Worker.
-async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey }) {
+async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey, currentLocation }) {
   const events = [];
   let searched = 0;
   let finalText = '';
@@ -1009,6 +1037,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       const args = parseArgs(call.function.arguments);
       const toolReason = ({
         search_unbound_map: 'I’m checking the structured Pokémon Unbound map data for locations and connections.',
+        get_current_unbound_location: 'I’m reading only the current Pokémon Unbound map and player coordinates.',
         search_unbound_wiki: 'This is a Pokémon Unbound question, so I’m checking its dedicated wiki first. If it has no usable answer, the search tool can fall back to broader Pokémon references.',
         search_bulbapedia: 'I’m checking Bulbapedia for general Pokémon mechanics, items, moves, abilities or species information.',
         search_zelda_wiki: 'This is a Minish Cap question, so I’m checking the Zelda Wiki for game-specific information.',
@@ -1018,7 +1047,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       })[name];
       if (toolReason) events.push({ progress: toolReason });
       events.push({ tool: { name, status: 'running' } });
-      const result = await runServerTool(name, args, { mode, allWiki, question });
+      const result = await runServerTool(name, args, { mode, allWiki, question, currentLocation });
       events.push({ tool: { name, status: 'done' } });
       if (result.event) {
         events.push(result.event);
@@ -1480,7 +1509,7 @@ function buildMessages(body, mode = 'unbound') {
 
   const context = body.context && typeof body.context === 'object' ? body.context : null;
   if (context) {
-    const { screenshot, ...rest } = context;
+    const { screenshot, currentLocation, ...rest } = context;
     const notes = [];
     const rawGame = rest.gameLabel || rest.game || '';
     const gameLabel = mode === 'minish'
@@ -1543,7 +1572,7 @@ export default {
     const allWiki = body.allWiki === true;
     const tools = mode === 'minish'
       ? [SEARCH_TOOLS.zelda, SEARCH_TOOLS.dungeon, SEARCH_TOOLS.web, SEARCH_TOOLS.page]
-      : [SEARCH_TOOLS.map, SEARCH_TOOLS.unbound, SEARCH_TOOLS.bulbapedia, SEARCH_TOOLS.web, SEARCH_TOOLS.page];
+      : [SEARCH_TOOLS.currentLocation, SEARCH_TOOLS.map, SEARCH_TOOLS.unbound, SEARCH_TOOLS.bulbapedia, SEARCH_TOOLS.web, SEARCH_TOOLS.page];
 
     // Messages the model sees are built once; runAssistant appends its own
     // assistant/tool messages, and the slice after the run is what the page
@@ -1551,7 +1580,7 @@ export default {
 let result;
     try {
       result = await runAssistant({
-        wire: messages, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey
+        wire: messages, tools, mode, allWiki, question, smallTalk, forceFirst, apiKey, hasKey, currentLocation: body.context?.currentLocation || null
       });
     } catch (error) {
       return json({ error: error.message }, 502);
