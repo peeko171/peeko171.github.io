@@ -852,16 +852,24 @@ async function searchUnboundMap(args, question) {
         ". Ask for the exact area name if needed." };
     }
     const goalIds = new Set(goals.map(x => x.id));
-    const queue = starts.map(x => ({ id: x.id, path: [x.id], edges: [] }));
-    const visited = new Set(starts.map(x => x.id));
+    // Confidence-weighted Dijkstra: confirmed walkable crossings cost 1;
+    // header connections without confirmed walkability cost 6. This makes
+    // the preferred route safer without pretending uncertain links do not exist.
+    const best = new Map();
+    const queue = starts.map(x => ({ id: x.id, cost: 0, path: [x.id], edges: [] }));
+    for (const start of starts) best.set(start.id, 0);
     let found = null;
-    while (queue.length && !found) {
+    while (queue.length) {
+      queue.sort((a, b) => a.cost - b.cost);
       const current = queue.shift();
+      if (current.cost !== best.get(current.id)) continue;
       if (goalIds.has(current.id)) { found = current; break; }
       for (const edge of data.sections[current.id]?.connections || []) {
-        if (!data.sections[edge.target] || visited.has(edge.target)) continue;
-        visited.add(edge.target);
-        queue.push({ id: edge.target, path: [...current.path, edge.target], edges: [...current.edges, edge] });
+        if (!data.sections[edge.target]) continue;
+        const nextCost = current.cost + (edge.traversableEdgePair ? 1 : 6);
+        if (nextCost >= (best.get(edge.target) ?? Infinity)) continue;
+        best.set(edge.target, nextCost);
+        queue.push({ id: edge.target, cost: nextCost, path: [...current.path, edge.target], edges: [...current.edges, edge] });
       }
     }
     if (!found) {
@@ -880,7 +888,9 @@ async function searchUnboundMap(args, question) {
     return { content: "Candidate route from " + from + " to " + to + " using the v" + data.gameVersion +
       " map data:\n" + steps.join("\n") + "\n\nTransitions: " + found.edges.length +
       ". Unconfirmed walkable crossings: " + uncertainCount +
-      ". This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: " +
+      ". Route score: " + found.cost + " (confirmed crossing=1, unconfirmed crossing=6); the planner prioritizes confirmed walkability over raw hop count. " +
+      (uncertainCount ? "At least one transition still needs in-game verification. " : "Every listed transition has a paired walkable edge in the source data. ") +
+      "This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: "
       data.source + " (CC0-1.0)." };
   }
 
