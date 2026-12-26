@@ -895,8 +895,23 @@ async function searchUnboundMap(args, question) {
   }
 
   const matches = findMapSections(data, query);
-  if (!matches.length) return { content: 'No matching Pokémon Unbound map location found for "' + query +
-    '". Try the exact town, route, cave or building name.' };
+  if (!matches.length) {
+    const needle = normalizeMapName(query);
+    const catalogHits = Object.entries(data.locationCatalog || {}).filter(([key, value]) =>
+      key === needle || key.includes(needle) || needle.includes(key) ||
+      normalizeMapName(value.name).includes(needle)
+    ).slice(0, 12).map(([, value]) => value);
+    if (catalogHits.length) {
+      return { content: 'Pokémon Unbound location catalog matches for "' + query + '": ' +
+        catalogHits.map(item => item.name + (item.mapSectionIds?.length
+          ? ' [map sections ' + item.mapSectionIds.join(', ') + ']'
+          : ' [location known; map section ID not verified]')).join('; ') +
+        '. These names expand the searchable location index, but catalog-only entries do not yet have verified map IDs, coordinates or exits. Do not invent routes to them. Source: ' +
+        (data.locationCatalogMetadata?.source || 'community location index') + '.' };
+    }
+    return { content: 'No matching Pokémon Unbound map location found for "' + query +
+      '". Try the exact town, route, cave or building name.' };
+  }
   const grouped = new Map();
   for (const match of matches) {
     const name = match.section.name;
