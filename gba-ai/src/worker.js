@@ -703,7 +703,7 @@ const SEARCH_TOOLS = {
     'Search structured Pokémon Unbound world content: map-linked wild encounters, Pokémon availability, item locations, hidden items, shops, mining, daily swarms, Magnolia Cafe schedule, raid dens and drops, points of interest and time/event lookups, trainers and boss teams, legendary encounters, gifts, trades, and nearby discoveries. Use current location for nearby/explore when available. Missions, exact puzzle layouts, tile collision, and exact POI coordinates are not falsely invented; use search_unbound_wiki for missing details.',
     {
       query: { type: 'string', description: 'Pokémon, item, trainer, location, service or concise search phrase.' },
-      mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','poi','events','coverage','missions','puzzles','geometry','progression'] },
+      mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','poi','events','npcs','coverage','missions','puzzles','geometry','progression'] },
       location: { type: 'string', description: 'Optional location or map section name.' },
       difficulty: { type: 'string', enum: ['Vanilla','Difficult','Expert','Insane'] },
       day: { type: 'integer', description: 'Optional in-game swarm day, 1-31.' },
@@ -1108,7 +1108,9 @@ const WORLD_DATA_FILES = {
   progression: 'unbound-progression.json',
   geometry: 'unbound-map-geometry.json',
   warps: 'unbound-warps.json',
-  index: 'unbound-world-index.json'
+  index: 'unbound-world-index.json',
+  npcs: 'unbound-npcs.json',
+  puzzles: 'unbound-puzzles.json'
 };
 const worldDataCache = {};
 async function loadWorldData(kind) {
@@ -1186,10 +1188,18 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
       '. Story flags, door gates and actual mission completion are not currently read from emulator RAM.'};
   }
   if (mode === 'puzzles') {
-    const data=await loadWorldData('missions');
-    const rows=data.entries.filter(m=>worldNorm(m.name+' '+m.objective).includes(needle||'puzzle')||/puzzle|tablet|tomb/i.test(m.name+' '+m.objective));
-    return {content:rows.length?'Puzzle-related mission references (not a tile solution):\\n'+rows.slice(0,limit).map(m=>'#'+m.id+' '+m.name+' — '+m.location+'; '+m.objective+'; '+m.wikiUrl).join('\\n')+
-      '\\nNo verified tile-by-tile puzzle layouts are imported; use the linked wiki page for the current puzzle details.':'No puzzle-related mission matched; search the Unbound Wiki for the named puzzle.'};
+    const data=await loadWorldData('puzzles');
+    const rows=data.entries.filter(p=>!needle||worldNorm(p.name+' '+p.area+' '+p.id).includes(needle));
+    return {content:rows.length?'Puzzle references (not tile solutions):\\n'+rows.slice(0,limit).map(p=>p.name+' — '+p.area+'; related missions '+p.relatedMissionIds.map(id=>'#'+id).join(', ')+'; '+p.wikiUrl+'; tile layout: '+(p.layoutAvailable?'available':'not imported')).join('\\n')+
+      '\\nNo verified tile-by-tile layouts are imported; use the linked wiki page for puzzle details.':'No puzzle reference matched. Search the Unbound Wiki for the named puzzle.'};
+  }
+  if (mode === 'npcs') {
+    const data=await loadWorldData('npcs');
+    const rows=data.entries.filter(n=>!needle||worldNorm(n.name+' '+n.location+' '+n.role+' '+JSON.stringify(n.details||{})).includes(needle));
+    return {content:rows.length?'Known NPC, trainer and service records (area-level):\\n'+rows.slice(0,limit).map(n=>'['+n.role+'] '+n.name+' — '+(n.location||'location not supplied')+(n.mapSectionIds?.length?' ['+n.mapSectionIds.join(', ')+']':'')).join('\\n')+
+      (rows.length>limit?'\\n…'+(rows.length-limit)+' more records.':'')+
+      '\\nGeneric NPC dialogue and exact NPC tile coordinates are not included in the structured source.' :
+      'No structured NPC/service record matched. Search the Unbound Wiki for move tutors, move reminder, daycare and other specific NPC services.'};
   }
   if (mode === 'geometry') {
     const data=await loadWorldData('geometry');
