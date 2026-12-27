@@ -53,7 +53,7 @@
     const n=norm(q),rows=catalog.filter(x=>!n||norm(x.name+' '+(x.aliases||[]).join(' ')).includes(n));
     const c=card('Borrius location index',rows.length+' catalog locations. This is a searchable location index, not a geographically accurate drawn map; the source does not contain verified world coordinates.');
     const list=document.createElement('div');list.className='atlas-map-index';
-    for(const item of rows.slice(0,160)){
+    for(const item of rows){
       const entry=document.createElement('article');entry.className='atlas-map-location';
       const title=document.createElement('strong');title.textContent=item.name;entry.append(title);
       const ids=item.mapSectionIds||[],meta=document.createElement('span');meta.className='atlas-muted';meta.textContent=ids.length?ids.length+' linked map sections':'Catalog entry · no verified map IDs';entry.append(meta);
