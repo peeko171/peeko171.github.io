@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "2.1.1.1",
+  "source": "Pokémon Unbound Wiki mission index",
+  "entries": [
+    {
+      "id": "ancient-tablet-puzzles",
+      "name": "Ancient Tablet Puzzles",
+      "area": "Borrius",
+      "relatedMissionIds": [
+        "007"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-007/",
+      "layoutAvailable": false,
+      "coordinateStatus": "not_imported"
+    },
+    {
+      "id": "tomb-of-borrius",
+      "name": "Tomb of Borrius",
+      "area": "Gurun Town region",
+      "relatedMissionIds": [
+        "076",
+        "079"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-076/",
+      "layoutAvailable": false,
+      "coordinateStatus": "not_imported"
+    }
+  ],
+  "coverage": {
+    "verifiedTileLayouts": 0,
+    "verifiedTileSolutions": 0,
+    "sourceBackedReferences": 2
+  },
+  "notes": [
+    "These are references to puzzle-related content, not puzzle solutions.",
+    "No tile positions, switch states or move sequences are invented; consult the linked guide for details."
+  ]
+}
