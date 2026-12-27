@@ -29,6 +29,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check gba-ai/src/worker.js
+          node --check gba-ai/map-atlas.js
+          node --check gba-ai/scripts/update-unbound-data.mjs
+          node --check gba-ai/scripts/validate-unbound-data.mjs
       - name: Import latest public Unbound reference data
         run: node gba-ai/scripts/update-unbound-data.mjs
       - name: Validate every imported dataset and cross-reference
