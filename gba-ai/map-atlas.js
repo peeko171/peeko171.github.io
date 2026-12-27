@@ -1,172 +1,48 @@
 (() => {
   'use strict';
-  const byId = (id) => document.getElementById(id);
-  const form = byId('unbound-atlas-form');
-  if (!form) return;
-  const queryInput = byId('unbound-atlas-query');
-  const modeInput = byId('unbound-atlas-mode');
-  const fromInput = byId('unbound-atlas-from');
-  const resultsEl = byId('unbound-atlas-results');
-  const statusEl = byId('unbound-atlas-status');
-  const currentEl = byId('unbound-atlas-current');
-  const statsEl = byId('unbound-atlas-stats');
-  const DATA = '/gba-ai/data/';
-  const loaded = new Map();
-  const HISTORY_KEY = 'gbaemu-unbound-map-history-v1';
-  const FOUND_KEY = 'gbaemu-unbound-discoveries-v1';
-  const getList = (key) => { try { const v=JSON.parse(localStorage.getItem(key)||'[]'); return Array.isArray(v)?v:[]; } catch { return []; } };
-  const saveList = (key, value) => { try { localStorage.setItem(key,JSON.stringify(value)); } catch {} };
-  const norm = (s) => String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-  const load = async (file) => {
-    if (loaded.has(file)) return loaded.get(file);
-    const promise = fetch(DATA+file,{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error(file+' HTTP '+r.status);return r.json();});
-    loaded.set(file,promise);
-    try { const data=await promise;loaded.set(file,data);return data; } catch(e){loaded.delete(file);throw e;}
-  };
-  const escapeText = (s) => String(s??'');
-  const create = (tag,cls,text) => {const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=escapeText(text);return el;};
-  const mapId = (loc) => loc && Number.isInteger(loc.mapGroup)&&Number.isInteger(loc.mapNumber) ? loc.mapGroup+'.'+loc.mapNumber : null;
-  const sectionName = (map,id) => map.sections?.[id]?.name || id;
-  const history = () => getList(HISTORY_KEY);
-  const found = () => getList(FOUND_KEY);
-  const recordVisit = async () => {
-    const loc=window.__gbaReadUnboundLocation?.();
-    if(!loc)return;
-    const id=mapId(loc);if(!id)return;
-    const map=await load('unbound-map.json').catch(()=>null);
-    const name=map?sectionName(map,id):id;
-    let h=history();
-    if(h[0]?.id!==id)h.unshift({id,name,at:Date.now(),x:loc.x,y:loc.y});
-    else {h[0].name=name;h[0].at=Date.now();h[0].x=loc.x;h[0].y=loc.y;}
-    saveList(HISTORY_KEY,h.slice(0,250));
-    currentEl.textContent='Current game location: '+name+' ['+id+'] · tile '+loc.x+', '+loc.y;
-    renderStats(map);
-  };
-  function renderStats(map) {
-    const visited=new Set(history().map(x=>x.id));
-    const discoveries=found().length;
-    statsEl.replaceChildren();
-    for(const label of [visited.size+' map sections visited'+(map?' / '+Object.keys(map.sections).length:''),discoveries+' discoveries marked'])statsEl.append(create('span','atlas-stat',label));
+  const $=id=>document.getElementById(id);
+  const form=$('unbound-atlas-form'); if(!form)return;
+  const query=$('unbound-atlas-query'),mode=$('unbound-atlas-mode'),from=$('unbound-atlas-from');
+  const results=$('unbound-atlas-results'),status=$('unbound-atlas-status'),current=$('unbound-atlas-current'),stats=$('unbound-atlas-stats');
+  const DATA='/gba-ai/data/',cache=new Map(),HISTORY='gbaemu-unbound-map-history-v1',FOUND='gbaemu-unbound-discoveries-v1';
+  const norm=s=>String(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+  const read=k=>{try{const x=JSON.parse(localStorage.getItem(k)||'[]');return Array.isArray(x)?x:[]}catch{return[]}};
+  const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+  const load=file=>{if(cache.has(file))return cache.get(file);const p=fetch(DATA+file,{cache:'force-cache'}).then(r=>{if(!r.ok)throw Error(file+' HTTP '+r.status);return r.json()});cache.set(file,p);p.catch(()=>cache.delete(file));return p;};
+  const loc=()=>window.__gbaReadUnboundLocation?.()||null;
+  const idOf=x=>x&&Number.isInteger(x.mapGroup)&&Number.isInteger(x.mapNumber)?x.mapGroup+'.'+x.mapNumber:null;
+  const nameOf=(map,id)=>map.sections?.[id]?.name||id;
+  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);return b;};
+  const card=(title,detail)=>{const c=document.createElement('article');c.className='atlas-card';const h=document.createElement('h4');h.textContent=title;c.append(h);if(detail){const p=document.createElement('p');p.textContent=detail;c.append(p);}results.append(c);return c;};
+  const found=()=>new Set(read(FOUND));
+  function markFound(key,label){const wrap=document.createElement('label');wrap.className='atlas-discovery';const input=document.createElement('input');input.type='checkbox';input.checked=found().has(key);const text=document.createElement('span');text.textContent=(input.checked?'Found: ':'Mark found: ')+label;input.addEventListener('change',()=>{const set=found();input.checked?set.add(key):set.delete(key);save(FOUND,[...set]);text.textContent=(input.checked?'Found: ':'Mark found: ')+label;renderStats();});wrap.append(input,text);return wrap;}
+  function renderStats(map){const visits=new Set(read(HISTORY).map(x=>x.id));stats.replaceChildren();const values=[visits.size+' sections visited'+(map?' / '+Object.keys(map.sections).length:''),read(FOUND).length+' discoveries marked'];for(const v of values){const e=document.createElement('span');e.className='atlas-stat';e.textContent=v;stats.append(e);}}
+  async function trackLocation(){const x=loc(),id=idOf(x);if(!id)return;const map=await load('unbound-map.json').catch(()=>null),name=map?nameOf(map,id):id;let h=read(HISTORY);if(h[0]?.id!==id)h.unshift({id,name,at:Date.now(),x:x.x,y:x.y});else{h[0].name=name;h[0].at=Date.now();h[0].x=x.x;h[0].y=x.y;}save(HISTORY,h.slice(0,250));current.textContent='Current location: '+name+' ['+id+'] · tile '+x.x+', '+x.y;renderStats(map);}
+  function sectionMatches(map,q){const n=norm(q);return Object.entries(map.sections||{}).filter(([id,s])=>!n||id===q||norm(s.name).includes(n)).slice(0,50);}
+  function showSection(map,id){const s=map.sections[id];if(!s)return;results.replaceChildren();const inbound=map.worldIndex?.reverseConnections?.[id]||[];const c=card(s.name+' ['+id+']',(s.connections||[]).length+' outgoing exits · '+inbound.length+' incoming links.');c.append(button('Back to search',run));for(const e of s.connections||[]){const target=nameOf(map,e.target);const p=document.createElement('p');p.textContent=e.direction+' → '+target+' ['+e.target+'] · tile '+e.x+','+e.y+' · '+(e.traversableEdgePair?'paired crossing recorded':'walkability unconfirmed');c.append(p,c?button('Inspect '+target,()=>showSection(map,e.target)):document.createElement('span'));}c.append(markFound('section:'+id,'visited '+s.name));status.textContent='Map-header links only; not tile-by-tile pathfinding.';}
+  async function route(map,q){if(!q){status.textContent='Enter a destination area.';return;}const live=idOf(loc());let start=from.value.trim()||live;if(start&&!map.sections[start])start=sectionMatches(map,start)[0]?.[0];if(!start||!map.sections[start]){status.textContent='Load Unbound or enter a start map ID/area.';return;}const dest=sectionMatches(map,q);if(!dest.length){status.textContent='No destination section matched.';return;}const graph=map.routeGraph||{},prev=new Map([[start,null]]),edgeMap=new Map(),queue=[start];while(queue.length){const at=queue.shift();if(dest.some(x=>x[0]===at))break;for(const e of graph[at]||[]){if(!map.sections[e.to]||prev.has(e.to))continue;prev.set(e.to,at);edgeMap.set(e.to,e);queue.push(e.to);}}const end=dest.map(x=>x[0]).find(x=>prev.has(x));if(!end){status.textContent='No route in the recorded map-header graph. Scripted warps may be missing.';return;}const path=[];for(let x=end;x;x=prev.get(x))path.unshift(x);const c=card('Candidate route: '+nameOf(map,start)+' → '+nameOf(map,end),path.length+' map sections. Some links have unconfirmed walkability.');const line=document.createElement('div');line.className='atlas-route';path.forEach((id,i)=>{if(i){const a=document.createElement('span');a.className='atlas-route-arrow';a.textContent='→';line.append(a);}const b=button((i+1)+'. '+nameOf(map,id)+' ['+id+']',()=>showSection(map,id));b.className='atlas-route-step';line.append(b);});c.append(line);path.slice(1).forEach(id=>{const e=edgeMap.get(id);if(e){const p=document.createElement('p');p.className='atlas-muted';p.textContent=e.direction+' transition · '+(e.walkableConfirmed?'walkability confirmed':'walkability unconfirmed');c.append(p);}});status.textContent='Found a candidate route of '+path.length+' map sections.';}
+  async function run(){
+    results.replaceChildren();const q=query.value.trim(),n=norm(q),kind=mode.value;status.textContent='Loading '+kind+'…';
+    try{
+      const map=await load('unbound-map.json');renderStats(map);
+      if(kind==='locations'){const rows=sectionMatches(map,q);for(const [id,s] of rows){const c=card(s.name+' ['+id+']',(s.connections||[]).length+' outgoing · '+(map.worldIndex?.reverseConnections?.[id]||[]).length+' incoming links.');c.append(button('Inspect connections',()=>showSection(map,id)));}status.textContent=rows.length+' map sections shown.';return;}
+      if(kind==='route'){await route(map,q);return;}
+      if(kind==='compare'){const a=sectionMatches(map,q),b=sectionMatches(map,from.value.trim());if(!q||!from.value.trim()){status.textContent='Enter the first area in Search and the second area in the optional field.';return;}if(!a.length||!b.length){status.textContent='One of those areas did not match.';return;}const exits=rows=>new Set(rows.flatMap(([id,s])=>(s.connections||[]).map(e=>e.target)));const ax=exits(a),bx=exits(b),shared=[...ax].filter(id=>bx.has(id));card('Compare: '+q+' vs '+from.value.trim(),a.length+' sections / '+a.reduce((n,x)=>n+x[1].connections.length,0)+' exits versus '+b.length+' sections / '+b.reduce((n,x)=>n+x[1].connections.length,0)+' exits. Shared adjacent sections: '+(shared.length?shared.map(id=>nameOf(map,id)+' ['+id+']').join(', '):'none recorded')+'. This is graph comparison, not physical distance.');status.textContent='Map comparison complete.';return;}
+      if(kind==='visited'){for(const v of read(HISTORY)){const c=card(v.name+' ['+v.id+']','Last visited '+new Date(v.at).toLocaleString()+' · tile '+v.x+','+v.y);c.append(button('Inspect',()=>showSection(map,v.id)));}status.textContent=read(HISTORY).length+' locally tracked visits.';return;}
+      if(kind==='encounters'){const d=await load('unbound-encounters.json'),live=idOf(loc());let rows=[];if(n){const species=Object.entries(d.bySpecies||{}).filter(([k,v])=>k.includes(n)||norm(v.species).includes(n));if(species.length)rows=species.flatMap(([,v])=>v.occurrences||[]);else rows=d.maps.filter(m=>norm(m.sectionName).includes(n)).flatMap(m=>Object.entries(m.encounters).flatMap(([method,t])=>t.slots.map(x=>({...x,mapName:m.sectionName,sectionId:m.sectionId,method}))));}else rows=d.maps.filter(m=>m.sectionId===live).flatMap(m=>Object.entries(m.encounters).flatMap(([method,t])=>t.slots.map(x=>({...x,mapName:m.sectionName,sectionId:m.sectionId,method}))));for(const x of rows.slice(0,100)){const c=card(x.species+' — '+x.mapName,(x.method||'')+' · levels '+x.minLevel+'–'+x.maxLevel+(x.sectionId?' · '+x.sectionId:''));c.append(markFound('enc:'+x.species+'|'+x.sectionId,x.species+' encounter'));}status.textContent=rows.length+' encounter records matched.';return;}
+      if(kind==='items'){const d=await load('unbound-items.json');const rows=d.items.filter(x=>!n||norm(x.name+' '+(x.locations||[]).map(l=>l.label).join(' ')).includes(n));for(const x of rows.slice(0,100)){const c=card(x.name+' ('+x.category+')',(x.locations||[]).map(l=>l.label).join('; ')||'No location text.');c.append(markFound('item:'+x.key,x.name));}status.textContent=rows.length+' items matched.';return;}
+      if(kind==='hidden'){const d=await load('unbound-field-guide.json');const rows=d.hiddenItems.filter(x=>!n||norm(x.item+' '+x.location).includes(n));for(const x of rows.slice(0,100)){const c=card(x.item+' — '+x.location,(x.mapSectionIds||[]).join(', ')+' · exact tile coordinates not supplied.');c.append(markFound('hidden:'+x.location+':'+x.item,x.item));}status.textContent=rows.length+' hidden item records matched.';return;}
+      if(kind==='trainers'){const d=await load('unbound-trainers.json');const rows=d.battles.filter(x=>!n||norm(x.trainer+' '+x.location+' '+x.category+' '+(x.mode||'')).includes(n));for(const x of rows.slice(0,80)){const c=card(x.trainer+' — '+x.location,(x.mode||'Vanilla')+' · '+x.category+' · '+(x.team||[]).map(p=>p.name+' Lv.'+p.level).join(', '));c.append(markFound('trainer:'+x.id,x.trainer+' battle'));}status.textContent=rows.length+' trainer records matched.';return;}
+      if(kind==='missions'||kind==='progression'){const d=await load('unbound-missions.json');const rows=d.entries.filter(x=>!n||norm(x.id+' '+x.name+' '+x.location+' '+x.requirements+' '+x.objective).includes(n));for(const x of rows.slice(0,80)){const c=card('#'+x.id+' '+x.name+' ['+x.phase+'-game]',x.location+' · '+x.objective+' · Requirements: '+x.requirements+' · Reward: '+x.reward+' · Depends on: '+(x.prerequisiteMissionIds.length?x.prerequisiteMissionIds.map(y=>'#'+y).join(', '):'none explicitly listed'));const a=document.createElement('a');a.href=x.wikiUrl;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open mission guide';c.append(a);c.append(markFound('mission:'+x.id,'mission '+x.name));}status.textContent=rows.length+' mission records matched; completion is tracked locally only.';return;}
+      if(kind==='raids'){const shards=await Promise.all([1,2,3,4].map(i=>load('unbound-raids-'+String(i).padStart(2,'0')+'.json')));const all=shards.flatMap(x=>x.raids),rows=all.filter(x=>!n||norm(x.pokemon+' '+x.location+' '+x.starTier+' '+x.requirement).includes(n));for(const x of rows.slice(0,80)){const c=card(x.pokemon+' — '+x.location,x.starTier+' · Lv. '+x.level+' · '+(x.requirement||'Requirement not specified')+' · Drops: '+(x.drops||[]).slice(0,8).map(y=>y.item+' '+y.chance+'%').join(', '));c.append(markFound('raid:'+x.location+':'+x.pokemon,x.pokemon+' raid'));}status.textContent=rows.length+' raid records matched across 32 dens.';return;}
+      if(kind==='swarms'||kind==='events'||kind==='legendary'){const d=await load('unbound-field-guide.json');if(kind==='legendary'){const rows=d.legendaries.filter(x=>!n||norm(x.name+' '+x.location+' '+x.method).includes(n));for(const x of rows.slice(0,80)){const c=card(x.name+' — '+x.location,x.method||'Encounter details in source.');c.append(markFound('legendary:'+x.name,x.name));}status.textContent=rows.length+' legendary records matched.';return;}if(kind==='swarms'){const rows=(d.swarms.species||[]).filter(x=>!n||norm(x.pokemon+' '+x.location).includes(n));for(const x of rows.slice(0,80))card(x.pokemon+' — '+x.location,(x.hours||[]).join(', ')||'Check the in-game time window.');status.textContent=rows.length+' swarm species matched.';return;}const swarms=d.swarms.species||[],cafe=[...(d.magnoliaCafe.mainGame||[]),...(d.magnoliaCafe.postGame||[])];for(const x of swarms.slice(0,30))card('Swarm: '+x.pokemon,x.location+' · '+((x.hours||[]).join(', ')||'time varies'));for(const x of cafe.slice(0,20))card('Magnolia Cafe',JSON.stringify(x).slice(0,350));status.textContent='Daily events reference loaded. In-game time is not automatically read.';return;}
+      if(kind==='poi'||kind==='nearby'||kind==='explore'){const d=await load('unbound-poi.json'),live=idOf(loc());let rows=d.entries.filter(x=>{const area=kind==='nearby'||kind==='explore'?live?x.mapSectionIds?.includes(live):false:!n||norm(x.name+' '+x.location+' '+x.type).includes(n);const textMatch=!n||norm(x.name+' '+x.location+' '+x.type).includes(n);return area&&textMatch;});if(kind==='explore'){const done=found();rows=rows.filter(x=>!done.has(x.id));}for(const x of rows.slice(0,100)){const c=card('['+x.type+'] '+x.name,x.location||'Location not supplied'+(x.mapSectionIds?.length?' · '+x.mapSectionIds.join(', '):''));c.append(markFound(x.id,x.name));}if(kind==='nearby'||kind==='explore'){const enc=await load('unbound-encounters.json');for(const m of enc.maps.filter(x=>x.sectionId===live)){const species=[...new Set(Object.values(m.encounters).flatMap(t=>t.slots.map(z=>z.species)))];card('Wild Pokémon: '+m.sectionName,species.join(', '));}}status.textContent=rows.length+' point-of-interest records'+(live?' for '+live:'')+'. Area-level records; exact tile coordinates are generally unavailable.';return;}
+      status.textContent='Choose a supported atlas mode.';
+    }catch(e){status.textContent='Atlas error: '+e.message;}
   }
-  function addCard(title,description,actions=[]) {
-    const card=create('article','atlas-card');
-    card.append(create('h4','',title));
-    if(description)card.append(create('p','',description));
-    for(const action of actions)card.append(action);
-    resultsEl.append(card);
-    return card;
-  }
-  function action(label,fn) {const b=create('button','',label);b.type='button';b.addEventListener('click',fn);return b;}
-  function discoveryControl(id,label) {
-    const key=id+'|'+label, checked=found().includes(key);
-    const wrap=create('label','atlas-discovery');
-    const input=create('input');input.type='checkbox';input.checked=checked;
-    input.addEventListener('change',()=>{let list=found();list=input.checked?[...new Set([...list,key])]:list.filter(x=>x!==key);saveList(FOUND_KEY,list);renderStats();});
-    wrap.append(input,create('span','',checked?'Found: '+label:'Mark found: '+label));
-    return wrap;
-  }
-  async function inspectSection(map,id) {
-    const sec=map.sections[id];if(!sec)return;
-    resultsEl.replaceChildren();
-    const inbound=map.worldIndex?.reverseConnections?.[id]||[];
-    const card=addCard(sec.name+' ['+id+']','Map group '+id.split('.')[0]+' · map number '+id.split('.')[1]+' · '+(sec.connections||[]).length+' recorded exits · '+inbound.length+' incoming links.');
-    card.append(action('Back to search',()=>runSearch()));
-    for(const edge of sec.connections||[]){
-      const target=sectionName(map,edge.target);
-      card.append(create('p','',edge.direction+' → '+target+' ['+edge.target+'] · exit tile '+edge.x+','+edge.y+' · '+(edge.traversableEdgePair?'paired edge recorded':'walkability unconfirmed')));
-      card.append(action('Inspect '+target,()=>inspectSection(map,edge.target)));
-    }
-    card.append(discoveryControl('section:'+id,'visited '+sec.name));
-    statusEl.textContent='Section detail. Header connections are not tile-by-tile pathfinding.';
-  }
-  function resolveSections(map,query) {
-    const n=norm(query);
-    return Object.entries(map.sections).filter(([id,s])=>!n||norm(s.name).includes(n)||id===query).slice(0,30);
-  }
-  async function runRoute(map,query) {
-    const loc=window.__gbaReadUnboundLocation?.();
-    const start=fromInput.value.trim()||mapId(loc);
-    if(!start||!map.sections[start]){statusEl.textContent='Load the supported Pokémon Unbound ROM or enter a valid start map ID.';return;}
-    const destinations=resolveSections(map,query);
-    if(!destinations.length){statusEl.textContent='No destination section matched.';return;}
-    const graph=map.routeGraph||{}, queue=[start], prev=new Map([[start,null]]), edgeUsed=new Map();
-    while(queue.length){const at=queue.shift();if(destinations.some(([id])=>id===at))break;
-      for(const edge of graph[at]||[]){if(!map.sections[edge.to]||prev.has(edge.to))continue;prev.set(edge.to,at);edgeUsed.set(edge.to,edge);queue.push(edge.to);}
-    }
-    const end=destinations.map(([id])=>id).find(id=>prev.has(id));
-    if(!end){statusEl.textContent='No route found in the recorded map-header connection graph. This does not prove the game has no scripted route.';return;}
-    const path=[];for(let id=end;id;id=prev.get(id))path.unshift(id);
-    const route=addCard('Candidate route: '+sectionName(map,start)+' → '+sectionName(map,end),path.length+' map sections. Connections are source-recorded map-header links; some are not confirmed walkable.');
-    const line=create('div','atlas-route');
-    path.forEach((id,i)=>{if(i)line.append(create('span','atlas-route-arrow','→'));const step=create('button','atlas-route-step',(i+1)+'. '+sectionName(map,id)+' ['+id+']');step.type='button';step.addEventListener('click',()=>inspectSection(map,id));line.append(step);});
-    route.append(line);
-    path.slice(1).forEach(id=>{const e=edgeUsed.get(id);if(e)route.append(create('p','atlas-muted',e.direction+' transition · '+(e.walkableConfirmed?'walkability confirmed':'walkability not confirmed')));});
-  }
-  async function runSearch() {
-    resultsEl.replaceChildren();
-    const query=queryInput.value.trim(), n=norm(query), mode=modeInput.value;
-    statusEl.textContent='Loading '+mode+' data…';
-    try {
-      const map=await load('unbound-map.json');
-      renderStats(map);
-      if(mode==='route'){await runRoute(map,query);return;}
-      if(mode==='locations'){
-        const matches=resolveSections(map,query);
-        for(const [id,sec] of matches){const card=addCard(sec.name+' ['+id+']',(sec.connections||[]).length+' outgoing links · '+(map.worldIndex?.reverseConnections?.[id]||[]).length+' incoming links.');card.append(action('Inspect connections',()=>inspectSection(map,id)));}
-        statusEl.textContent=matches.length+' map sections shown.';
-        return;
-      }
-      if(mode==='visited'){
-        for(const v of history()){const card=addCard(v.name+' ['+v.id+']','Last seen '+new Date(v.at).toLocaleString()+' · last tile '+v.x+','+v.y);card.append(action('Inspect',()=>inspectSection(map,v.id)));}
-        statusEl.textContent=history().length+' locally tracked map visits.';
-        return;
-      }
-      if(mode==='encounters'){
-        const data=await load('unbound-encounters.json');
-        let matches=[];
-        if(n&&data.bySpecies?.[n])matches=data.bySpecies[n].occurrences;
-        else if(n){matches=data.maps.filter(m=>norm(m.sectionName).includes(n)).flatMap(m=>Object.entries(m.encounters).flatMap(([method,t])=>t.slots.map(x=>({...x,sectionName:m.sectionName,sectionId:m.sectionId,method}))))}
-        else {const id=mapId(window.__gbaReadUnboundLocation?.());matches=data.maps.filter(m=>m.sectionId===id).flatMap(m=>Object.entries(m.encounters).flatMap(([method,t])=>t.slots.map(x=>({...x,sectionName:m.sectionName,sectionId:m.sectionId,method}))))}
-        for(const x of matches.slice(0,80)){const card=addCard(x.species+' — '+x.sectionName,(x.method||'')+' · levels '+x.minLevel+'–'+x.maxLevel+(x.sectionId?' · '+x.sectionId:''));card.append(discoveryControl('enc:'+x.species+'|'+x.sectionId,x.species+' encounter'));}
-        statusEl.textContent=matches.length+' encounter slots matched.';
-        return;
-      }
-      if(mode==='items'||mode==='hidden'||mode==='trainers'||mode==='nearby'||mode==='explore'){
-        const [items,field,trainers]=await Promise.all([load('unbound-items.json'),load('unbound-field-guide.json'),load('unbound-trainers.json')]);
-        const id=mapId(window.__gbaReadUnboundLocation?.());
-        const rows=[];
-        const push=(kind,title,detail,key)=>rows.push({kind,title,detail,key});
-        if(mode==='items'||mode==='nearby'||mode==='explore'){
-          for(const item of items.items)for(const loc of item.locations||[]){
-            const ids=loc.mapSectionIds||[];
-            if((mode==='items'&&(!n||norm(item.name+' '+(loc.label||'')).includes(n)))||((mode==='nearby'||mode==='explore')&&id&&ids.includes(id)))push('Item',item.name,loc.label||'Location recorded',item.key+'|'+(loc.label||''));
-          }
-        }
-        if(mode==='hidden'||mode==='nearby'||mode==='explore'){
-          for(const x of field.hiddenItems||[])if((mode==='hidden'&&(!n||norm(x.item+' '+x.location).includes(n)))||((mode==='nearby'||mode==='explore')&&id&&(x.mapSectionIds||[]).includes(id)))push('Hidden item',x.item,x.location,'hidden|'+x.location+'|'+x.item);
-        }
-        if(mode==='trainers'||mode==='nearby'||mode==='explore'){
-          for(const x of trainers.battles||[])if((mode==='trainers'&&(!n||norm(x.trainer+' '+x.location+' '+x.category+' '+(x.mode||'')).includes(n)))||((mode==='nearby'||mode==='explore')&&id&&(x.mapSectionIds||[]).includes(id)))push('Trainer',x.trainer+' — '+x.location,(x.mode||'Vanilla')+' · '+(x.category||'Trainer')+' · '+(x.team||[]).map(p=>p.name+' Lv.'+p.level).join(', '),'trainer|'+x.id);
-        }
-        if(mode==='nearby'||mode==='explore'){
-          for(const x of field.legendaries||[])if(id&&(x.mapSectionIds||[]).includes(id))push('Legendary',x.name,x.location+' · '+x.method,'legendary|'+x.name);
-          for(const x of field.shops||[])if(id&&(x.mapSectionIds||[]).includes(id))push('Shop',x.name||x.location||'Shop',x.location||JSON.stringify(x),'shop|'+(x.name||x.location));
-          for(const m of (await load('unbound-encounters.json')).maps.filter(x=>x.sectionId===id))push('Wild encounters',m.sectionName,Object.entries(m.encounters).map(([method,t])=>method+': '+[...new Set(t.slots.map(s=>s.species))].join(', ')).join(' · '),'enc|'+id);
-        }
-        for(const x of rows.slice(0,100)){const card=addCard('['+x.kind+'] '+x.title,x.detail);card.append(discoveryControl(x.key,x.title));}
-        statusEl.textContent=rows.length+' records matched'+(id?' for current map '+id:'')+'. Area-level only: most entries do not have exact tile coordinates.';
-        return;
-      }
-      statusEl.textContent='Choose a supported atlas search mode.';
-    } catch(error) {
-      statusEl.textContent='Atlas error: '+error.message;
-    }
-  }
-  form.addEventListener('submit',e=>{e.preventDefault();runSearch();});
-  byId('unbound-atlas-refresh').addEventListener('click',()=>{loaded.clear();runSearch();});
-  byId('unbound-atlas-mode').addEventListener('change',()=>{if(modeInput.value==='nearby'||modeInput.value==='explore'||modeInput.value==='visited')runSearch();});
-  const poll=()=>recordVisit().catch(()=>{});
-  poll();setInterval(poll,2500);
-  renderStats();
-  statusEl.textContent='Atlas ready. Load Pokémon Unbound to enable live-location features.';
+  form.addEventListener('submit',e=>{e.preventDefault();run();});
+  $('unbound-atlas-refresh').addEventListener('click',()=>{cache.clear();run();});
+  mode.addEventListener('change',()=>{if(['nearby','explore','visited'].includes(mode.value))run();});
+  trackLocation().catch(()=>{});setInterval(()=>trackLocation().catch(()=>{}),2500);
+  renderStats();status.textContent='Atlas ready. Load Pokémon Unbound to enable live location, nearby and route tools.';
 })();
