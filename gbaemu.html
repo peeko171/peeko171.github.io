@@ -2779,6 +2779,7 @@
   }
 
 </style>
+ <link rel="stylesheet" href="/gba-ai/map-atlas.css" />
 </head>
 <body>
 <style>
@@ -3091,6 +3092,31 @@
  <label><input type="checkbox" id="ai-allwiki-toggle" /> Search all wiki sections — gyms, items, missions (off = walkthrough only)</label>
  <p class="tool-hint">Answers are spoiler-free and hint-first by default. Pokémon Unbound map tools can search the world catalog, inspect map sections and area groupings, list indexed caves, show map coverage, find nearby recorded exits from your live player coordinates, and plan candidate routes from your current position. The map database includes 619 map-section records, 195 named catalog entries and 228 source-recorded cardinal links. Doors, scripted warps, tile collision, exact item/NPC coordinates, encounters, trainers, quests, puzzles and progression gates are not fabricated when source data is missing. The assistant also searches the Unbound Wiki; The Minish Cap can use Zelda Wiki, Zelda Dungeon walkthrough guides, and web search. Requests go to <code>gba-ai.peeko171.workers.dev</code> using OpenRouter's free <code>nvidia/nemotron-3.5-super-vl:free</code> model. Store your key as an <code>AI_GATEWAY_API_KEY</code> Worker secret (optional for free models), not in this page.</p>
  </div>
+ </details>
+ <details class="ai-options unbound-atlas" id="unbound-world-atlas">
+  <summary>Pokémon Unbound World Atlas</summary>
+  <p class="atlas-intro">Search the region, inspect recorded map connections, find encounters and items, plan candidate routes, and track visited areas and discoveries on this device.</p>
+  <form class="atlas-toolbar" id="unbound-atlas-form">
+   <input id="unbound-atlas-query" type="search" placeholder="Search a town, Pokémon, item, trainer…" autocomplete="off" />
+   <button type="submit">Search</button>
+   <select id="unbound-atlas-mode" aria-label="Atlas search type">
+    <option value="locations">Map sections</option>
+    <option value="route">Plan route</option>
+    <option value="encounters">Pokémon encounters</option>
+    <option value="items">Items</option>
+    <option value="hidden">Hidden items</option>
+    <option value="trainers">Trainers and bosses</option>
+    <option value="nearby">What's nearby?</option>
+    <option value="explore">Explore this area</option>
+    <option value="visited">Travel history</option>
+   </select>
+   <input id="unbound-atlas-from" type="text" placeholder="Optional start map ID (e.g. 1.4)" aria-label="Optional route start map ID" />
+   <button id="unbound-atlas-refresh" type="button" class="secondary">Refresh data</button>
+  </form>
+  <div id="unbound-atlas-stats" class="atlas-stats" aria-live="polite"></div>
+  <p id="unbound-atlas-current" class="atlas-status">Waiting for the supported Pokémon Unbound game.</p>
+  <p id="unbound-atlas-status" class="atlas-status" role="status">Atlas ready.</p>
+  <div id="unbound-atlas-results" class="atlas-results" aria-live="polite"></div>
  </details>
  <div id="ai-chat-messages" role="log" aria-live="polite">
  <div class="rtc-chat-empty">hiiiiiii</div>
@@ -11441,6 +11467,7 @@
   return null;
  }
  }
+ window.__gbaReadUnboundLocation = aiReadUnboundLocation;
 
  function aiBuildContext() {
  if (!aiContextToggle.checked) return null;
@@ -11459,6 +11486,7 @@
 
  const AI_TOOL_LABELS = {
  search_unbound_map: 'Checking the Unbound Map',
+ search_unbound_world: 'Searching the Unbound World Database',
  get_current_unbound_location: 'Reading your current Unbound location',
  search_unbound_wiki: 'Searching the Unbound Wiki',
  search_bulbapedia: 'Searching Bulbapedia',
@@ -11836,5 +11864,6 @@
 </script>
 
 </div>
+<script src="/gba-ai/map-atlas.js" defer></script>
 </body>
 </html>
