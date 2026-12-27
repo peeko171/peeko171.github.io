@@ -1,0 +1,3668 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "2.1.1.1",
+  "source": "https://github.com/JaredCarver/unbound-field-manual",
+  "recordedMapHeaderLinks": [
+    {
+      "from": "1.0",
+      "fromName": "Fullmoon Island",
+      "direction": "east",
+      "to": "1.2",
+      "toName": "Newmoon Island",
+      "fromTile": {
+        "x": 39,
+        "y": 14
+      },
+      "toTile": {
+        "x": 0,
+        "y": 14
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.2",
+      "fromName": "Newmoon Island",
+      "direction": "west",
+      "to": "1.0",
+      "toName": "Fullmoon Island",
+      "fromTile": {
+        "x": 0,
+        "y": 14
+      },
+      "toTile": {
+        "x": 39,
+        "y": 14
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.4",
+      "fromName": "Flower Paradise",
+      "direction": "north",
+      "to": "1.5",
+      "toName": "Flower Paradise",
+      "fromTile": {
+        "x": 20,
+        "y": 0
+      },
+      "toTile": {
+        "x": 20,
+        "y": 31
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.5",
+      "fromName": "Flower Paradise",
+      "direction": "south",
+      "to": "1.4",
+      "toName": "Flower Paradise",
+      "fromTile": {
+        "x": 20,
+        "y": 31
+      },
+      "toTile": {
+        "x": 20,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.5",
+      "fromName": "Flower Paradise",
+      "direction": "north",
+      "to": "1.6",
+      "toName": "Flower Paradise",
+      "fromTile": {
+        "x": 20,
+        "y": 0
+      },
+      "toTile": {
+        "x": 20,
+        "y": 39
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.6",
+      "fromName": "Flower Paradise",
+      "direction": "south",
+      "to": "1.5",
+      "toName": "Flower Paradise",
+      "fromTile": {
+        "x": 20,
+        "y": 39
+      },
+      "toTile": {
+        "x": 20,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.31",
+      "fromName": "Underground Pass",
+      "direction": "west",
+      "to": "1.32",
+      "toName": "Underground Pass",
+      "fromTile": {
+        "x": 0,
+        "y": 3
+      },
+      "toTile": {
+        "x": 79,
+        "y": 3
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.32",
+      "fromName": "Underground Pass",
+      "direction": "east",
+      "to": "1.31",
+      "toName": "Underground Pass",
+      "fromTile": {
+        "x": 79,
+        "y": 3
+      },
+      "toTile": {
+        "x": 0,
+        "y": 3
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.35",
+      "fromName": "Rift Cave",
+      "direction": "south",
+      "to": "1.35",
+      "toName": "Rift Cave",
+      "fromTile": {
+        "x": 29,
+        "y": 38
+      },
+      "toTile": {
+        "x": 29,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.35",
+      "fromName": "Rift Cave",
+      "direction": "north",
+      "to": "1.35",
+      "toName": "Rift Cave",
+      "fromTile": {
+        "x": 29,
+        "y": 0
+      },
+      "toTile": {
+        "x": 29,
+        "y": 38
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.35",
+      "fromName": "Rift Cave",
+      "direction": "west",
+      "to": "1.35",
+      "toName": "Rift Cave",
+      "fromTile": {
+        "x": 0,
+        "y": 14
+      },
+      "toTile": {
+        "x": 58,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.35",
+      "fromName": "Rift Cave",
+      "direction": "east",
+      "to": "1.35",
+      "toName": "Rift Cave",
+      "fromTile": {
+        "x": 58,
+        "y": 14
+      },
+      "toTile": {
+        "x": 0,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.56",
+      "fromName": "Bellin Town",
+      "direction": "north",
+      "to": "3.68",
+      "toName": "Bellin Town",
+      "fromTile": {
+        "x": 14,
+        "y": 0
+      },
+      "toTile": {
+        "x": 21,
+        "y": 36
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.63",
+      "fromName": "Distortion World",
+      "direction": "south",
+      "to": "1.66",
+      "toName": "Distortion World",
+      "fromTile": {
+        "x": 42,
+        "y": 35
+      },
+      "toTile": {
+        "x": 4,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.64",
+      "fromName": "Distortion World",
+      "direction": "east",
+      "to": "1.66",
+      "toName": "Distortion World",
+      "fromTile": {
+        "x": 53,
+        "y": 15
+      },
+      "toTile": {
+        "x": 0,
+        "y": 26
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.66",
+      "fromName": "Distortion World",
+      "direction": "west",
+      "to": "1.64",
+      "toName": "Distortion World",
+      "fromTile": {
+        "x": 0,
+        "y": 26
+      },
+      "toTile": {
+        "x": 53,
+        "y": 15
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.66",
+      "fromName": "Distortion World",
+      "direction": "north",
+      "to": "1.63",
+      "toName": "Distortion World",
+      "fromTile": {
+        "x": 4,
+        "y": 0
+      },
+      "toTile": {
+        "x": 42,
+        "y": 35
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.82",
+      "fromName": "Cave of Being",
+      "direction": "north",
+      "to": "3.7",
+      "toName": "Crystal Peak",
+      "fromTile": {
+        "x": 13,
+        "y": 0
+      },
+      "toTile": {
+        "x": 25,
+        "y": 39
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.94",
+      "fromName": "Pokémon Day Care",
+      "direction": "south",
+      "to": "3.73",
+      "toName": "Route 5",
+      "fromTile": {
+        "x": 5,
+        "y": 14
+      },
+      "toTile": {
+        "x": 19,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.109",
+      "fromName": "Ruins of Void",
+      "direction": "east",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 56,
+        "y": 3
+      },
+      "toTile": {
+        "x": 0,
+        "y": 46
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.109",
+      "fromName": "Ruins of Void",
+      "direction": "south",
+      "to": "3.96",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 28,
+        "y": 49
+      },
+      "toTile": {
+        "x": 28,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "1.118",
+      "fromName": "Cube Space",
+      "direction": "west",
+      "to": "1.118",
+      "toName": "Cube Space",
+      "fromTile": {
+        "x": 0,
+        "y": 18
+      },
+      "toTile": {
+        "x": 45,
+        "y": 18
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "1.118",
+      "fromName": "Cube Space",
+      "direction": "east",
+      "to": "1.118",
+      "toName": "Cube Space",
+      "fromTile": {
+        "x": 45,
+        "y": 18
+      },
+      "toTile": {
+        "x": 0,
+        "y": 18
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "2.26",
+      "fromName": "Seaport City",
+      "direction": "north",
+      "to": "3.105",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 6,
+        "y": 0
+      },
+      "toTile": {
+        "x": 21,
+        "y": 39
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.27",
+      "fromName": "Route 4",
+      "direction": "south",
+      "to": "3.72",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 11,
+        "y": 16
+      },
+      "toTile": {
+        "x": 23,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "2.36",
+      "fromName": "Tarmigan Town",
+      "direction": "west",
+      "to": "2.36",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 25,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.36",
+      "fromName": "Tarmigan Town",
+      "direction": "north",
+      "to": "2.36",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 12,
+        "y": 0
+      },
+      "toTile": {
+        "x": 12,
+        "y": 16
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.36",
+      "fromName": "Tarmigan Town",
+      "direction": "east",
+      "to": "2.36",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 25,
+        "y": 8
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.36",
+      "fromName": "Tarmigan Town",
+      "direction": "south",
+      "to": "2.36",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 12,
+        "y": 16
+      },
+      "toTile": {
+        "x": 12,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.54",
+      "fromName": "Antisis City",
+      "direction": "west",
+      "to": "3.102",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 47,
+        "y": 41
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "2.54",
+      "fromName": "Antisis City",
+      "direction": "east",
+      "to": "54.8",
+      "toName": "Antisis Port",
+      "fromTile": {
+        "x": 6,
+        "y": 8
+      },
+      "toTile": {
+        "x": 0,
+        "y": 13
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "2.55",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.95",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 56,
+        "y": 29
+      },
+      "toTile": {
+        "x": 0,
+        "y": 20
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.55",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "1.109",
+      "toName": "Ruins of Void",
+      "fromTile": {
+        "x": 28,
+        "y": 0
+      },
+      "toTile": {
+        "x": 28,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "2.55",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.97",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 39,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.0",
+      "fromName": "Polder Town",
+      "direction": "north",
+      "to": "3.1",
+      "toName": "Cootes Bog",
+      "fromTile": {
+        "x": 38,
+        "y": 0
+      },
+      "toTile": {
+        "x": 26,
+        "y": 89
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.1",
+      "fromName": "Cootes Bog",
+      "direction": "south",
+      "to": "3.0",
+      "toName": "Polder Town",
+      "fromTile": {
+        "x": 26,
+        "y": 89
+      },
+      "toTile": {
+        "x": 38,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.1",
+      "fromName": "Cootes Bog",
+      "direction": "north",
+      "to": "3.2",
+      "toName": "Magnolia Town",
+      "fromTile": {
+        "x": 14,
+        "y": 0
+      },
+      "toTile": {
+        "x": 14,
+        "y": 26
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.1",
+      "fromName": "Cootes Bog",
+      "direction": "east",
+      "to": "1.38",
+      "toName": "Cootes Bog",
+      "fromTile": {
+        "x": 81,
+        "y": 34
+      },
+      "toTile": {
+        "x": 0,
+        "y": 5
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.2",
+      "fromName": "Magnolia Town",
+      "direction": "south",
+      "to": "3.1",
+      "toName": "Cootes Bog",
+      "fromTile": {
+        "x": 14,
+        "y": 26
+      },
+      "toTile": {
+        "x": 20,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.2",
+      "fromName": "Magnolia Town",
+      "direction": "east",
+      "to": "3.4",
+      "toName": "Magnolia Fields",
+      "fromTile": {
+        "x": 29,
+        "y": 12
+      },
+      "toTile": {
+        "x": 0,
+        "y": 31
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.3",
+      "fromName": "Battle Frontier",
+      "direction": "south",
+      "to": "3.105",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 23,
+        "y": 39
+      },
+      "toTile": {
+        "x": 23,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.4",
+      "fromName": "Magnolia Fields",
+      "direction": "west",
+      "to": "3.2",
+      "toName": "Magnolia Town",
+      "fromTile": {
+        "x": 0,
+        "y": 31
+      },
+      "toTile": {
+        "x": 29,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.8",
+      "fromName": "KBT Expressway",
+      "direction": "north",
+      "to": "46.3",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 5,
+        "y": 0
+      },
+      "toTile": {
+        "x": 130,
+        "y": 16
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.8",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.7",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 10,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 6
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.9",
+      "fromName": "Seaport City",
+      "direction": "west",
+      "to": "3.104",
+      "toName": "Route 17",
+      "fromTile": {
+        "x": 0,
+        "y": 13
+      },
+      "toTile": {
+        "x": 117,
+        "y": 13
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.9",
+      "fromName": "Seaport City",
+      "direction": "north",
+      "to": "3.3",
+      "toName": "Battle Frontier",
+      "fromTile": {
+        "x": 23,
+        "y": 0
+      },
+      "toTile": {
+        "x": 23,
+        "y": 39
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.9",
+      "fromName": "Seaport City",
+      "direction": "south",
+      "to": "2.26",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 21,
+        "y": 39
+      },
+      "toTile": {
+        "x": 6,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.10",
+      "fromName": "Route 17",
+      "direction": "west",
+      "to": "3.101",
+      "toName": "Route 16",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 37,
+        "y": 63
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.10",
+      "fromName": "Route 17",
+      "direction": "east",
+      "to": "3.105",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 117,
+        "y": 13
+      },
+      "toTile": {
+        "x": 0,
+        "y": 13
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.14",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "32.0",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 39,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.23",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 37,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.23",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 18,
+        "y": 0
+      },
+      "toTile": {
+        "x": 18,
+        "y": 51
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.23",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.96",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 0,
+        "y": 20
+      },
+      "toTile": {
+        "x": 56,
+        "y": 29
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.26",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.6",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 6
+      },
+      "toTile": {
+        "x": 10,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.26",
+      "fromName": "KBT Expressway",
+      "direction": "south",
+      "to": "46.8",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 83,
+        "y": 12
+      },
+      "toTile": {
+        "x": 8,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.27",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.8",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 39,
+        "y": 34
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.32",
+      "fromName": "Thundercap Mt.",
+      "direction": "east",
+      "to": "3.102",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 35,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 22
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.35",
+      "fromName": "Route 13",
+      "direction": "north",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 32,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.35",
+      "fromName": "Route 13",
+      "direction": "east",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 65,
+        "y": 25
+      },
+      "toTile": {
+        "x": 0,
+        "y": 73
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.35",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 51,
+        "y": 51
+      },
+      "toTile": {
+        "x": 13,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.35",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.95",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 18,
+        "y": 51
+      },
+      "toTile": {
+        "x": 18,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.36",
+      "fromName": "Vivill Town",
+      "direction": "west",
+      "to": "3.100",
+      "toName": "Route 15",
+      "fromTile": {
+        "x": 0,
+        "y": 11
+      },
+      "toTile": {
+        "x": 43,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.37",
+      "fromName": "Antisis City",
+      "direction": "west",
+      "to": "3.103",
+      "toName": "Thundercap Mt.",
+      "fromTile": {
+        "x": 0,
+        "y": 22
+      },
+      "toTile": {
+        "x": 35,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.37",
+      "fromName": "Antisis City",
+      "direction": "north",
+      "to": "3.101",
+      "toName": "Route 16",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 32,
+        "y": 146
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.37",
+      "fromName": "Antisis City",
+      "direction": "east",
+      "to": "2.54",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 47,
+        "y": 41
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.38",
+      "fromName": "Magnolia Fields",
+      "direction": "west",
+      "to": "3.2",
+      "toName": "Magnolia Town",
+      "fromTile": {
+        "x": 0,
+        "y": 31
+      },
+      "toTile": {
+        "x": 29,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.39",
+      "fromName": "Route 15",
+      "direction": "east",
+      "to": "3.99",
+      "toName": "Vivill Town",
+      "fromTile": {
+        "x": 43,
+        "y": 14
+      },
+      "toTile": {
+        "x": 0,
+        "y": 11
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.39",
+      "fromName": "Route 15",
+      "direction": "west",
+      "to": "3.69",
+      "toName": "Route 2",
+      "fromTile": {
+        "x": 0,
+        "y": 13
+      },
+      "toTile": {
+        "x": 69,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.42",
+      "fromName": "Route 18",
+      "direction": "west",
+      "to": "3.98",
+      "toName": "Gurun Town",
+      "fromTile": {
+        "x": 0,
+        "y": 18
+      },
+      "toTile": {
+        "x": 50,
+        "y": 21
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.42",
+      "fromName": "Route 18",
+      "direction": "east",
+      "to": "3.107",
+      "toName": "Route 18",
+      "fromTile": {
+        "x": 74,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 54
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.43",
+      "fromName": "Route 18",
+      "direction": "west",
+      "to": "3.106",
+      "toName": "Route 18",
+      "fromTile": {
+        "x": 0,
+        "y": 54
+      },
+      "toTile": {
+        "x": 74,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.44",
+      "fromName": "Fallshore City",
+      "direction": "south",
+      "to": "3.84",
+      "toName": "Fallshore City",
+      "fromTile": {
+        "x": 29,
+        "y": 18
+      },
+      "toTile": {
+        "x": 29,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.45",
+      "fromName": "Route 13",
+      "direction": "north",
+      "to": "3.72",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 64,
+        "y": 40
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.45",
+      "fromName": "Route 13",
+      "direction": "east",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 65,
+        "y": 25
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.45",
+      "fromName": "Route 13",
+      "direction": "west",
+      "to": "3.73",
+      "toName": "Route 5",
+      "fromTile": {
+        "x": 0,
+        "y": 25
+      },
+      "toTile": {
+        "x": 83,
+        "y": 25
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.45",
+      "fromName": "Route 13",
+      "direction": "west",
+      "to": "1.109",
+      "toName": "Ruins of Void",
+      "fromTile": {
+        "x": 0,
+        "y": 46
+      },
+      "toTile": {
+        "x": 56,
+        "y": 3
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.45",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 32,
+        "y": 49
+      },
+      "toTile": {
+        "x": 32,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.48",
+      "fromName": "Old Map",
+      "direction": "east",
+      "to": "3.14",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 95,
+        "y": 9
+      },
+      "toTile": {
+        "x": 0,
+        "y": 9
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.57",
+      "fromName": "Old Map",
+      "direction": "west",
+      "to": "3.56",
+      "toName": "Route 17",
+      "fromTile": {
+        "x": 0,
+        "y": 6
+      },
+      "toTile": {
+        "x": 117,
+        "y": 26
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.58",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.96",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 39,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.58",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "3.74",
+      "toName": "Crater Town",
+      "fromTile": {
+        "x": 17,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 50
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.58",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.75",
+      "toName": "Route 6",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 67,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.59",
+      "fromName": "Old Map",
+      "direction": "north",
+      "to": "3.58",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 19,
+        "y": 0
+      },
+      "toTile": {
+        "x": 19,
+        "y": 47
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.59",
+      "fromName": "Old Map",
+      "direction": "east",
+      "to": "3.60",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 71,
+        "y": 9
+      },
+      "toTile": {
+        "x": 0,
+        "y": 9
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.60",
+      "fromName": "KBT Expressway",
+      "direction": "north",
+      "to": "46.7",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 8,
+        "y": 0
+      },
+      "toTile": {
+        "x": 83,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.60",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.9",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 39,
+        "y": 34
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.61",
+      "fromName": "Great Desert",
+      "direction": "north",
+      "to": "3.90",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 23,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 63
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.62",
+      "fromName": "Great Desert",
+      "direction": "south",
+      "to": "3.91",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 36,
+        "y": 63
+      },
+      "toTile": {
+        "x": 23,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.62",
+      "fromName": "Great Desert",
+      "direction": "west",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 0,
+        "y": 31
+      },
+      "toTile": {
+        "x": 70,
+        "y": 38
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.62",
+      "fromName": "Great Desert",
+      "direction": "east",
+      "to": "3.92",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 74,
+        "y": 33
+      },
+      "toTile": {
+        "x": 0,
+        "y": 29
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.64",
+      "fromName": "Great Desert",
+      "direction": "east",
+      "to": "3.98",
+      "toName": "Gurun Town",
+      "fromTile": {
+        "x": 31,
+        "y": 30
+      },
+      "toTile": {
+        "x": 0,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.64",
+      "fromName": "Great Desert",
+      "direction": "west",
+      "to": "3.90",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 0,
+        "y": 29
+      },
+      "toTile": {
+        "x": 74,
+        "y": 33
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.65",
+      "fromName": "Old Map",
+      "direction": "north",
+      "to": "3.64",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 63,
+        "y": 0
+      },
+      "toTile": {
+        "x": 15,
+        "y": 59
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.66",
+      "fromName": "Frozen Heights",
+      "direction": "south",
+      "to": "3.67",
+      "toName": "Route 1",
+      "fromTile": {
+        "x": 29,
+        "y": 49
+      },
+      "toTile": {
+        "x": 15,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.66",
+      "fromName": "Frozen Heights",
+      "direction": "north",
+      "to": "4.4",
+      "toName": "Frozen Heights",
+      "fromTile": {
+        "x": 28,
+        "y": 0
+      },
+      "toTile": {
+        "x": 14,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.67",
+      "fromName": "Route 1",
+      "direction": "north",
+      "to": "3.66",
+      "toName": "Frozen Heights",
+      "fromTile": {
+        "x": 15,
+        "y": 0
+      },
+      "toTile": {
+        "x": 29,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.67",
+      "fromName": "Route 1",
+      "direction": "south",
+      "to": "3.68",
+      "toName": "Bellin Town",
+      "fromTile": {
+        "x": 16,
+        "y": 48
+      },
+      "toTile": {
+        "x": 28,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.68",
+      "fromName": "Bellin Town",
+      "direction": "north",
+      "to": "3.67",
+      "toName": "Route 1",
+      "fromTile": {
+        "x": 28,
+        "y": 0
+      },
+      "toTile": {
+        "x": 16,
+        "y": 48
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.68",
+      "fromName": "Bellin Town",
+      "direction": "south",
+      "to": "1.56",
+      "toName": "Bellin Town",
+      "fromTile": {
+        "x": 21,
+        "y": 36
+      },
+      "toTile": {
+        "x": 14,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.69",
+      "fromName": "Route 2",
+      "direction": "west",
+      "to": "3.71",
+      "toName": "Dresco Town",
+      "fromTile": {
+        "x": 0,
+        "y": 19
+      },
+      "toTile": {
+        "x": 54,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.69",
+      "fromName": "Route 2",
+      "direction": "east",
+      "to": "3.100",
+      "toName": "Route 15",
+      "fromTile": {
+        "x": 69,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 13
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.70",
+      "fromName": "Route 3",
+      "direction": "north",
+      "to": "1.4",
+      "toName": "Flower Paradise",
+      "fromTile": {
+        "x": 18,
+        "y": 0
+      },
+      "toTile": {
+        "x": 20,
+        "y": 31
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.70",
+      "fromName": "Route 3",
+      "direction": "south",
+      "to": "3.71",
+      "toName": "Dresco Town",
+      "fromTile": {
+        "x": 18,
+        "y": 39
+      },
+      "toTile": {
+        "x": 33,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.71",
+      "fromName": "Dresco Town",
+      "direction": "north",
+      "to": "3.70",
+      "toName": "Route 3",
+      "fromTile": {
+        "x": 33,
+        "y": 0
+      },
+      "toTile": {
+        "x": 18,
+        "y": 39
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.71",
+      "fromName": "Dresco Town",
+      "direction": "west",
+      "to": "3.72",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 0,
+        "y": 25
+      },
+      "toTile": {
+        "x": 114,
+        "y": 21
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.71",
+      "fromName": "Dresco Town",
+      "direction": "east",
+      "to": "3.69",
+      "toName": "Route 2",
+      "fromTile": {
+        "x": 54,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.71",
+      "fromName": "Dresco Town",
+      "direction": "south",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 26,
+        "y": 46
+      },
+      "toTile": {
+        "x": 43,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.72",
+      "fromName": "Route 4",
+      "direction": "east",
+      "to": "3.71",
+      "toName": "Dresco Town",
+      "fromTile": {
+        "x": 114,
+        "y": 21
+      },
+      "toTile": {
+        "x": 0,
+        "y": 25
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.72",
+      "fromName": "Route 4",
+      "direction": "south",
+      "to": "3.73",
+      "toName": "Route 5",
+      "fromTile": {
+        "x": 15,
+        "y": 40
+      },
+      "toTile": {
+        "x": 67,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.72",
+      "fromName": "Route 4",
+      "direction": "south",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 64,
+        "y": 40
+      },
+      "toTile": {
+        "x": 32,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.72",
+      "fromName": "Route 4",
+      "direction": "north",
+      "to": "2.27",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 23,
+        "y": 0
+      },
+      "toTile": {
+        "x": 11,
+        "y": 16
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.73",
+      "fromName": "Route 5",
+      "direction": "north",
+      "to": "3.72",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 67,
+        "y": 0
+      },
+      "toTile": {
+        "x": 15,
+        "y": 40
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.73",
+      "fromName": "Route 5",
+      "direction": "south",
+      "to": "3.74",
+      "toName": "Crater Town",
+      "fromTile": {
+        "x": 10,
+        "y": 41
+      },
+      "toTile": {
+        "x": 42,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.73",
+      "fromName": "Route 5",
+      "direction": "east",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 83,
+        "y": 25
+      },
+      "toTile": {
+        "x": 0,
+        "y": 25
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.73",
+      "fromName": "Route 5",
+      "direction": "north",
+      "to": "1.94",
+      "toName": "Pokémon Day Care",
+      "fromTile": {
+        "x": 19,
+        "y": 0
+      },
+      "toTile": {
+        "x": 5,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.74",
+      "fromName": "Crater Town",
+      "direction": "north",
+      "to": "3.73",
+      "toName": "Route 5",
+      "fromTile": {
+        "x": 42,
+        "y": 0
+      },
+      "toTile": {
+        "x": 10,
+        "y": 41
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.74",
+      "fromName": "Crater Town",
+      "direction": "south",
+      "to": "3.75",
+      "toName": "Route 6",
+      "fromTile": {
+        "x": 9,
+        "y": 50
+      },
+      "toTile": {
+        "x": 58,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.74",
+      "fromName": "Crater Town",
+      "direction": "south",
+      "to": "3.97",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 36,
+        "y": 50
+      },
+      "toTile": {
+        "x": 17,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.75",
+      "fromName": "Route 6",
+      "direction": "north",
+      "to": "3.74",
+      "toName": "Crater Town",
+      "fromTile": {
+        "x": 58,
+        "y": 0
+      },
+      "toTile": {
+        "x": 9,
+        "y": 50
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.75",
+      "fromName": "Route 6",
+      "direction": "west",
+      "to": "3.76",
+      "toName": "Route 7",
+      "fromTile": {
+        "x": 0,
+        "y": 11
+      },
+      "toTile": {
+        "x": 59,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.75",
+      "fromName": "Route 6",
+      "direction": "south",
+      "to": "3.82",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 33,
+        "y": 69
+      },
+      "toTile": {
+        "x": 33,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.75",
+      "fromName": "Route 6",
+      "direction": "east",
+      "to": "3.97",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 67,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.76",
+      "fromName": "Route 7",
+      "direction": "east",
+      "to": "3.75",
+      "toName": "Route 6",
+      "fromTile": {
+        "x": 59,
+        "y": 12
+      },
+      "toTile": {
+        "x": 0,
+        "y": 11
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.76",
+      "fromName": "Route 7",
+      "direction": "north",
+      "to": "3.77",
+      "toName": "Route 8",
+      "fromTile": {
+        "x": 29,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 78
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.76",
+      "fromName": "Route 7",
+      "direction": "south",
+      "to": "3.79",
+      "toName": "Route 9",
+      "fromTile": {
+        "x": 22,
+        "y": 85
+      },
+      "toTile": {
+        "x": 46,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.76",
+      "fromName": "Route 7",
+      "direction": "east",
+      "to": "3.82",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 59,
+        "y": 78
+      },
+      "toTile": {
+        "x": 0,
+        "y": 7
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.77",
+      "fromName": "Route 8",
+      "direction": "south",
+      "to": "3.76",
+      "toName": "Route 7",
+      "fromTile": {
+        "x": 36,
+        "y": 78
+      },
+      "toTile": {
+        "x": 29,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.77",
+      "fromName": "Route 8",
+      "direction": "north",
+      "to": "3.78",
+      "toName": "Blizzard City",
+      "fromTile": {
+        "x": 12,
+        "y": 0
+      },
+      "toTile": {
+        "x": 61,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.78",
+      "fromName": "Blizzard City",
+      "direction": "south",
+      "to": "3.77",
+      "toName": "Route 8",
+      "fromTile": {
+        "x": 61,
+        "y": 49
+      },
+      "toTile": {
+        "x": 12,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.79",
+      "fromName": "Route 9",
+      "direction": "east",
+      "to": "3.80",
+      "toName": "Tehl Town",
+      "fromTile": {
+        "x": 69,
+        "y": 85
+      },
+      "toTile": {
+        "x": 0,
+        "y": 36
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.79",
+      "fromName": "Route 9",
+      "direction": "north",
+      "to": "3.76",
+      "toName": "Route 7",
+      "fromTile": {
+        "x": 24,
+        "y": 0
+      },
+      "toTile": {
+        "x": 35,
+        "y": 85
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.79",
+      "fromName": "Route 9",
+      "direction": "east",
+      "to": "3.83",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 69,
+        "y": 43
+      },
+      "toTile": {
+        "x": 0,
+        "y": 43
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.79",
+      "fromName": "Route 9",
+      "direction": "north",
+      "to": "3.82",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 59,
+        "y": 0
+      },
+      "toTile": {
+        "x": 10,
+        "y": 14
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.80",
+      "fromName": "Tehl Town",
+      "direction": "west",
+      "to": "3.79",
+      "toName": "Route 9",
+      "fromTile": {
+        "x": 0,
+        "y": 36
+      },
+      "toTile": {
+        "x": 69,
+        "y": 85
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.80",
+      "fromName": "Tehl Town",
+      "direction": "east",
+      "to": "3.81",
+      "toName": "Route 10",
+      "fromTile": {
+        "x": 43,
+        "y": 30
+      },
+      "toTile": {
+        "x": 0,
+        "y": 30
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.80",
+      "fromName": "Tehl Town",
+      "direction": "north",
+      "to": "3.83",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 21,
+        "y": 0
+      },
+      "toTile": {
+        "x": 21,
+        "y": 48
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.81",
+      "fromName": "Route 10",
+      "direction": "west",
+      "to": "3.80",
+      "toName": "Tehl Town",
+      "fromTile": {
+        "x": 0,
+        "y": 30
+      },
+      "toTile": {
+        "x": 43,
+        "y": 30
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.81",
+      "fromName": "Route 10",
+      "direction": "north",
+      "to": "3.83",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 24,
+        "y": 0
+      },
+      "toTile": {
+        "x": 68,
+        "y": 48
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.81",
+      "fromName": "Route 10",
+      "direction": "east",
+      "to": "3.84",
+      "toName": "Fallshore City",
+      "fromTile": {
+        "x": 87,
+        "y": 15
+      },
+      "toTile": {
+        "x": 0,
+        "y": 20
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.82",
+      "fromName": "Auburn Waterway",
+      "direction": "north",
+      "to": "3.75",
+      "toName": "Route 6",
+      "fromTile": {
+        "x": 33,
+        "y": 0
+      },
+      "toTile": {
+        "x": 33,
+        "y": 69
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.82",
+      "fromName": "Auburn Waterway",
+      "direction": "south",
+      "to": "3.83",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 42,
+        "y": 14
+      },
+      "toTile": {
+        "x": 21,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.82",
+      "fromName": "Auburn Waterway",
+      "direction": "west",
+      "to": "3.76",
+      "toName": "Route 7",
+      "fromTile": {
+        "x": 0,
+        "y": 7
+      },
+      "toTile": {
+        "x": 59,
+        "y": 78
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.82",
+      "fromName": "Auburn Waterway",
+      "direction": "south",
+      "to": "3.79",
+      "toName": "Route 9",
+      "fromTile": {
+        "x": 10,
+        "y": 14
+      },
+      "toTile": {
+        "x": 59,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.83",
+      "fromName": "Auburn Waterway",
+      "direction": "west",
+      "to": "3.79",
+      "toName": "Route 9",
+      "fromTile": {
+        "x": 0,
+        "y": 43
+      },
+      "toTile": {
+        "x": 69,
+        "y": 43
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.83",
+      "fromName": "Auburn Waterway",
+      "direction": "north",
+      "to": "3.82",
+      "toName": "Auburn Waterway",
+      "fromTile": {
+        "x": 21,
+        "y": 0
+      },
+      "toTile": {
+        "x": 42,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.83",
+      "fromName": "Auburn Waterway",
+      "direction": "south",
+      "to": "3.81",
+      "toName": "Route 10",
+      "fromTile": {
+        "x": 68,
+        "y": 48
+      },
+      "toTile": {
+        "x": 24,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.83",
+      "fromName": "Auburn Waterway",
+      "direction": "south",
+      "to": "3.80",
+      "toName": "Tehl Town",
+      "fromTile": {
+        "x": 21,
+        "y": 48
+      },
+      "toTile": {
+        "x": 21,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.84",
+      "fromName": "Fallshore City",
+      "direction": "east",
+      "to": "3.85",
+      "toName": "Route 11",
+      "fromTile": {
+        "x": 59,
+        "y": 33
+      },
+      "toTile": {
+        "x": 0,
+        "y": 53
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.84",
+      "fromName": "Fallshore City",
+      "direction": "west",
+      "to": "3.81",
+      "toName": "Route 10",
+      "fromTile": {
+        "x": 0,
+        "y": 20
+      },
+      "toTile": {
+        "x": 87,
+        "y": 15
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.84",
+      "fromName": "Fallshore City",
+      "direction": "north",
+      "to": "3.44",
+      "toName": "Fallshore City",
+      "fromTile": {
+        "x": 29,
+        "y": 0
+      },
+      "toTile": {
+        "x": 29,
+        "y": 18
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.85",
+      "fromName": "Route 11",
+      "direction": "west",
+      "to": "3.84",
+      "toName": "Fallshore City",
+      "fromTile": {
+        "x": 0,
+        "y": 53
+      },
+      "toTile": {
+        "x": 59,
+        "y": 33
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.85",
+      "fromName": "Route 11",
+      "direction": "east",
+      "to": "3.86",
+      "toName": "Epidimy Town",
+      "fromTile": {
+        "x": 59,
+        "y": 43
+      },
+      "toTile": {
+        "x": 0,
+        "y": 32
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.85",
+      "fromName": "Route 11",
+      "direction": "north",
+      "to": "3.87",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 19,
+        "y": 0
+      },
+      "toTile": {
+        "x": 19,
+        "y": 39
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.87",
+      "fromName": "Tarmigan Town",
+      "direction": "south",
+      "to": "3.85",
+      "toName": "Route 11",
+      "fromTile": {
+        "x": 19,
+        "y": 39
+      },
+      "toTile": {
+        "x": 19,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.87",
+      "fromName": "Tarmigan Town",
+      "direction": "north",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 26,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 59
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.88",
+      "fromName": "Route 12",
+      "direction": "south",
+      "to": "3.87",
+      "toName": "Tarmigan Town",
+      "fromTile": {
+        "x": 36,
+        "y": 59
+      },
+      "toTile": {
+        "x": 26,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.88",
+      "fromName": "Route 12",
+      "direction": "north",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 45,
+        "y": 0
+      },
+      "toTile": {
+        "x": 17,
+        "y": 99
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.88",
+      "fromName": "Route 12",
+      "direction": "west",
+      "to": "3.95",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 37,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.88",
+      "fromName": "Route 12",
+      "direction": "north",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 13,
+        "y": 0
+      },
+      "toTile": {
+        "x": 51,
+        "y": 51
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.89",
+      "fromName": "Dehara City",
+      "direction": "north",
+      "to": "3.71",
+      "toName": "Dresco Town",
+      "fromTile": {
+        "x": 43,
+        "y": 0
+      },
+      "toTile": {
+        "x": 26,
+        "y": 46
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.89",
+      "fromName": "Dehara City",
+      "direction": "south",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 17,
+        "y": 99
+      },
+      "toTile": {
+        "x": 45,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.89",
+      "fromName": "Dehara City",
+      "direction": "east",
+      "to": "3.90",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 70,
+        "y": 38
+      },
+      "toTile": {
+        "x": 0,
+        "y": 31
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.89",
+      "fromName": "Dehara City",
+      "direction": "west",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 65,
+        "y": 25
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.89",
+      "fromName": "Dehara City",
+      "direction": "west",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 0,
+        "y": 73
+      },
+      "toTile": {
+        "x": 65,
+        "y": 25
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.90",
+      "fromName": "Great Desert",
+      "direction": "south",
+      "to": "3.91",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 36,
+        "y": 63
+      },
+      "toTile": {
+        "x": 23,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.90",
+      "fromName": "Great Desert",
+      "direction": "west",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 0,
+        "y": 31
+      },
+      "toTile": {
+        "x": 70,
+        "y": 38
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.90",
+      "fromName": "Great Desert",
+      "direction": "east",
+      "to": "3.92",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 74,
+        "y": 33
+      },
+      "toTile": {
+        "x": 0,
+        "y": 29
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.91",
+      "fromName": "Great Desert",
+      "direction": "north",
+      "to": "3.90",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 23,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 63
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.92",
+      "fromName": "Great Desert",
+      "direction": "east",
+      "to": "3.98",
+      "toName": "Gurun Town",
+      "fromTile": {
+        "x": 31,
+        "y": 30
+      },
+      "toTile": {
+        "x": 0,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.92",
+      "fromName": "Great Desert",
+      "direction": "west",
+      "to": "3.90",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 0,
+        "y": 29
+      },
+      "toTile": {
+        "x": 74,
+        "y": 33
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.93",
+      "fromName": "Route 13",
+      "direction": "north",
+      "to": "3.72",
+      "toName": "Route 4",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 64,
+        "y": 40
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.93",
+      "fromName": "Route 13",
+      "direction": "east",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 65,
+        "y": 25
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.93",
+      "fromName": "Route 13",
+      "direction": "west",
+      "to": "3.73",
+      "toName": "Route 5",
+      "fromTile": {
+        "x": 0,
+        "y": 25
+      },
+      "toTile": {
+        "x": 83,
+        "y": 25
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.93",
+      "fromName": "Route 13",
+      "direction": "west",
+      "to": "1.109",
+      "toName": "Ruins of Void",
+      "fromTile": {
+        "x": 0,
+        "y": 46
+      },
+      "toTile": {
+        "x": 56,
+        "y": 3
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.93",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 32,
+        "y": 49
+      },
+      "toTile": {
+        "x": 32,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.94",
+      "fromName": "Route 13",
+      "direction": "north",
+      "to": "3.93",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 32,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.94",
+      "fromName": "Route 13",
+      "direction": "east",
+      "to": "3.89",
+      "toName": "Dehara City",
+      "fromTile": {
+        "x": 65,
+        "y": 25
+      },
+      "toTile": {
+        "x": 0,
+        "y": 73
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.94",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 51,
+        "y": 51
+      },
+      "toTile": {
+        "x": 13,
+        "y": 0
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.94",
+      "fromName": "Route 13",
+      "direction": "south",
+      "to": "3.95",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 18,
+        "y": 51
+      },
+      "toTile": {
+        "x": 18,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.95",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.88",
+      "toName": "Route 12",
+      "fromTile": {
+        "x": 37,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.95",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "3.94",
+      "toName": "Route 13",
+      "fromTile": {
+        "x": 18,
+        "y": 0
+      },
+      "toTile": {
+        "x": 18,
+        "y": 51
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.95",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.96",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 0,
+        "y": 20
+      },
+      "toTile": {
+        "x": 56,
+        "y": 29
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.96",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.95",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 56,
+        "y": 29
+      },
+      "toTile": {
+        "x": 0,
+        "y": 20
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.96",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "1.109",
+      "toName": "Ruins of Void",
+      "fromTile": {
+        "x": 28,
+        "y": 0
+      },
+      "toTile": {
+        "x": 28,
+        "y": 49
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.96",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.97",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 39,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.97",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "3.96",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 39,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.97",
+      "fromName": "Route 14",
+      "direction": "north",
+      "to": "3.74",
+      "toName": "Crater Town",
+      "fromTile": {
+        "x": 17,
+        "y": 0
+      },
+      "toTile": {
+        "x": 36,
+        "y": 50
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.97",
+      "fromName": "Route 14",
+      "direction": "west",
+      "to": "3.75",
+      "toName": "Route 6",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 67,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.98",
+      "fromName": "Gurun Town",
+      "direction": "south",
+      "to": "3.101",
+      "toName": "Route 16",
+      "fromTile": {
+        "x": 20,
+        "y": 39
+      },
+      "toTile": {
+        "x": 18,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.98",
+      "fromName": "Gurun Town",
+      "direction": "west",
+      "to": "3.92",
+      "toName": "Great Desert",
+      "fromTile": {
+        "x": 0,
+        "y": 19
+      },
+      "toTile": {
+        "x": 31,
+        "y": 30
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.98",
+      "fromName": "Gurun Town",
+      "direction": "east",
+      "to": "3.106",
+      "toName": "Route 18",
+      "fromTile": {
+        "x": 50,
+        "y": 21
+      },
+      "toTile": {
+        "x": 0,
+        "y": 18
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.99",
+      "fromName": "Vivill Town",
+      "direction": "west",
+      "to": "3.100",
+      "toName": "Route 15",
+      "fromTile": {
+        "x": 0,
+        "y": 11
+      },
+      "toTile": {
+        "x": 43,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.100",
+      "fromName": "Route 15",
+      "direction": "east",
+      "to": "3.99",
+      "toName": "Vivill Town",
+      "fromTile": {
+        "x": 43,
+        "y": 14
+      },
+      "toTile": {
+        "x": 0,
+        "y": 11
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.100",
+      "fromName": "Route 15",
+      "direction": "west",
+      "to": "3.69",
+      "toName": "Route 2",
+      "fromTile": {
+        "x": 0,
+        "y": 13
+      },
+      "toTile": {
+        "x": 69,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.101",
+      "fromName": "Route 16",
+      "direction": "north",
+      "to": "3.98",
+      "toName": "Gurun Town",
+      "fromTile": {
+        "x": 18,
+        "y": 0
+      },
+      "toTile": {
+        "x": 20,
+        "y": 39
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.101",
+      "fromName": "Route 16",
+      "direction": "south",
+      "to": "3.102",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 32,
+        "y": 146
+      },
+      "toTile": {
+        "x": 32,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.101",
+      "fromName": "Route 16",
+      "direction": "east",
+      "to": "3.104",
+      "toName": "Route 17",
+      "fromTile": {
+        "x": 37,
+        "y": 63
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.102",
+      "fromName": "Antisis City",
+      "direction": "west",
+      "to": "3.103",
+      "toName": "Thundercap Mt.",
+      "fromTile": {
+        "x": 0,
+        "y": 22
+      },
+      "toTile": {
+        "x": 35,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.102",
+      "fromName": "Antisis City",
+      "direction": "north",
+      "to": "3.101",
+      "toName": "Route 16",
+      "fromTile": {
+        "x": 32,
+        "y": 0
+      },
+      "toTile": {
+        "x": 32,
+        "y": 146
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.102",
+      "fromName": "Antisis City",
+      "direction": "east",
+      "to": "2.54",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 47,
+        "y": 41
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.103",
+      "fromName": "Thundercap Mt.",
+      "direction": "east",
+      "to": "3.102",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 35,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 22
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.104",
+      "fromName": "Route 17",
+      "direction": "west",
+      "to": "3.101",
+      "toName": "Route 16",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 37,
+        "y": 63
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.104",
+      "fromName": "Route 17",
+      "direction": "east",
+      "to": "3.105",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 117,
+        "y": 13
+      },
+      "toTile": {
+        "x": 0,
+        "y": 13
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.105",
+      "fromName": "Seaport City",
+      "direction": "west",
+      "to": "3.104",
+      "toName": "Route 17",
+      "fromTile": {
+        "x": 0,
+        "y": 13
+      },
+      "toTile": {
+        "x": 117,
+        "y": 13
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.105",
+      "fromName": "Seaport City",
+      "direction": "north",
+      "to": "3.3",
+      "toName": "Battle Frontier",
+      "fromTile": {
+        "x": 23,
+        "y": 0
+      },
+      "toTile": {
+        "x": 23,
+        "y": 39
+      },
+      "pairedWalkable": false
+    },
+    {
+      "from": "3.105",
+      "fromName": "Seaport City",
+      "direction": "south",
+      "to": "2.26",
+      "toName": "Seaport City",
+      "fromTile": {
+        "x": 21,
+        "y": 39
+      },
+      "toTile": {
+        "x": 6,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.106",
+      "fromName": "Route 18",
+      "direction": "west",
+      "to": "3.98",
+      "toName": "Gurun Town",
+      "fromTile": {
+        "x": 0,
+        "y": 18
+      },
+      "toTile": {
+        "x": 50,
+        "y": 21
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.106",
+      "fromName": "Route 18",
+      "direction": "east",
+      "to": "3.107",
+      "toName": "Route 18",
+      "fromTile": {
+        "x": 74,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 54
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "3.107",
+      "fromName": "Route 18",
+      "direction": "west",
+      "to": "3.106",
+      "toName": "Route 18",
+      "fromTile": {
+        "x": 0,
+        "y": 54
+      },
+      "toTile": {
+        "x": 74,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "4.4",
+      "fromName": "Frozen Heights",
+      "direction": "south",
+      "to": "3.66",
+      "toName": "Frozen Heights",
+      "fromTile": {
+        "x": 14,
+        "y": 19
+      },
+      "toTile": {
+        "x": 28,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "32.1",
+      "fromName": "Route 14",
+      "direction": "east",
+      "to": "32.0",
+      "toName": "Route 14",
+      "fromTile": {
+        "x": 39,
+        "y": 23
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.0",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.5",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 73,
+        "y": 81
+      },
+      "toTile": {
+        "x": 0,
+        "y": 4
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.1",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.2",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 46,
+        "y": 10
+      },
+      "toTile": {
+        "x": 0,
+        "y": 14
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.1",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.3",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 46,
+        "y": 62
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.1",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.4",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 23
+      },
+      "toTile": {
+        "x": 99,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.2",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.1",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 14
+      },
+      "toTile": {
+        "x": 46,
+        "y": 10
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.3",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.1",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 46,
+        "y": 62
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.3",
+      "fromName": "KBT Expressway",
+      "direction": "south",
+      "to": "46.6",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 130,
+        "y": 16
+      },
+      "toTile": {
+        "x": 5,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.4",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.1",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 99,
+        "y": 12
+      },
+      "toTile": {
+        "x": 0,
+        "y": 23
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.5",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.0",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 4
+      },
+      "toTile": {
+        "x": 73,
+        "y": 81
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.6",
+      "fromName": "KBT Expressway",
+      "direction": "north",
+      "to": "46.3",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 5,
+        "y": 0
+      },
+      "toTile": {
+        "x": 130,
+        "y": 16
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.6",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.7",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 10,
+        "y": 19
+      },
+      "toTile": {
+        "x": 0,
+        "y": 6
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.7",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.6",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 6
+      },
+      "toTile": {
+        "x": 10,
+        "y": 19
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.7",
+      "fromName": "KBT Expressway",
+      "direction": "south",
+      "to": "46.8",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 83,
+        "y": 12
+      },
+      "toTile": {
+        "x": 8,
+        "y": 0
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.8",
+      "fromName": "KBT Expressway",
+      "direction": "north",
+      "to": "46.7",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 8,
+        "y": 0
+      },
+      "toTile": {
+        "x": 83,
+        "y": 12
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.8",
+      "fromName": "KBT Expressway",
+      "direction": "east",
+      "to": "46.9",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 39,
+        "y": 34
+      },
+      "toTile": {
+        "x": 0,
+        "y": 8
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "46.9",
+      "fromName": "KBT Expressway",
+      "direction": "west",
+      "to": "46.8",
+      "toName": "KBT Expressway",
+      "fromTile": {
+        "x": 0,
+        "y": 8
+      },
+      "toTile": {
+        "x": 39,
+        "y": 34
+      },
+      "pairedWalkable": true
+    },
+    {
+      "from": "54.8",
+      "fromName": "Antisis Port",
+      "direction": "west",
+      "to": "2.54",
+      "toName": "Antisis City",
+      "fromTile": {
+        "x": 0,
+        "y": 13
+      },
+      "toTile": {
+        "x": 6,
+        "y": 8
+      },
+      "pairedWalkable": false
+    }
+  ],
+  "doors": [],
+  "stairs": [],
+  "elevators": [],
+  "scriptedWarps": [],
+  "coverage": {
+    "cardinalMapHeaderLinks": 228,
+    "scriptedWarpRecords": 0,
+    "doorCoordinates": 0
+  },
+  "notes": [
+    "Cardinal map-header links are recorded; they are not a complete warp list.",
+    "Doors, stairs and scripted transitions need a verified ROM map-event source."
+  ]
+}
