@@ -1102,7 +1102,13 @@ const WORLD_DATA_FILES = {
   encounters: 'unbound-encounters.json',
   field: 'unbound-field-guide.json',
   items: 'unbound-items.json',
-  trainers: 'unbound-trainers.json'
+  trainers: 'unbound-trainers.json',
+  missions: 'unbound-missions.json',
+  poi: 'unbound-poi.json',
+  progression: 'unbound-progression.json',
+  geometry: 'unbound-map-geometry.json',
+  warps: 'unbound-warps.json',
+  index: 'unbound-world-index.json'
 };
 const worldDataCache = {};
 async function loadWorldData(kind) {
@@ -1156,14 +1162,40 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
   const locationQuery = String(args.location || '').trim();
   const needle = worldNorm(query);
   const locationNeedle = worldNorm(locationQuery);
-  if (['missions','puzzles','geometry','progression'].includes(mode)) {
-    const detail = {
-      missions: 'No verified structured mission dependency graph is currently imported. Search the Unbound Wiki for mission steps, prerequisites and rewards; only mark a mission complete when the user or a verified game-state reader confirms it.',
-      puzzles: 'No verified tile-by-tile puzzle layouts or machine-readable solutions are currently imported. Search the Unbound Wiki for the named puzzle; do not invent tile positions or moves.',
-      geometry: 'The imported map database contains section-level links and some connection coordinates, not complete tile collision grids. Exact walkable tiles, obstacles, door coordinates and shortest tile paths are unavailable.',
-      progression: 'The imported sources include raid badge-tier unlocks and some acquisition requirements, but not a complete story-flag, badge-gate and door-unlock graph. Search the Unbound Wiki for the exact requirement.'
-    };
-    return { content: detail[mode] + ' The structured data is versioned for Pokémon Unbound 2.1.1.1.' };
+  if (mode === 'missions') {
+    const data=await loadWorldData('missions');
+    const rows=(data.entries||[]).filter(m=>!needle||[m.id,m.name,m.location,m.requirements,m.objective,m.reward].some(v=>worldNorm(v).includes(needle)));
+    return {content:rows.length?'Structured Unbound mission matches (spoiler-free by default; source index summaries):\\n'+rows.slice(0,limit).map(m=>
+      '#'+m.id+' '+m.name+' ['+m.phase+'-game] — '+m.location+'; requirements: '+m.requirements+
+      '; reward: '+m.reward+'; prerequisites: '+(m.prerequisiteMissionIds.length?m.prerequisiteMissionIds.map(id=>'#'+id).join(', '):'none explicitly listed')+
+      '; details: '+m.wikiUrl).join('\\n')+(rows.length>limit?'\\n…'+(rows.length-limit)+' more missions.':''):
+      'No mission index entry matched "'+query+'". Use the linked Unbound Wiki mission index for the full walkthrough.'};
+  }
+  if (mode === 'progression') {
+    const data=await loadWorldData('progression');
+    const mission=(data.missions||[]).find(m=>worldNorm(m.id+' '+m.name+' '+m.location).includes(needle));
+    if(mission){
+      const unlocks=data.missionGraph.find(x=>x.id===mission.id)?.unlocks||[];
+      return {content:'Mission progression for #'+mission.id+' '+mission.name+': requirements '+mission.requirements+
+        '; depends on '+(mission.prerequisiteMissionIds.length?mission.prerequisiteMissionIds.map(x=>'#'+x).join(', '):'no other mission explicitly listed')+
+        '; directly unlocks missions '+(unlocks.length?unlocks.map(x=>'#'+x).join(', '):'none explicitly listed')+
+        '. Story flags and actual completion state are not currently read from the save. Details: '+mission.wikiUrl};
+    }
+    return {content:'Progression index: '+data.missionCount+' missions, '+data.missionGraph.filter(x=>x.dependsOn.length).length+
+      ' with explicit mission prerequisites. Raid star-tier unlocks: '+(data.raidUnlocks||[]).map(x=>x.progress+': '+x.difficulties).join('; ')+
+      '. Story flags, door gates and actual mission completion are not currently read from emulator RAM.'};
+  }
+  if (mode === 'puzzles') {
+    const data=await loadWorldData('missions');
+    const rows=data.entries.filter(m=>worldNorm(m.name+' '+m.objective).includes(needle||'puzzle')||/puzzle|tablet|tomb/i.test(m.name+' '+m.objective));
+    return {content:rows.length?'Puzzle-related mission references (not a tile solution):\\n'+rows.slice(0,limit).map(m=>'#'+m.id+' '+m.name+' — '+m.location+'; '+m.objective+'; '+m.wikiUrl).join('\\n')+
+      '\\nNo verified tile-by-tile puzzle layouts are imported; use the linked wiki page for the current puzzle details.':'No puzzle-related mission matched; search the Unbound Wiki for the named puzzle.'};
+  }
+  if (mode === 'geometry') {
+    const data=await loadWorldData('geometry');
+    return {content:'Map geometry coverage: '+data.coverage.mapSections+' map sections; '+data.coverage.recordedCardinalLinks+
+      ' map-header links; '+data.coverage.sectionsWithCoordinates+' sections with coordinate references. Full tile collision grids: '+
+      data.coverage.tileCollisionGrids+'. Exact obstacles, ledges, doors and tile-by-tile shortest paths are not available in the source dataset.'};
   }
   if (mode === 'coverage') {
     const [enc, field, items, trainers] = await Promise.all([
@@ -1273,6 +1305,18 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
     }).join('\n')+(rows.length>limit?'\n…'+(rows.length-limit)+' more entries.':'') :
     'No '+fieldModes[mode][1]+' entry matched "'+query+'".' };
   }
+  if (mode === 'poi') {
+    const data=await loadWorldData('poi');
+    const id=currentId, locationName=locationQuery||(id?'':query);
+    const rows=(data.entries||[]).filter(r=>{
+      const areaMatch=id?(r.mapSectionIds||[]).includes(id):(!locationName||worldNorm(r.location||'').includes(worldNorm(locationName))||worldNorm(r.name).includes(worldNorm(locationName)));
+      const textMatch=!needle||worldNorm(r.type+' '+r.name+' '+r.location+' '+JSON.stringify(r.details||{})).includes(needle);
+      return areaMatch&&textMatch;
+    });
+    return {content:rows.length?'Unbound points of interest (area-level; exact tiles not implied):\\n'+rows.slice(0,limit).map(r=>'['+r.type+'] '+r.name+' — '+(r.location||'location not supplied')+(r.mapSectionIds?.length?' ['+r.mapSectionIds.join(', ')+']':'')).join('\\n')+
+      (rows.length>limit?'\\n…'+(rows.length-limit)+' more records.':''):'No points of interest matched "'+(locationName||query)+'".'};
+  }
+
   if (mode === 'events') {
     const field=await loadWorldData('field');
     const day=Number.isInteger(args.day)?args.day:null, hour=Number.isInteger(args.hour)?args.hour:null;
