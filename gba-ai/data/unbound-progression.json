@@ -1,0 +1,3516 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "2.1.1.1",
+  "missionCount": 84,
+  "missions": [
+    {
+      "id": "001",
+      "name": "A Hero's Journey",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Frozen Heights — Professor Log's Lab",
+      "mapSectionIds": [
+        "0.5",
+        "3.66",
+        "4.0",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7",
+        "4.8",
+        "4.9",
+        "31.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-001/"
+    },
+    {
+      "id": "002",
+      "name": "A Life of No Regrets",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dehara City — Game Corner",
+      "mapSectionIds": [
+        "3.89",
+        "10.7",
+        "10.8",
+        "10.9",
+        "10.10",
+        "10.11",
+        "10.12",
+        "10.13",
+        "10.15",
+        "10.16",
+        "10.17",
+        "10.18",
+        "10.19",
+        "10.20",
+        "10.21",
+        "10.22",
+        "10.23",
+        "10.24",
+        "10.25",
+        "45.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-002/"
+    },
+    {
+      "id": "003",
+      "name": "A Minor Scrap",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "061",
+        "073"
+      ],
+      "requirements": "Missions #061 and #073",
+      "location": "Antisis City — Black Emboar Headquarters",
+      "mapSectionIds": [
+        "2.54",
+        "3.37",
+        "3.102",
+        "6.0",
+        "15.1",
+        "16.0",
+        "17.0",
+        "18.1",
+        "22.0",
+        "22.1",
+        "23.2",
+        "25.0",
+        "27.0",
+        "30.0",
+        "31.1",
+        "54.0",
+        "54.1",
+        "54.2",
+        "54.3",
+        "54.4",
+        "54.5",
+        "54.9",
+        "54.10",
+        "54.11",
+        "54.12",
+        "54.13",
+        "54.14",
+        "54.15",
+        "54.16"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-003/"
+    },
+    {
+      "id": "005",
+      "name": "Abandonment Issues",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-005/"
+    },
+    {
+      "id": "006",
+      "name": "All the Right Moves",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Polder Town",
+      "mapSectionIds": [
+        "3.0",
+        "12.0",
+        "34.0",
+        "34.1",
+        "34.2",
+        "34.3",
+        "34.4",
+        "34.6",
+        "34.7",
+        "34.8",
+        "34.9"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-006/"
+    },
+    {
+      "id": "007",
+      "name": "Am I Blind?",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "067"
+      ],
+      "requirements": "Mission #067",
+      "location": "Icicle Cave",
+      "mapSectionIds": [
+        "1.28",
+        "1.93",
+        "43.0",
+        "43.1",
+        "43.2",
+        "43.3",
+        "43.4",
+        "43.5",
+        "43.6",
+        "43.7"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-007/"
+    },
+    {
+      "id": "009",
+      "name": "Armoured Magma",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "023"
+      ],
+      "requirements": "Mission #023",
+      "location": "Seaport City — Breeder's School",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-009/"
+    },
+    {
+      "id": "010",
+      "name": "As Hard as They Come",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Gurun Town",
+      "mapSectionIds": [
+        "3.98",
+        "9.0",
+        "9.1",
+        "9.2",
+        "9.3",
+        "9.4",
+        "9.5",
+        "9.6",
+        "9.7"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-010/"
+    },
+    {
+      "id": "011",
+      "name": "Average Angler",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Speak to the Fisherman in Gurun Town",
+      "location": "Polder Town",
+      "mapSectionIds": [
+        "3.0",
+        "12.0",
+        "34.0",
+        "34.1",
+        "34.2",
+        "34.3",
+        "34.4",
+        "34.6",
+        "34.7",
+        "34.8",
+        "34.9"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-011/"
+    },
+    {
+      "id": "012",
+      "name": "Bad Babysitter",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-012/"
+    },
+    {
+      "id": "013",
+      "name": "Basic Literacy",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dresco Town",
+      "mapSectionIds": [
+        "3.71",
+        "7.0",
+        "7.1",
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7",
+        "7.8",
+        "7.9",
+        "7.10",
+        "7.11"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-013/"
+    },
+    {
+      "id": "015",
+      "name": "Butterfly Effect",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Speak to the quest giver",
+      "location": "Magnolia Town",
+      "mapSectionIds": [
+        "3.2",
+        "35.0",
+        "35.1",
+        "35.2",
+        "35.4",
+        "35.5",
+        "35.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-015/"
+    },
+    {
+      "id": "018",
+      "name": "Don't Turn off the Power",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dresco Town",
+      "mapSectionIds": [
+        "3.71",
+        "7.0",
+        "7.1",
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7",
+        "7.8",
+        "7.9",
+        "7.10",
+        "7.11"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-018/"
+    },
+    {
+      "id": "019",
+      "name": "Dowsing Wizard",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Tehl Town — Underground Pass",
+      "mapSectionIds": [
+        "3.80",
+        "8.0",
+        "8.1",
+        "8.2",
+        "8.3",
+        "8.4",
+        "8.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-019/"
+    },
+    {
+      "id": "021",
+      "name": "Extreme Hyperosmia",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Pokémon Day Care",
+      "mapSectionIds": [
+        "1.94",
+        "45.2"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-021/"
+    },
+    {
+      "id": "022",
+      "name": "Fisher Master",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "026"
+      ],
+      "requirements": "Mission #026",
+      "location": "Polder Town",
+      "mapSectionIds": [
+        "3.0",
+        "12.0",
+        "34.0",
+        "34.1",
+        "34.2",
+        "34.3",
+        "34.4",
+        "34.6",
+        "34.7",
+        "34.8",
+        "34.9"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-022/"
+    },
+    {
+      "id": "023",
+      "name": "Flaming Body",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Seaport City — Breeder's School",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-023/"
+    },
+    {
+      "id": "024",
+      "name": "Flushed Away",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "061",
+        "073"
+      ],
+      "requirements": "Missions #061 and #073",
+      "location": "Antisis City — Black Emboar HQ",
+      "mapSectionIds": [
+        "2.54",
+        "3.37",
+        "3.102",
+        "6.0",
+        "15.1",
+        "16.0",
+        "17.0",
+        "18.1",
+        "22.0",
+        "22.1",
+        "23.2",
+        "25.0",
+        "27.0",
+        "30.0",
+        "31.1",
+        "54.0",
+        "54.1",
+        "54.2",
+        "54.3",
+        "54.4",
+        "54.5",
+        "54.9",
+        "54.10",
+        "54.11",
+        "54.12",
+        "54.13",
+        "54.14",
+        "54.15",
+        "54.16"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-024/"
+    },
+    {
+      "id": "026",
+      "name": "Great Piscator",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "011"
+      ],
+      "requirements": "Mission #011",
+      "location": "Polder Town",
+      "mapSectionIds": [
+        "3.0",
+        "12.0",
+        "34.0",
+        "34.1",
+        "34.2",
+        "34.3",
+        "34.4",
+        "34.6",
+        "34.7",
+        "34.8",
+        "34.9"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-026/"
+    },
+    {
+      "id": "029",
+      "name": "Hero of the Hall",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Route 18 — Pokémon Center",
+      "mapSectionIds": [
+        "3.42",
+        "3.43",
+        "3.106",
+        "3.107",
+        "31.3",
+        "31.4"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-029/"
+    },
+    {
+      "id": "030",
+      "name": "Home for a Hobo",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Epidimy Town",
+      "mapSectionIds": [
+        "3.86"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-030/"
+    },
+    {
+      "id": "031",
+      "name": "Honey Gather",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Flower Paradise",
+      "mapSectionIds": [
+        "1.4",
+        "1.5",
+        "1.6",
+        "1.73"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-031/"
+    },
+    {
+      "id": "032",
+      "name": "Hunter of the Swamp",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Cootes Bog",
+      "mapSectionIds": [
+        "1.38",
+        "2.16",
+        "2.17",
+        "2.18",
+        "2.19",
+        "2.20",
+        "2.21",
+        "2.22",
+        "2.23",
+        "2.24",
+        "2.25",
+        "3.1",
+        "35.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-032/"
+    },
+    {
+      "id": "033",
+      "name": "If We Were Meant to Fly",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Flying Badge",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-033/"
+    },
+    {
+      "id": "034",
+      "name": "Island Saviour",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Bring a Pokémon that knows Dig",
+      "location": "Auburn Waterway",
+      "mapSectionIds": [
+        "3.82",
+        "3.83"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-034/"
+    },
+    {
+      "id": "035",
+      "name": "Juicy Pie",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "058"
+      ],
+      "requirements": "Mission #058",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-035/"
+    },
+    {
+      "id": "036",
+      "name": "Leg Day",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Route 5",
+      "mapSectionIds": [
+        "3.73",
+        "45.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-036/"
+    },
+    {
+      "id": "037",
+      "name": "Lost Hanky",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Find the handkerchief on Saturday",
+      "location": "Magnolia Town — Magnolia Cafe",
+      "mapSectionIds": [
+        "3.2",
+        "35.0",
+        "35.1",
+        "35.2",
+        "35.4",
+        "35.5",
+        "35.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-037/"
+    },
+    {
+      "id": "039",
+      "name": "Master Incubator",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "009"
+      ],
+      "requirements": "Mission #009",
+      "location": "Seaport City — Breeder's School",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-039/"
+    },
+    {
+      "id": "041",
+      "name": "Neighbourly Assistance",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Frozen Heights",
+      "mapSectionIds": [
+        "0.5",
+        "3.66",
+        "4.0",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7",
+        "4.8",
+        "4.9",
+        "31.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-041/"
+    },
+    {
+      "id": "042",
+      "name": "No Survivors",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "Complete 5 missions",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-042/"
+    },
+    {
+      "id": "043",
+      "name": "Nine Tails of Snow",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-043/"
+    },
+    {
+      "id": "045",
+      "name": "No Fall Damage",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Route 8",
+      "mapSectionIds": [
+        "3.77"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-045/"
+    },
+    {
+      "id": "046",
+      "name": "Odd Odd Docks",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Antisis City — Black Emboar HQ",
+      "mapSectionIds": [
+        "2.54",
+        "3.37",
+        "3.102",
+        "6.0",
+        "15.1",
+        "16.0",
+        "17.0",
+        "18.1",
+        "22.0",
+        "22.1",
+        "23.2",
+        "25.0",
+        "27.0",
+        "30.0",
+        "31.1",
+        "54.0",
+        "54.1",
+        "54.2",
+        "54.3",
+        "54.4",
+        "54.5",
+        "54.9",
+        "54.10",
+        "54.11",
+        "54.12",
+        "54.13",
+        "54.14",
+        "54.15",
+        "54.16"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-046/"
+    },
+    {
+      "id": "048",
+      "name": "Pangs of Hunger",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Seaport City",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-048/"
+    },
+    {
+      "id": "051",
+      "name": "Protector of the Swamp",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "071"
+      ],
+      "requirements": "Mission #071",
+      "location": "Cootes Bog",
+      "mapSectionIds": [
+        "1.38",
+        "2.16",
+        "2.17",
+        "2.18",
+        "2.19",
+        "2.20",
+        "2.21",
+        "2.22",
+        "2.23",
+        "2.24",
+        "2.25",
+        "3.1",
+        "35.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-051/"
+    },
+    {
+      "id": "052",
+      "name": "Pyukumuku Chucker",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dehara City",
+      "mapSectionIds": [
+        "3.89",
+        "10.7",
+        "10.8",
+        "10.9",
+        "10.10",
+        "10.11",
+        "10.12",
+        "10.13",
+        "10.15",
+        "10.16",
+        "10.17",
+        "10.18",
+        "10.19",
+        "10.20",
+        "10.21",
+        "10.22",
+        "10.23",
+        "10.24",
+        "10.25",
+        "45.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-052/"
+    },
+    {
+      "id": "053",
+      "name": "Seasonal Research",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Tehl Town",
+      "mapSectionIds": [
+        "3.80",
+        "8.0",
+        "8.1",
+        "8.2",
+        "8.3",
+        "8.4",
+        "8.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-053/"
+    },
+    {
+      "id": "055",
+      "name": "Splishy Splash",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Redwood Village",
+      "mapSectionIds": [
+        "3.5",
+        "36.0",
+        "36.1",
+        "36.2",
+        "36.3",
+        "36.4",
+        "36.5",
+        "36.6",
+        "36.7",
+        "36.8",
+        "36.9",
+        "36.10",
+        "36.11",
+        "36.12",
+        "38.0",
+        "39.0",
+        "40.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-055/"
+    },
+    {
+      "id": "057",
+      "name": "Supply and Demand",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Antisis City — Black Emboar HQ",
+      "mapSectionIds": [
+        "2.54",
+        "3.37",
+        "3.102",
+        "6.0",
+        "15.1",
+        "16.0",
+        "17.0",
+        "18.1",
+        "22.0",
+        "22.1",
+        "23.2",
+        "25.0",
+        "27.0",
+        "30.0",
+        "31.1",
+        "54.0",
+        "54.1",
+        "54.2",
+        "54.3",
+        "54.4",
+        "54.5",
+        "54.9",
+        "54.10",
+        "54.11",
+        "54.12",
+        "54.13",
+        "54.14",
+        "54.15",
+        "54.16"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-057/"
+    },
+    {
+      "id": "058",
+      "name": "Sweet Pie",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-058/"
+    },
+    {
+      "id": "060",
+      "name": "The Battle of Antisis",
+      "phase": "pre",
+      "prerequisiteMissionIds": [
+        "003",
+        "024",
+        "046"
+      ],
+      "requirements": "Missions #003, #024 and #046",
+      "location": "Antisis City — Black Emboar HQ",
+      "mapSectionIds": [
+        "2.54",
+        "3.37",
+        "3.102",
+        "6.0",
+        "15.1",
+        "16.0",
+        "17.0",
+        "18.1",
+        "22.0",
+        "22.1",
+        "23.2",
+        "25.0",
+        "27.0",
+        "30.0",
+        "31.1",
+        "54.0",
+        "54.1",
+        "54.2",
+        "54.3",
+        "54.4",
+        "54.5",
+        "54.9",
+        "54.10",
+        "54.11",
+        "54.12",
+        "54.13",
+        "54.14",
+        "54.15",
+        "54.16"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-060/"
+    },
+    {
+      "id": "061",
+      "name": "The Black Emboar",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Crater Town",
+      "mapSectionIds": [
+        "2.13",
+        "3.74",
+        "6.2",
+        "6.3",
+        "6.4"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-061/"
+    },
+    {
+      "id": "062",
+      "name": "The West Borrius Pokedex",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Frozen Heights — Professor Log's Lab",
+      "mapSectionIds": [
+        "0.5",
+        "3.66",
+        "4.0",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7",
+        "4.8",
+        "4.9",
+        "31.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-062/"
+    },
+    {
+      "id": "067",
+      "name": "The Food Thief",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Bellin Town",
+      "mapSectionIds": [
+        "1.56",
+        "3.68",
+        "5.0",
+        "37.1"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-067/"
+    },
+    {
+      "id": "068",
+      "name": "The Most Dangerous Game",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Magnolia Fields",
+      "mapSectionIds": [
+        "3.4",
+        "3.38"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-068/"
+    },
+    {
+      "id": "069",
+      "name": "The National Pokedex",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Frozen Heights — Professor Log's Lab",
+      "mapSectionIds": [
+        "0.5",
+        "3.66",
+        "4.0",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7",
+        "4.8",
+        "4.9",
+        "31.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-069/"
+    },
+    {
+      "id": "070",
+      "name": "The Powerhouse of the Cell",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dresco Town",
+      "mapSectionIds": [
+        "3.71",
+        "7.0",
+        "7.1",
+        "7.2",
+        "7.3",
+        "7.4",
+        "7.5",
+        "7.6",
+        "7.7",
+        "7.8",
+        "7.9",
+        "7.10",
+        "7.11"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-070/"
+    },
+    {
+      "id": "071",
+      "name": "The Rogue Electivire",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Thundercap Mountain — 4F Electivire Chamber",
+      "mapSectionIds": [
+        "1.10",
+        "1.11",
+        "1.25",
+        "1.96",
+        "1.97",
+        "2.41",
+        "3.11",
+        "3.32",
+        "3.103",
+        "53.0",
+        "53.1",
+        "53.2",
+        "53.3",
+        "53.4",
+        "53.5",
+        "53.6",
+        "53.7",
+        "53.8",
+        "53.9",
+        "53.10",
+        "53.11"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-071/"
+    },
+    {
+      "id": "073",
+      "name": "The Terror Granbull",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-073/"
+    },
+    {
+      "id": "075",
+      "name": "The Wayward Kid",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Thundercap Mountain — 4F",
+      "mapSectionIds": [
+        "1.10",
+        "1.11",
+        "1.25",
+        "1.96",
+        "1.97",
+        "2.41",
+        "3.11",
+        "3.32",
+        "3.103",
+        "53.0",
+        "53.1",
+        "53.2",
+        "53.3",
+        "53.4",
+        "53.5",
+        "53.6",
+        "53.7",
+        "53.8",
+        "53.9",
+        "53.10",
+        "53.11"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-075/"
+    },
+    {
+      "id": "077",
+      "name": "Too Much TV",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Polder Town",
+      "mapSectionIds": [
+        "3.0",
+        "12.0",
+        "34.0",
+        "34.1",
+        "34.2",
+        "34.3",
+        "34.4",
+        "34.6",
+        "34.7",
+        "34.8",
+        "34.9"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-077/"
+    },
+    {
+      "id": "078",
+      "name": "Trader Traitor",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Vivill Town",
+      "mapSectionIds": [
+        "1.122",
+        "3.34",
+        "3.36",
+        "3.99",
+        "25.1",
+        "32.4",
+        "44.0",
+        "44.1",
+        "44.2",
+        "44.3",
+        "44.4",
+        "44.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-078/"
+    },
+    {
+      "id": "081",
+      "name": "Warmonger",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Great Desert",
+      "mapSectionIds": [
+        "3.61",
+        "3.62",
+        "3.64",
+        "3.90",
+        "3.91",
+        "3.92"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-081/"
+    },
+    {
+      "id": "082",
+      "name": "Weed Whacker",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "HM Strength",
+      "location": "Grim Woods",
+      "mapSectionIds": [
+        "45.1"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-082/"
+    },
+    {
+      "id": "083",
+      "name": "Wingin' It",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-083/"
+    },
+    {
+      "id": "084",
+      "name": "You Are My Only",
+      "phase": "pre",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Pokémon League",
+      "mapSectionIds": [
+        "1.74",
+        "1.75",
+        "1.76",
+        "1.77",
+        "1.78",
+        "1.79",
+        "1.80",
+        "1.91",
+        "3.31",
+        "3.108",
+        "13.0",
+        "13.1"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-084/"
+    },
+    {
+      "id": "004",
+      "name": "A Rift in Space",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dehara City",
+      "mapSectionIds": [
+        "3.89",
+        "10.7",
+        "10.8",
+        "10.9",
+        "10.10",
+        "10.11",
+        "10.12",
+        "10.13",
+        "10.15",
+        "10.16",
+        "10.17",
+        "10.18",
+        "10.19",
+        "10.20",
+        "10.21",
+        "10.22",
+        "10.23",
+        "10.24",
+        "10.25",
+        "45.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-004/"
+    },
+    {
+      "id": "008",
+      "name": "And Den There Were None",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Cube Corp.",
+      "mapSectionIds": [
+        "3.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-008/"
+    },
+    {
+      "id": "014",
+      "name": "Blazing Emerald",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Crystal Peak",
+      "mapSectionIds": [
+        "1.24",
+        "3.7",
+        "3.13",
+        "3.15",
+        "3.20",
+        "3.21",
+        "3.28",
+        "3.29",
+        "3.40",
+        "3.41",
+        "3.46",
+        "3.49",
+        "3.54",
+        "3.55",
+        "56.0",
+        "56.1",
+        "56.2",
+        "56.3",
+        "56.4",
+        "56.5",
+        "56.6",
+        "56.7",
+        "56.8",
+        "56.9",
+        "56.10",
+        "56.11",
+        "56.12"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-014/"
+    },
+    {
+      "id": "016",
+      "name": "Bye-Bye, Butterfree",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-016/"
+    },
+    {
+      "id": "017",
+      "name": "Darwin Was Right",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-017/"
+    },
+    {
+      "id": "020",
+      "name": "Exp. Millionaire",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-020/"
+    },
+    {
+      "id": "025",
+      "name": "Gimme a V",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Seaport City — Battleground",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-025/"
+    },
+    {
+      "id": "027",
+      "name": "Guardians of the Lake",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "Complete 20 missions and receive Type: Null",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-027/"
+    },
+    {
+      "id": "028",
+      "name": "Herd But Not Seen",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "060"
+      ],
+      "requirements": "Mission #060",
+      "location": "Magnolia Town",
+      "mapSectionIds": [
+        "3.2",
+        "35.0",
+        "35.1",
+        "35.2",
+        "35.4",
+        "35.5",
+        "35.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-028/"
+    },
+    {
+      "id": "038",
+      "name": "Major Miner",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "ADM from Seaport Shipyard",
+      "location": "Crater Town",
+      "mapSectionIds": [
+        "2.13",
+        "3.74",
+        "6.2",
+        "6.3",
+        "6.4"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-038/"
+    },
+    {
+      "id": "040",
+      "name": "More Than a Game",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "Frontier Card",
+      "location": "Battle Frontier",
+      "mapSectionIds": [
+        "3.3",
+        "24.0",
+        "33.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-040/"
+    },
+    {
+      "id": "044",
+      "name": "Numbskull",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Redwood Forest",
+      "mapSectionIds": [
+        "1.98",
+        "3.33"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-044/"
+    },
+    {
+      "id": "047",
+      "name": "One Purple Balloon",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "005"
+      ],
+      "requirements": "Mission #005",
+      "location": "Crystal Peak",
+      "mapSectionIds": [
+        "1.24",
+        "3.7",
+        "3.13",
+        "3.15",
+        "3.20",
+        "3.21",
+        "3.28",
+        "3.29",
+        "3.40",
+        "3.41",
+        "3.46",
+        "3.49",
+        "3.54",
+        "3.55",
+        "56.0",
+        "56.1",
+        "56.2",
+        "56.3",
+        "56.4",
+        "56.5",
+        "56.6",
+        "56.7",
+        "56.8",
+        "56.9",
+        "56.10",
+        "56.11",
+        "56.12"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-047/"
+    },
+    {
+      "id": "049",
+      "name": "Population Control",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-049/"
+    },
+    {
+      "id": "050",
+      "name": "Portal Purge",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "Become Champion",
+      "location": "Frozen Heights — Professor Log's Lab",
+      "mapSectionIds": [
+        "0.5",
+        "3.66",
+        "4.0",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+        "4.6",
+        "4.7",
+        "4.8",
+        "4.9",
+        "31.5"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-050/"
+    },
+    {
+      "id": "054",
+      "name": "Shark Bait",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "073",
+        "071"
+      ],
+      "requirements": "Missions #073 and #071; ADM from Seaport Shipyard",
+      "location": "Seaport City",
+      "mapSectionIds": [
+        "2.26",
+        "3.9",
+        "3.105",
+        "25.2",
+        "26.0",
+        "26.1",
+        "28.0",
+        "29.0",
+        "31.0",
+        "31.2",
+        "33.0",
+        "33.1",
+        "33.2",
+        "33.3",
+        "33.4",
+        "33.7",
+        "33.8",
+        "33.9",
+        "33.10",
+        "33.11",
+        "33.12",
+        "33.13",
+        "33.14",
+        "33.15",
+        "33.16",
+        "33.17",
+        "33.18",
+        "42.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-054/"
+    },
+    {
+      "id": "056",
+      "name": "Statue of Regi",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "076"
+      ],
+      "requirements": "Mission #076",
+      "location": "Gurun Town",
+      "mapSectionIds": [
+        "3.98",
+        "9.0",
+        "9.1",
+        "9.2",
+        "9.3",
+        "9.4",
+        "9.5",
+        "9.6",
+        "9.7"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-056/"
+    },
+    {
+      "id": "059",
+      "name": "Swords of Justice",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "Complete 20 missions and receive Type: Null",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-059/"
+    },
+    {
+      "id": "063",
+      "name": "The Capitalist Revolution",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-063/"
+    },
+    {
+      "id": "064",
+      "name": "The Communist Revolution",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-064/"
+    },
+    {
+      "id": "065",
+      "name": "The Daily Grind",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "027"
+      ],
+      "requirements": "Mission #027 and catch Dialga",
+      "location": "Cube Corp.",
+      "mapSectionIds": [
+        "3.6"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-065/"
+    },
+    {
+      "id": "066",
+      "name": "The Endless Nightmare",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Tarmigan Town",
+      "mapSectionIds": [
+        "2.36",
+        "3.87",
+        "12.1",
+        "12.2",
+        "12.3",
+        "12.4",
+        "12.5",
+        "12.6",
+        "12.7",
+        "12.8"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-066/"
+    },
+    {
+      "id": "072",
+      "name": "The Strongest There Is",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Dehara City",
+      "mapSectionIds": [
+        "3.89",
+        "10.7",
+        "10.8",
+        "10.9",
+        "10.10",
+        "10.11",
+        "10.12",
+        "10.13",
+        "10.15",
+        "10.16",
+        "10.17",
+        "10.18",
+        "10.19",
+        "10.20",
+        "10.21",
+        "10.22",
+        "10.23",
+        "10.24",
+        "10.25",
+        "45.0"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-072/"
+    },
+    {
+      "id": "074",
+      "name": "The Trash-Man",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Fallshore City — Mission HQ",
+      "mapSectionIds": [
+        "2.56",
+        "3.44",
+        "3.84",
+        "14.0",
+        "14.1",
+        "14.2",
+        "14.3",
+        "14.4",
+        "14.5",
+        "14.6",
+        "14.7",
+        "14.8",
+        "14.9",
+        "14.10",
+        "14.11",
+        "14.12",
+        "14.13",
+        "14.14",
+        "14.15",
+        "15.3"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-074/"
+    },
+    {
+      "id": "076",
+      "name": "Tomb Raider",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Tomb of Borrius",
+      "mapSectionIds": [
+        "1.83",
+        "1.84",
+        "1.85",
+        "1.86",
+        "1.87",
+        "1.88",
+        "1.89",
+        "1.90",
+        "2.31",
+        "3.12",
+        "3.16",
+        "3.17",
+        "3.18",
+        "3.22",
+        "3.50",
+        "3.51"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-076/"
+    },
+    {
+      "id": "079",
+      "name": "Treasure Hunter",
+      "phase": "post",
+      "prerequisiteMissionIds": [],
+      "requirements": "None",
+      "location": "Gurun Town",
+      "mapSectionIds": [
+        "3.98",
+        "9.0",
+        "9.1",
+        "9.2",
+        "9.3",
+        "9.4",
+        "9.5",
+        "9.6",
+        "9.7"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-079/"
+    },
+    {
+      "id": "080",
+      "name": "Ultimate Pie",
+      "phase": "post",
+      "prerequisiteMissionIds": [
+        "058",
+        "035"
+      ],
+      "requirements": "Missions #058 and #035",
+      "location": "Blizzard City",
+      "mapSectionIds": [
+        "3.78",
+        "6.1",
+        "15.0",
+        "15.2",
+        "49.0",
+        "49.1",
+        "49.2",
+        "49.3",
+        "49.4",
+        "49.5",
+        "49.6",
+        "49.7",
+        "49.8",
+        "49.9",
+        "49.10",
+        "49.11",
+        "49.13",
+        "49.14",
+        "49.15"
+      ],
+      "wikiUrl": "https://unboundwiki.com/missions/mission-080/"
+    }
+  ],
+  "missionGraph": [
+    {
+      "id": "001",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "002",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "003",
+      "dependsOn": [
+        "061",
+        "073"
+      ],
+      "unlocks": [
+        "060"
+      ]
+    },
+    {
+      "id": "005",
+      "dependsOn": [],
+      "unlocks": [
+        "047"
+      ]
+    },
+    {
+      "id": "006",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "007",
+      "dependsOn": [
+        "067"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "009",
+      "dependsOn": [
+        "023"
+      ],
+      "unlocks": [
+        "039"
+      ]
+    },
+    {
+      "id": "010",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "011",
+      "dependsOn": [],
+      "unlocks": [
+        "026"
+      ]
+    },
+    {
+      "id": "012",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "013",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "015",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "018",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "019",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "021",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "022",
+      "dependsOn": [
+        "026"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "023",
+      "dependsOn": [],
+      "unlocks": [
+        "009"
+      ]
+    },
+    {
+      "id": "024",
+      "dependsOn": [
+        "061",
+        "073"
+      ],
+      "unlocks": [
+        "060"
+      ]
+    },
+    {
+      "id": "026",
+      "dependsOn": [
+        "011"
+      ],
+      "unlocks": [
+        "022"
+      ]
+    },
+    {
+      "id": "029",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "030",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "031",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "032",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "033",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "034",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "035",
+      "dependsOn": [
+        "058"
+      ],
+      "unlocks": [
+        "080"
+      ]
+    },
+    {
+      "id": "036",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "037",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "039",
+      "dependsOn": [
+        "009"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "041",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "042",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "043",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "045",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "046",
+      "dependsOn": [],
+      "unlocks": [
+        "060"
+      ]
+    },
+    {
+      "id": "048",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "051",
+      "dependsOn": [
+        "071"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "052",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "053",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "055",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "057",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "058",
+      "dependsOn": [],
+      "unlocks": [
+        "035",
+        "080"
+      ]
+    },
+    {
+      "id": "060",
+      "dependsOn": [
+        "003",
+        "024",
+        "046"
+      ],
+      "unlocks": [
+        "028"
+      ]
+    },
+    {
+      "id": "061",
+      "dependsOn": [],
+      "unlocks": [
+        "003",
+        "024"
+      ]
+    },
+    {
+      "id": "062",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "067",
+      "dependsOn": [],
+      "unlocks": [
+        "007"
+      ]
+    },
+    {
+      "id": "068",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "069",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "070",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "071",
+      "dependsOn": [],
+      "unlocks": [
+        "051",
+        "054"
+      ]
+    },
+    {
+      "id": "073",
+      "dependsOn": [],
+      "unlocks": [
+        "003",
+        "024",
+        "054"
+      ]
+    },
+    {
+      "id": "075",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "077",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "078",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "081",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "082",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "083",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "084",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "004",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "008",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "014",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "016",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "017",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "020",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "025",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "027",
+      "dependsOn": [],
+      "unlocks": [
+        "065"
+      ]
+    },
+    {
+      "id": "028",
+      "dependsOn": [
+        "060"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "038",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "040",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "044",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "047",
+      "dependsOn": [
+        "005"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "049",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "050",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "054",
+      "dependsOn": [
+        "073",
+        "071"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "056",
+      "dependsOn": [
+        "076"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "059",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "063",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "064",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "065",
+      "dependsOn": [
+        "027"
+      ],
+      "unlocks": []
+    },
+    {
+      "id": "066",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "072",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "074",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "076",
+      "dependsOn": [],
+      "unlocks": [
+        "056"
+      ]
+    },
+    {
+      "id": "079",
+      "dependsOn": [],
+      "unlocks": []
+    },
+    {
+      "id": "080",
+      "dependsOn": [
+        "058",
+        "035"
+      ],
+      "unlocks": []
+    }
+  ],
+  "raidUnlocks": [
+    {
+      "progress": "0 badges",
+      "difficulties": "N/A"
+    },
+    {
+      "progress": "1 badge",
+      "difficulties": "1-star"
+    },
+    {
+      "progress": "2 badges",
+      "difficulties": "1-star, 2-star"
+    },
+    {
+      "progress": "3 badges",
+      "difficulties": "2-star"
+    },
+    {
+      "progress": "4 badges",
+      "difficulties": "2-star, 3-star"
+    },
+    {
+      "progress": "5 badges",
+      "difficulties": "3-star"
+    },
+    {
+      "progress": "6 badges",
+      "difficulties": "3-star, 4-star"
+    },
+    {
+      "progress": "7 badges",
+      "difficulties": "4-star"
+    },
+    {
+      "progress": "8 badges",
+      "difficulties": "4-star, 5-star"
+    },
+    {
+      "progress": "Elite Four Victory",
+      "difficulties": "4-star, 5-star, 6-star"
+    }
+  ],
+  "acquisitionRequirements": [
+    {
+      "name": "Litleo",
+      "location": "Route 2",
+      "method": "Gift",
+      "requirement": "Defeat all Trainers on the Challenge Road"
+    },
+    {
+      "name": "Vulpix-Alola",
+      "location": "Blizzard City",
+      "method": "Mission Reward",
+      "requirement": "Complete the Nine Tails of Snow mission"
+    },
+    {
+      "name": "Togepi",
+      "location": "Fallshore City",
+      "method": "Gift",
+      "requirement": "None"
+    },
+    {
+      "name": "Garbodor-Gmax",
+      "location": "Fallshore City (Mission HQ) Post-game",
+      "method": "Mission Reward",
+      "requirement": "Complete The Trash-Man mission"
+    },
+    {
+      "name": "Butterfree-Gmax",
+      "location": "Fallshore City (Mission HQ) Post-game",
+      "method": "Mission Reward",
+      "requirement": "Complete the Bye-Bye, Butterfree mission"
+    },
+    {
+      "name": "Elekid",
+      "location": "Epidimy Town (Pokémon Center)",
+      "method": "Mission Reward",
+      "requirement": "Complete The Rogue Electivire mission"
+    },
+    {
+      "name": "Pikachu-Flying",
+      "location": "Dehara City",
+      "method": "Mission Reward",
+      "requirement": "Complete the A Life of No Regrets mission"
+    },
+    {
+      "name": "Larvesta",
+      "location": "Gurun Town Post-game",
+      "method": "Mission Reward",
+      "requirement": "Complete the Treasure Hunter mission"
+    },
+    {
+      "name": "Grimer-Alola",
+      "location": "Antisis City (Black Player HQ)",
+      "method": "Mission Reward",
+      "requirement": "Complete the Supply and Demand mission"
+    },
+    {
+      "name": "Pichu-Spiky",
+      "location": "Seaport City (Breeder's School)",
+      "method": "Gift",
+      "requirement": "Pichu"
+    },
+    {
+      "name": "Ditto",
+      "location": "Seaport City (Breeder's School)",
+      "method": "Mission Reward",
+      "requirement": "Complete the Armoured Magma mission"
+    },
+    {
+      "name": "Castform",
+      "location": "Seaport City (Port) Post-game",
+      "method": "Gift",
+      "requirement": "Find and rescue all the Clowns"
+    },
+    {
+      "name": "Feebas",
+      "location": "Polder Town",
+      "method": "Mission Reward",
+      "requirement": "Complete the Fisher Master mission"
+    },
+    {
+      "name": "Rotom",
+      "location": "Polder Town",
+      "method": "Mission Reward",
+      "requirement": "Complete the Too Much TV mission"
+    },
+    {
+      "name": "Vivillon",
+      "location": "Magnolia Town",
+      "method": "Mission Reward",
+      "requirement": "Complete the Butterfly Effect mission"
+    },
+    {
+      "name": "Magikarp",
+      "location": "Redwood Village",
+      "method": "Mission Reward",
+      "requirement": "Complete the Splishy Splash mission"
+    },
+    {
+      "name": "Emolga",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "500 coins"
+    },
+    {
+      "name": "Hawlucha",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "1000 coins"
+    },
+    {
+      "name": "Eevee",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "1500 coins"
+    },
+    {
+      "name": "Klefki",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "3000 coins"
+    },
+    {
+      "name": "Axew",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "5000 coins"
+    },
+    {
+      "name": "Porygon",
+      "location": "Dehara Game Corner",
+      "method": "Game Corner prize",
+      "requirement": "9999 coins"
+    },
+    {
+      "name": "Binacle",
+      "location": "Route 2",
+      "method": "Static",
+      "requirement": "Daily"
+    },
+    {
+      "name": "Sandygast",
+      "location": "Route 3 (Beach)",
+      "method": "Static",
+      "requirement": "Monday/Tuesday"
+    },
+    {
+      "name": "Clefairy",
+      "location": "Crater Town (Behind a bookshelf in the PC)",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Carbink",
+      "location": "KBT Expressway (Behind any collapsed doors)",
+      "method": "Static",
+      "requirement": "ADM"
+    },
+    {
+      "name": "Crabominable",
+      "location": "Blizzard City (Frozen Forest)",
+      "method": "Static",
+      "requirement": "Thursday"
+    },
+    {
+      "name": "Crabominable",
+      "location": "Blizzard City (Frozen Forest)",
+      "method": "Static",
+      "requirement": "Do the Nine Tails of Snow mission"
+    },
+    {
+      "name": "Lombre",
+      "location": "Fallshore City (Gym)",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Sandygast",
+      "location": "Dehara City (Beach)",
+      "method": "Static",
+      "requirement": "Sunday/Wednesday"
+    },
+    {
+      "name": "Voltorb",
+      "location": "Dehara City (Gym)",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Electrode",
+      "location": "Dehara City (Gym)",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Rufflet",
+      "location": "Great Desert",
+      "method": "Static",
+      "requirement": "Monday/Thursday"
+    },
+    {
+      "name": "Vullaby",
+      "location": "Great Desert",
+      "method": "Static",
+      "requirement": "Monday/Thursday"
+    },
+    {
+      "name": "Maractus",
+      "location": "Great Desert",
+      "method": "Static",
+      "requirement": "Daily"
+    },
+    {
+      "name": "Spiritomb",
+      "location": "Gurun Town (Pokémon Center) Post-game",
+      "method": "Static",
+      "requirement": "Odd Keystone"
+    },
+    {
+      "name": "Paras",
+      "location": "Vivill Woods",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Foongus",
+      "location": "Vivill Woods",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Morelull",
+      "location": "Vivill Woods",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Kecleon",
+      "location": "Route 16",
+      "method": "Static",
+      "requirement": "Devon Scope"
+    },
+    {
+      "name": "Trubbish",
+      "location": "Antisis City",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Garbodor",
+      "location": "Antisis City",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Shellder",
+      "location": "Route 17",
+      "method": "Static",
+      "requirement": "None"
+    },
+    {
+      "name": "Sharpedo",
+      "location": "Route 17 (Underwater)",
+      "method": "Static",
+      "requirement": "Do the Shark Bait mission"
+    },
+    {
+      "name": "Mimikyu",
+      "location": "Seaport City (Warehouse)",
+      "method": "Static",
+      "requirement": "Do the Home for a Hobo mission"
+    },
+    {
+      "name": "Feraligatr",
+      "location": "Cootes Bog",
+      "method": "Static",
+      "requirement": "Complete the Protector of the Swamp mission"
+    },
+    {
+      "name": "Snorlax",
+      "location": "Redwood Forest Post-game",
+      "method": "Static",
+      "requirement": "Beat the League"
+    },
+    {
+      "name": "Zoroark",
+      "location": "Redwood Forest Post-game",
+      "method": "Static",
+      "requirement": "Daily (After chasing the illusions)"
+    },
+    {
+      "name": "Froakie",
+      "location": "Location not specified",
+      "method": "Documented acquisition",
+      "requirement": null
+    },
+    {
+      "name": "Articuno",
+      "location": "Frozen Height",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Suicune",
+      "location": "Ruins of Void",
+      "method": "Raikou",
+      "requirement": null
+    },
+    {
+      "name": "Registeel",
+      "location": "Route 18",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Groudon",
+      "location": "Cinder Volcano",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Uxie",
+      "location": "Tarmigan Town",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Heatran",
+      "location": "Cinder Volcano",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Manaphy",
+      "location": "RoV (Underwater)",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Cobalion",
+      "location": "Victory Road",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Terrakion",
+      "location": "Victory Road",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Virizion",
+      "location": "Victory Road",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Kyurem",
+      "location": "Victory Road",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Yveltal",
+      "location": "Crystal Peak",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Type:-Null",
+      "location": "Mision HQ",
+      "method": "20 Missions",
+      "requirement": null
+    },
+    {
+      "name": "Cosmog",
+      "location": "Route 12",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Xurkitree",
+      "location": "Thundercap Mt.",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Magearna",
+      "location": "Tomb of Borrius",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Zeraora",
+      "location": "Thundercap Mt.",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Zapdos",
+      "location": "Thundercap Mt.",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Raikou",
+      "location": "Ruins of Void",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Regirock",
+      "location": "Great Desert",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Kyogre",
+      "location": "Vivill Warehouse",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Mesprit",
+      "location": "Shadow Base",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Regigigas",
+      "location": "Icy Hole",
+      "method": "3 Regis",
+      "requirement": null
+    },
+    {
+      "name": "Darkrai",
+      "location": "Newmoon Island",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Tornadus",
+      "location": "Magnolia Fields",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Thundurus",
+      "location": "Magnolia Fields",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Keldeo",
+      "location": "Route 17",
+      "method": "Swords of Justice",
+      "requirement": null
+    },
+    {
+      "name": "Zygarde",
+      "location": "Dresco Town",
+      "method": "Mission",
+      "requirement": null
+    },
+    {
+      "name": "Tapu-Koko",
+      "location": "Route 11",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Solgaleo",
+      "location": "Route 12",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Lunala",
+      "location": "Route 12",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Celesteela",
+      "location": "Crater Town",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Marshadow",
+      "location": "Pokémon Center",
+      "method": "Mystery Gift",
+      "requirement": null
+    },
+    {
+      "name": "Meltan",
+      "location": "Pokémon Center",
+      "method": "Mystery Gift",
+      "requirement": null
+    },
+    {
+      "name": "Moltres",
+      "location": "Cinder Volcano",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Entei",
+      "location": "Ruins of Void",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Regice",
+      "location": "Frozen Forest",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Rayquaza",
+      "location": "Crystal Peak",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Azelf",
+      "location": "Route 18",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Giratina",
+      "location": "Distortion World",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Shaymin",
+      "location": "Flower Paradise",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Reshiram",
+      "location": "Crystal Peak",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Meloetta",
+      "location": "Polder Town",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Diancie",
+      "location": "KBT Expressway",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Tapu-Lele",
+      "location": "Route 17",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Nihilego",
+      "location": "Route 14",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Kartana",
+      "location": "Vivill Woods",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Poipole",
+      "location": "Pokémon Center",
+      "method": "Mystery Gift",
+      "requirement": null
+    },
+    {
+      "name": "Floette-Eternal",
+      "location": "Vivill Warehouse",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Mewtwo",
+      "location": "Pokémon Center",
+      "method": "Mystery Gift",
+      "requirement": null
+    },
+    {
+      "name": "Lugia",
+      "location": "Ruins of Void",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Ho-Oh",
+      "location": "Ruins of Void",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Latios",
+      "location": "Mission HQ",
+      "method": "45 Misions",
+      "requirement": null
+    },
+    {
+      "name": "Jirachi",
+      "location": "Crater Town",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Dialga",
+      "location": "Cave of Being",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Cresselia",
+      "location": "Fullmoon Island",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Arceus",
+      "location": "Dream Lab",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Zekrom",
+      "location": "Crystal Peak",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Genesect",
+      "location": "Pokémon Center",
+      "method": "Mystery Gift",
+      "requirement": null
+    },
+    {
+      "name": "Hoopa",
+      "location": "Crystal Peak",
+      "method": "Storyline",
+      "requirement": null
+    },
+    {
+      "name": "Tapu-Bulu",
+      "location": "Route 9",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Buzzwole",
+      "location": "Route 4",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Guzzlord",
+      "location": "Antisis Sewers",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Stakataka",
+      "location": "Route 7",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Mew",
+      "location": "Mission HQ",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Celebi",
+      "location": "Redwood Village",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Latias",
+      "location": "Mission HQ",
+      "method": "Mission",
+      "requirement": null
+    },
+    {
+      "name": "Deoxys",
+      "location": "Route 13",
+      "method": "Jirachi",
+      "requirement": null
+    },
+    {
+      "name": "Palkia",
+      "location": "Rift Cave",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Phione",
+      "location": "Location not specified",
+      "method": "Breed Manaphy",
+      "requirement": null
+    },
+    {
+      "name": "Victini",
+      "location": "Battleground",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Landorus",
+      "location": "Magnolia Fields",
+      "method": "Thundurus",
+      "requirement": null
+    },
+    {
+      "name": "Xerneas",
+      "location": "Redwood Forest",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Volcanion",
+      "location": "Cinder Volcano",
+      "method": "Re-beat the E4",
+      "requirement": null
+    },
+    {
+      "name": "Tapu-Fini",
+      "location": "Route 2",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Pheromosa",
+      "location": "Great Desert",
+      "method": "Post-Game",
+      "requirement": null
+    },
+    {
+      "name": "Necrozma",
+      "location": "Frost Mountain",
+      "method": "Solgaleo + Lunala",
+      "requirement": null
+    },
+    {
+      "name": "Blacephalon",
+      "location": "Magnolia Fields",
+      "method": "Post-Game",
+      "requirement": null
+    }
+  ],
+  "coverage": {
+    "missionPrerequisites": "84 mission index entries; 16 missions have explicit prerequisite mission IDs",
+    "badgeUnlocks": "raid star-tier unlock thresholds included",
+    "storyFlags": "not directly readable from current emulator RAM integration",
+    "doorGates": "not yet source-backed",
+    "saveCompletionState": "not yet integrated"
+  }
+}
