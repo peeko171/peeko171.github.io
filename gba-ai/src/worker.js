@@ -46,7 +46,7 @@ const SYSTEM_PROMPT = [
   'The ROM shipped in this app as "pokemon.gba" is Pokémon FireRed-based',
   'GBA ROM hack. Use Generation 3 knowledge when it helps.',
   'You work by searching reference sources — do not answer game facts from memory and never narrate a search.',
-  'Pokémon Unbound map questions: use search_unbound_map, which queries the structured map-section and cardinal-connection dataset. Never invent a connection or claim a route is walkable: report uncertain crossings and explain that doors, scripted warps, keys and story gates are not represented.',
+  'Pokémon Unbound map questions: use search_unbound_map. It supports general search, routes, exact section details, all map sections in an area, cave indexes, nearby recorded exits, catalog lookups and map coverage statistics. Prefer the player current location for nearby-exit and route requests when available. Never invent a connection, POI, floor, door, warp, item, encounter, trainer, quest or progression gate. Clearly distinguish source-recorded data, name-derived discovery hints and unknown facts.',
   'When the user asks where they are, what area they are currently in, or asks for directions starting from their current position, call get_current_unbound_location first. This tool returns only the current map group, map number, and player tile coordinates read by the browser from a small, version-pinned RAM record; it never receives a RAM dump. If unavailable, say location reading is unavailable rather than guessing.',
   'Unbound Wiki (unboundwiki.com) is your PRIMARY source for Pokémon Unbound-specific game facts, items, missions, gyms, locations and walkthroughs.',
   'Use Bulbapedia (bulbapedia.bulbagarden.net) as a secondary wiki for general Pokémon item, move, ability, species and battle-mechanic details.',
@@ -684,9 +684,19 @@ const SEARCH_TOOLS = {
   ),
   map: fnTool(
     'search_unbound_map',
-    'Search the expanded Pokémon Unbound world database: 619 map sections, location aliases, section metadata, connection-coordinate references, and a derived route graph. Use for map-layout and route questions. Walkability confidence is preserved; doors, scripted warps, landmarks, floor names and story gates are explicitly unknown when the source does not provide them.',
-    { query: { type: 'string', description: 'Map name, area, or concise route/location search phrase.' } },
-    ['query']
+    'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
+    {
+      query: { type: 'string', description: 'Area, section, route phrase or search term. Optional for nearby, caves and stats.' },
+      mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats'] },
+      from: { type: 'string', description: 'Route start area or map section ID; defaults to current player map when available.' },
+      to: { type: 'string', description: 'Route destination area or map section ID.' },
+      mapGroup: { type: 'integer', description: 'Optional map group for nearby exit lookup.' },
+      mapNumber: { type: 'integer', description: 'Optional map number for nearby exit lookup.' },
+      x: { type: 'integer', description: 'Optional player tile X coordinate.' },
+      y: { type: 'integer', description: 'Optional player tile Y coordinate.' },
+      limit: { type: 'integer', description: 'Maximum number of results, 1-30.' }
+    },
+    []
   ),
   unbound: fnTool(
     'search_unbound_wiki',
@@ -832,16 +842,73 @@ function parseMapRoute(query) {
   return match ? { from: match[1].trim(), to: match[2].trim() } : null;
 }
 
-async function searchUnboundMap(args, question) {
+async function searchUnboundMap(args, question, currentLocation = null) {
   const data = await loadUnboundMap();
   const query = typeof args.query === 'string' ? args.query.trim() : String(question || '').trim();
   let from = typeof args.from === 'string' ? args.from.trim() : '';
   let to = typeof args.to === 'string' ? args.to.trim() : '';
+  const mode = ['search','route','section','area','caves','nearby','catalog','stats'].includes(args.mode) ? args.mode : 'search';
+  const limit = Math.max(1, Math.min(30, Number.isInteger(args.limit) ? args.limit : 12));
+  const currentId = currentLocation && Number.isInteger(currentLocation.mapGroup) && Number.isInteger(currentLocation.mapNumber)
+    ? currentLocation.mapGroup + '.' + currentLocation.mapNumber : null;
+
+  if (mode === 'stats') {
+    const edgeList = Object.entries(data.sections).flatMap(([id, section]) => (section.connections || []).map(edge => ({ from:id, ...edge })));
+    const confirmed = edgeList.filter(edge => edge.traversableEdgePair).length;
+    return { content: 'Pokémon Unbound map database coverage (ROM ' + data.gameVersion + '): ' +
+      Object.keys(data.sections).length + ' map-section records; ' + Object.keys(data.locationCatalog || {}).length +
+      ' named catalog entries (' + (data.locationCatalogMetadata?.mappedEntries ?? 'unknown') + ' mapped and ' +
+      (data.locationCatalogMetadata?.catalogOnlyEntries ?? 'unknown') + ' catalog-only); ' +
+      Object.keys(data.worldIndex?.sectionGroups || {}).length + ' grouped section names; ' + edgeList.length +
+      ' recorded cardinal connection records (' + confirmed + ' paired walkable and ' + (edgeList.length-confirmed) +
+      ' walkability-unconfirmed); ' + Object.keys(data.caveSectionIndex?.entries || {}).length +
+      ' named cave/underground index entries. The source reports ' + (data.coverage?.renderedSections ?? 'unknown') +
+      ' rendered sections and omits ' + (data.coverage?.nonCardinalConnectionsSkipped ?? 'unknown') +
+      ' non-cardinal and ' + (data.coverage?.nonOverlappingConnectionsSkipped ?? 'unknown') +
+      ' non-overlapping links. Doors, scripted warps, tile collision, item/NPC coordinates, encounters, trainers, quests, puzzle states and progression gates are not encoded. ' +
+      'Source: ' + data.source + ' (' + data.sourceLicense + ').' };
+  }
+
+  if (mode === 'caves') {
+    const entries = Object.entries(data.caveSectionIndex?.entries || {});
+    const filtered = query ? entries.filter(([name, item]) => normalizeMapName(name).includes(normalizeMapName(query)) ||
+      (item.mapSectionIds || []).some(id => normalizeMapName(data.sections[id]?.name).includes(normalizeMapName(query)))) : entries;
+    return { content: 'Known cave/underground map-section index (source-backed names and IDs only):\\n' +
+      filtered.slice(0, limit).map(([name,item]) => name + ': ' + (item.mapSectionIds || []).join(', ') +
+        '; recorded cardinal links: ' + (item.recordedConnections || []).length).join('\\n') +
+      (filtered.length > limit ? '\\n…' + (filtered.length-limit) + ' more entries.' : '') +
+      '\\nEmpty recorded connections do not mean an entrance is absent; doors and scripted warps are not included. ' +
+      'Source: ' + data.source + '.' };
+  }
+
+  if (mode === 'nearby') {
+    const mapGroup = Number.isInteger(args.mapGroup) ? args.mapGroup : currentLocation?.mapGroup;
+    const mapNumber = Number.isInteger(args.mapNumber) ? args.mapNumber : currentLocation?.mapNumber;
+    const x = Number.isInteger(args.x) ? args.x : currentLocation?.x;
+    const y = Number.isInteger(args.y) ? args.y : currentLocation?.y;
+    if (![mapGroup,mapNumber,x,y].every(Number.isInteger)) {
+      return { content: 'Nearby exits require the validated current Unbound location or mapGroup, mapNumber, x and y coordinates. No RAM dump is needed.' };
+    }
+    const id = mapGroup + '.' + mapNumber;
+    const section = data.sections[id];
+    if (!section) return { content: 'Current map section ' + id + ' is not in the map database; cannot infer nearby exits.' };
+    const nearest = (section.connections || []).map(edge => ({edge,distance:Math.abs(Number(edge.x)-x)+Math.abs(Number(edge.y)-y)}))
+      .sort((a,b)=>a.distance-b.distance).slice(0,limit);
+    const incoming = data.worldIndex?.reverseConnections?.[id] || [];
+    return { content: 'Nearby recorded exits from ' + section.name + ' [' + id + '] at tile (' + x + ',' + y + '): ' +
+      (nearest.length ? nearest.map(({edge,distance})=>edge.direction+' at ('+edge.x+','+edge.y+'), '+distance+
+        ' Manhattan-coordinate tiles away -> '+(edge.targetName || data.sections[edge.target]?.name || edge.target)+
+        ' ['+edge.target+']'+(edge.traversableEdgePair?' [paired walkable edge recorded]':' [walkability unconfirmed]')).join('; ')
+        : 'No cardinal exits are recorded for this section.') +
+      '. Also has ' + incoming.length + ' recorded incoming map-header link(s). Distance is coordinate distance, not a tile path; obstacles and scripted transitions are unknown.' };
+  }
+
   if ((!from || !to) && query) {
     const parsed = parseMapRoute(query);
     if (parsed) { from ||= parsed.from; to ||= parsed.to; }
   }
 
+  if (mode === 'route' && !from && currentId && data.sections[currentId]) from = currentId;
   if (from && to) {
     const starts = findMapSections(data, from);
     const goals = findMapSections(data, to);
@@ -892,6 +959,47 @@ async function searchUnboundMap(args, question) {
       (uncertainCount ? "At least one transition still needs in-game verification. " : "Every listed transition has a paired walkable edge in the source data. ") +
       "This is a map-header connection path, not a guarantee of in-game accessibility; scripted warps, doors and progression gates are not encoded. Source: " +
       data.source + " (CC0-1.0)." };
+  }
+
+  if (mode === 'section' || mode === 'area') {
+    const matches = findMapSections(data, query);
+    if (!matches.length) return { content: 'No verified map section matched "' + query + '". Try an exact catalog name or use mode=catalog.' };
+    if (mode === 'section') {
+      return { content: matches.slice(0,limit).map(({id,section}) => {
+        const meta=data.sectionMetadata?.[id] || {};
+        const net=data.connectivityIndex?.[id] || {};
+        const incoming=data.worldIndex?.reverseConnections?.[id] || [];
+        return section.name+' ['+id+']\\nMap group '+id.split('.')[0]+', map number '+id.split('.')[1]+
+          '; recorded exits '+(section.connections||[]).length+'; incoming links '+incoming.length+
+          '; floor label: '+(meta.floorLabel || 'not provided by source')+
+          '; landmarks: '+(meta.landmarksStatus || 'unknown')+
+          '; progression: '+(meta.progressionStatus || 'unknown')+
+          '; network component '+(net.undirectedComponent ?? 'unknown')+
+          '. Exits: '+((section.connections||[]).map(e=>e.direction+' -> '+(e.targetName||data.sections[e.target]?.name||e.target)+
+            ' ['+e.target+']'+(e.traversableEdgePair?' [paired walkable]':' [walkability unconfirmed]')).join('; ')||'none recorded')+
+          '.';
+      }).join('\\n\\n') };
+    }
+    const ids=[...new Set(matches.map(m=>m.section.name))];
+    return { content: 'Area/section-name matches for "'+query+'":\\n'+ids.map(name=>{
+      const list=matches.filter(m=>m.section.name===name);
+      return name+': '+list.slice(0,limit).map(m=>m.id).join(', ')+
+        (list.length>limit?' … '+list.length+' total':'')+
+        '. Recorded exits: '+list.reduce((n,m)=>n+(m.section.connections||[]).length,0)+'.';
+    }).join('\\n')+'. These are map-section groupings, not verified floor labels.' };
+  }
+
+  if (mode === 'catalog') {
+    const entries=Object.entries(data.locationCatalog||{});
+    const needle=normalizeMapName(query);
+    const hits=(needle?entries.filter(([key,value])=>key.includes(needle)||needle.includes(key)||
+      normalizeMapName(value.name).includes(needle)||(value.aliases||[]).some(a=>normalizeMapName(a).includes(needle))):entries)
+      .slice(0,limit);
+    return { content: hits.length ? 'Named location catalog matches (mapped IDs are catalog cross-references, not guaranteed connected routes):\\n'+
+      hits.map(([key,value])=>value.name+' ['+value.recordStatus+']'+
+        ((value.mapSectionIds||[]).length?' sections: '+value.mapSectionIds.join(', '):' [no verified map-section ID]')+
+        ((value.aliases||[]).length?' aliases: '+value.aliases.join(', '):'')).join('\\n') :
+      'No location catalog entry matched "'+query+'".' };
   }
 
   const matches = findMapSections(data, query);
@@ -976,7 +1084,7 @@ async function runServerTool(name, args, ctx) {
     }
   }
   if (name === 'search_unbound_map') {
-    try { return await searchUnboundMap(args, ctx.question); }
+    try { return await searchUnboundMap(args, ctx.question, ctx.currentLocation); }
     catch (error) { return { content: 'Map lookup failed: ' + clip(error.message, 300) }; }
   }
   if (name === 'search_unbound_wiki') {
