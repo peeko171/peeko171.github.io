@@ -997,8 +997,8 @@ async function searchUnboundMap(args, question, currentLocation = null) {
     const category=normalizeMapName(query);
     const entries=(data.worldIndex?.nameCategoryIndex || []).filter(item =>
       (item.tags || []).some(tag => normalizeMapName(tag) === category));
-    return { content: entries.length ? 'Name-derived map discovery category "'+query+'" (heuristic labels based only on section names, not verified in-game classifications):\\n' +
-      entries.map(item=>item.name+': '+item.sectionIds.join(', ')).join('\\n') :
+    return { content: entries.length ? 'Name-derived map discovery category "'+query+'" (heuristic labels based only on section names, not verified in-game classifications):\n' +
+      entries.map(item=>item.name+': '+item.sectionIds.join(', ')).join('\n') :
       'No name-derived category matched "'+query+'". Try cave, mountain, forest, route, settlement, island, desert or facility.' };
   }
 
@@ -1008,10 +1008,10 @@ async function searchUnboundMap(args, question, currentLocation = null) {
       return { content: 'Provide a valid mapGroup number to list its map sections.' };
     }
     const ids=data.worldIndex.byMapGroup[String(group)];
-    return { content: 'Map group '+group+' contains '+ids.length+' indexed sections:\\n'+
+    return { content: 'Map group '+group+' contains '+ids.length+' indexed sections:\n'+
       ids.slice(0,limit).map(id=>id+' — '+(data.sections[id]?.name || 'Unknown name')+
-        ' ('+(data.sections[id]?.connections||[]).length+' recorded exits)').join('\\n')+
-      (ids.length>limit?'\\n…'+(ids.length-limit)+' more sections.':'') };
+        ' ('+(data.sections[id]?.connections||[]).length+' recorded exits)').join('\n')+
+      (ids.length>limit?'\n…'+(ids.length-limit)+' more sections.':'') };
   }
 
   if (mode === 'catalog') {
