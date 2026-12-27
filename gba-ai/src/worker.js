@@ -687,7 +687,7 @@ const SEARCH_TOOLS = {
     'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
     {
       query: { type: 'string', description: 'Area, section, route phrase or search term. Optional for nearby, caves and stats.' },
-      mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats'] },
+      mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats','category','group'] },
       from: { type: 'string', description: 'Route start area or map section ID; defaults to current player map when available.' },
       to: { type: 'string', description: 'Route destination area or map section ID.' },
       mapGroup: { type: 'integer', description: 'Optional map group for nearby exit lookup.' },
@@ -851,7 +851,7 @@ async function searchUnboundMap(args, question, currentLocation = null) {
   const query = typeof args.query === 'string' ? args.query.trim() : String(question || '').trim();
   let from = typeof args.from === 'string' ? args.from.trim() : '';
   let to = typeof args.to === 'string' ? args.to.trim() : '';
-  const mode = ['search','route','section','area','caves','nearby','catalog','stats'].includes(args.mode) ? args.mode : 'search';
+  const mode = ['search','route','section','area','caves','nearby','catalog','stats','category','group'].includes(args.mode) ? args.mode : 'search';
   const limit = Math.max(1, Math.min(30, Number.isInteger(args.limit) ? args.limit : 12));
   const currentId = currentLocation && Number.isInteger(currentLocation.mapGroup) && Number.isInteger(currentLocation.mapNumber)
     ? currentLocation.mapGroup + '.' + currentLocation.mapNumber : null;
@@ -877,11 +877,11 @@ async function searchUnboundMap(args, question, currentLocation = null) {
     const entries = Object.entries(data.caveSectionIndex?.entries || {});
     const filtered = query ? entries.filter(([name, item]) => normalizeMapName(name).includes(normalizeMapName(query)) ||
       (item.mapSectionIds || []).some(id => normalizeMapName(data.sections[id]?.name).includes(normalizeMapName(query)))) : entries;
-    return { content: 'Known cave/underground map-section index (source-backed names and IDs only):\\n' +
+    return { content: 'Known cave/underground map-section index (source-backed names and IDs only):\n' +
       filtered.slice(0, limit).map(([name,item]) => name + ': ' + (item.mapSectionIds || []).join(', ') +
-        '; recorded cardinal links: ' + (item.recordedConnections || []).length).join('\\n') +
-      (filtered.length > limit ? '\\n…' + (filtered.length-limit) + ' more entries.' : '') +
-      '\\nEmpty recorded connections do not mean an entrance is absent; doors and scripted warps are not included. ' +
+        '; recorded cardinal links: ' + (item.recordedConnections || []).length).join('\n') +
+      (filtered.length > limit ? '\n…' + (filtered.length-limit) + ' more entries.' : '') +
+      '\nEmpty recorded connections do not mean an entrance is absent; doors and scripted warps are not included. ' +
       'Source: ' + data.source + '.' };
   }
 
@@ -973,7 +973,7 @@ async function searchUnboundMap(args, question, currentLocation = null) {
         const meta=data.sectionMetadata?.[id] || {};
         const net=data.connectivityIndex?.[id] || {};
         const incoming=data.worldIndex?.reverseConnections?.[id] || [];
-        return section.name+' ['+id+']\\nMap group '+id.split('.')[0]+', map number '+id.split('.')[1]+
+        return section.name+' ['+id+']\nMap group '+id.split('.')[0]+', map number '+id.split('.')[1]+
           '; recorded exits '+(section.connections||[]).length+'; incoming links '+incoming.length+
           '; floor label: '+(meta.floorLabel || 'not provided by source')+
           '; landmarks: '+(meta.landmarksStatus || 'unknown')+
@@ -982,15 +982,36 @@ async function searchUnboundMap(args, question, currentLocation = null) {
           '. Exits: '+((section.connections||[]).map(e=>e.direction+' -> '+(e.targetName||data.sections[e.target]?.name||e.target)+
             ' ['+e.target+']'+(e.traversableEdgePair?' [paired walkable]':' [walkability unconfirmed]')).join('; ')||'none recorded')+
           '.';
-      }).join('\\n\\n') };
+      }).join('\n\n') };
     }
     const ids=[...new Set(matches.map(m=>m.section.name))];
-    return { content: 'Area/section-name matches for "'+query+'":\\n'+ids.map(name=>{
+    return { content: 'Area/section-name matches for "'+query+'":\n'+ids.map(name=>{
       const list=matches.filter(m=>m.section.name===name);
       return name+': '+list.slice(0,limit).map(m=>m.id).join(', ')+
         (list.length>limit?' … '+list.length+' total':'')+
         '. Recorded exits: '+list.reduce((n,m)=>n+(m.section.connections||[]).length,0)+'.';
-    }).join('\\n')+'. These are map-section groupings, not verified floor labels.' };
+    }).join('\n')+'. These are map-section groupings, not verified floor labels.' };
+  }
+
+  if (mode === 'category') {
+    const category=normalizeMapName(query);
+    const entries=(data.worldIndex?.nameCategoryIndex || []).filter(item =>
+      (item.tags || []).some(tag => normalizeMapName(tag) === category));
+    return { content: entries.length ? 'Name-derived map discovery category "'+query+'" (heuristic labels based only on section names, not verified in-game classifications):\\n' +
+      entries.map(item=>item.name+': '+item.sectionIds.join(', ')).join('\\n') :
+      'No name-derived category matched "'+query+'". Try cave, mountain, forest, route, settlement, island, desert or facility.' };
+  }
+
+  if (mode === 'group') {
+    const group=Number.isInteger(args.mapGroup) ? args.mapGroup : Number(query);
+    if (!Number.isInteger(group) || !data.worldIndex?.byMapGroup?.[String(group)]) {
+      return { content: 'Provide a valid mapGroup number to list its map sections.' };
+    }
+    const ids=data.worldIndex.byMapGroup[String(group)];
+    return { content: 'Map group '+group+' contains '+ids.length+' indexed sections:\\n'+
+      ids.slice(0,limit).map(id=>id+' — '+(data.sections[id]?.name || 'Unknown name')+
+        ' ('+(data.sections[id]?.connections||[]).length+' recorded exits)').join('\\n')+
+      (ids.length>limit?'\\n…'+(ids.length-limit)+' more sections.':'') };
   }
 
   if (mode === 'catalog') {
@@ -999,10 +1020,10 @@ async function searchUnboundMap(args, question, currentLocation = null) {
     const hits=(needle?entries.filter(([key,value])=>key.includes(needle)||needle.includes(key)||
       normalizeMapName(value.name).includes(needle)||(value.aliases||[]).some(a=>normalizeMapName(a).includes(needle))):entries)
       .slice(0,limit);
-    return { content: hits.length ? 'Named location catalog matches (mapped IDs are catalog cross-references, not guaranteed connected routes):\\n'+
+    return { content: hits.length ? 'Named location catalog matches (mapped IDs are catalog cross-references, not guaranteed connected routes):\n'+
       hits.map(([key,value])=>value.name+' ['+value.recordStatus+']'+
         ((value.mapSectionIds||[]).length?' sections: '+value.mapSectionIds.join(', '):' [no verified map-section ID]')+
-        ((value.aliases||[]).length?' aliases: '+value.aliases.join(', '):'')).join('\\n') :
+        ((value.aliases||[]).length?' aliases: '+value.aliases.join(', '):'')).join('\n') :
       'No location catalog entry matched "'+query+'".' };
   }
 
@@ -1074,7 +1095,7 @@ async function runServerTool(name, args, ctx) {
         const dy = Number(edge.y) - location.y;
         return { edge, distance: Math.abs(dx) + Math.abs(dy) };
       }).sort((a, b) => a.distance - b.distance).slice(0, 4);
-      const nearby = exits.length ? '\\nNearest recorded map-header connection coordinates (Manhattan tile distance; not a pathfinding guarantee): ' +
+      const nearby = exits.length ? '\nNearest recorded map-header connection coordinates (Manhattan tile distance; not a pathfinding guarantee): ' +
         exits.map(({ edge, distance }) => edge.direction + ' at (' + edge.x + ',' + edge.y + '), ' +
           distance + ' tiles by coordinate distance, to ' + (edge.targetName || data.sections[edge.target]?.name || edge.target) +
           (edge.traversableEdgePair ? '' : ' [walkability unconfirmed]')).join('; ') : '';
@@ -1169,7 +1190,7 @@ function safeReasoningSummary(message) {
         .map((item) => typeof item?.text === 'string' ? item.text : '')
         .filter(Boolean)
     : [];
-  return clip([direct, ...detailSummaries].join('\\n'), 1800).trim();
+  return clip([direct, ...detailSummaries].join('\n'), 1800).trim();
 }
 
 // Run the tool loop. All available tools execute in this Worker.
