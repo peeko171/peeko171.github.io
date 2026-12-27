@@ -2778,6 +2778,11 @@
   #ai-chat-messages { height: 180px; max-height: 220px; }
   }
 
+
+ .atlas-map-frame{width:100%;max-height:72vh;overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg);overscroll-behavior:contain}
+ .atlas-map-frame svg{display:block;max-width:none}
+ .atlas-map-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+ .atlas-map-controls button{min-width:42px}
 </style>
  <link rel="stylesheet" href="/gba-ai/map-atlas.css" />
 </head>
@@ -3095,13 +3100,13 @@
  </details>
  <details class="ai-options unbound-atlas" id="unbound-world-atlas">
   <summary>Pokémon Unbound World Atlas</summary>
-  <p class="atlas-intro">Search the region, compare areas, find encounters, items, trainers, raids and missions, plan candidate routes, and track visited areas and discoveries on this device. Exact tile-level geometry is not yet available.</p>
+  <p class="atlas-intro">Explore Pokémon Unbound through an interactive visual map of map sections and recorded connections. Click map nodes to inspect areas, browse cave sections, compare locations, and plan candidate routes. The schematic is not geographically scaled because verified world coordinates and complete tile maps are unavailable.</p>
   <form class="atlas-toolbar" id="unbound-atlas-form">
    <input id="unbound-atlas-query" type="search" placeholder="Search a town, Pokémon, item, trainer…" autocomplete="off" />
    <button type="submit">Search</button>
    <select id="unbound-atlas-mode" aria-label="Atlas search type">
     <option value="locations">Map sections</option>
-    <option value="worldmap">World map / location index</option>
+    <option value="worldmap" selected>Visual world map</option>
     <option value="caves">Caves and underground sections</option>
     <option value="route">Plan route</option>
     <option value="compare">Compare areas</option>
