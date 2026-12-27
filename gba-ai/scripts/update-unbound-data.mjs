@@ -210,13 +210,30 @@ const progression = {
   }
 };
 const byType = Object.fromEntries([...new Set(poi.map(row=>row.type))].map(type=>[type,poi.filter(row=>row.type===type).length]));
+const npcs = poi.filter(row=>['shop','trainer','gift','trade','special_encounter'].includes(row.type)).map(row=>({
+  id:row.id,name:row.name,role:row.type,location:row.location,mapSectionIds:row.mapSectionIds||[],
+  coordinateStatus:'area_only',details:row.details||null,source:row.source
+}));
+const puzzles = {
+  schemaVersion:1,gameVersion:version,source:'Pokémon Unbound Wiki mission index',
+  entries:[
+    {id:'ancient-tablet-puzzles',name:'Ancient Tablet Puzzles',area:'Borrius',relatedMissionIds:['007'],
+      wikiUrl:missions.entries.find(row=>row.id==='007')?.wikiUrl||'https://unboundwiki.com/missions/mission-007/',
+      layoutAvailable:false,coordinateStatus:'not_imported'},
+    {id:'tomb-of-borrius',name:'Tomb of Borrius',area:'Gurun Town region',relatedMissionIds:['076','079'],
+      wikiUrl:missions.entries.find(row=>row.id==='076')?.wikiUrl||'https://unboundwiki.com/missions/mission-076/',
+      layoutAvailable:false,coordinateStatus:'not_imported'}
+  ],
+  coverage:{verifiedTileLayouts:0,verifiedTileSolutions:0,sourceBackedReferences:2},
+  notes:['Puzzle references only; no tile positions, switch states or move sequences are invented.']
+};
 const worldIndex = {
   schemaVersion:1,game:'Pokemon Unbound',gameVersion:version,generatedAt:today,
   sources:Object.values(SOURCES),
   datasets:[
     'unbound-map.json','unbound-map-geometry.json','unbound-warps.json','unbound-encounters.json',
     'unbound-field-guide.json','unbound-items.json','unbound-trainers.json','unbound-missions.json',
-    'unbound-progression.json','unbound-poi.json','unbound-raids-index.json',
+    'unbound-progression.json','unbound-poi.json','unbound-npcs.json','unbound-puzzles.json','unbound-raids-index.json',
     ...raidShards.map(row=>row.path)
   ],
   counts:{
@@ -224,7 +241,7 @@ const worldIndex = {
     locationCatalog:Object.keys(map.locationCatalog||{}).length,cardinalLinks:links.length,
     encounterMapRecords:maps.length,encounterSpeciesKeys:Object.keys(bySpecies).length,
     hiddenItems:fieldData.hiddenItems.length,shops:fieldData.shops.length,poiRecords:poi.length,
-    poiByType:byType,trainerBattles:trainerData.battles.length,missionRecords:missions.entries.length,
+    poiByType:byType,npcRecords:npcs.length,puzzleReferences:puzzles.entries.length,trainerBattles:trainerData.battles.length,missionRecords:missions.entries.length,
     raidDens:raidIndex.stats.dens,raidRecords:raidIndex.stats.raidRecords,raidDrops:raidIndex.stats.dropRecords
   },
   coverage:{
@@ -232,6 +249,8 @@ const worldIndex = {
     warps:'Cardinal header links only; scripted transitions missing',
     poiCoordinates:'Area-level, not exact tiles',
     missions:'Structured 84-mission index with explicit dependencies',
+    npcs:'Area-level NPC, trainer and service records; generic dialogue not imported',
+    puzzles:'Wiki references only; no verified tile layouts',
     puzzles:'Wiki references only; no verified tile layouts',
     progression:'Mission prerequisites and raid unlock thresholds; story flags not yet read from save',
     visitedTracking:'Local browser history in atlas',
@@ -246,6 +265,8 @@ await writeJson('unbound-raids-index.json', raidIndex);
 await writeJson('unbound-map-geometry.json', geometry);
 await writeJson('unbound-warps.json', warps);
 await writeJson('unbound-poi.json', { schemaVersion:1,gameVersion:version,source:'Version-matched Unbound Field Guide and trainer records',coordinatePolicy:'Area-level only unless exact tile coordinates are present in source.',entries:poi,stats:{total:poi.length,byType} });
+await writeJson('unbound-npcs.json', { schemaVersion:1,gameVersion:version,source:'Unbound field guide and trainer records',entries:npcs,coverage:{structuredNpcAndServiceRecords:npcs.length,genericNpcDialogue:'not imported',exactCoordinates:'area-level only'} });
+await writeJson('unbound-puzzles.json', puzzles);
 await writeJson('unbound-progression.json', progression);
 await writeJson('unbound-world-index.json', worldIndex);
 console.log(JSON.stringify(worldIndex.counts,null,2));
