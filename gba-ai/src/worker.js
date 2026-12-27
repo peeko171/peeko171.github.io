@@ -1173,7 +1173,7 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
   }
   if (mode === 'progression') {
     const data=await loadWorldData('progression');
-    const mission=(data.missions||[]).find(m=>worldNorm(m.id+' '+m.name+' '+m.location).includes(needle));
+    const mission=(data.missions||[]).find(m=>worldNorm('mission '+m.id+' #'+m.id+' '+m.name+' '+m.location).includes(needle));
     if(mission){
       const unlocks=data.missionGraph.find(x=>x.id===mission.id)?.unlocks||[];
       return {content:'Mission progression for #'+mission.id+' '+mission.name+': requirements '+mission.requirements+
@@ -1214,20 +1214,22 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
   }
   if (mode === 'encounters' || mode === 'species') {
     const data = await loadWorldData('encounters');
-    let records = [];
-    if (mode === 'species' || (needle && !locationNeedle && !currentId)) {
+    if(mode==='species'&&!needle) return {content:'Enter a Pokémon species or form name to search its locations.'};
+    let records = [], speciesSearch = false;
+    if (needle) {
       const speciesHits = Object.entries(data.bySpecies || {}).filter(([key, value]) =>
         key.includes(needle) || worldNorm(value.species).includes(needle));
-      records = speciesHits.flatMap(([,value]) => value.occurrences || []);
-    } else {
-      records = data.maps.filter(r => locationNeedle ? worldNorm(r.sectionName).includes(locationNeedle) :
-        (currentId ? r.sectionId === currentId : (!needle || worldNorm(r.sectionName).includes(needle))))
-        .flatMap(r => Object.entries(r.encounters || {}).flatMap(([method, table]) =>
-          (table.slots || []).map(slot => ({...slot,mapName:r.sectionName,sectionId:r.sectionId,
+      if(speciesHits.length){speciesSearch=true;records=speciesHits.flatMap(([,value])=>value.occurrences||[]);}
+    }
+    if(!speciesSearch){
+      const mapNeedle=locationNeedle||needle;
+      records=data.maps.filter(r=>mapNeedle?worldNorm(r.sectionName).includes(mapNeedle):
+        (currentId?r.sectionId===currentId:true))
+        .flatMap(r=>Object.entries(r.encounters||{}).flatMap(([method,table])=>
+          (table.slots||[]).map(slot=>({...slot,mapName:r.sectionName,sectionId:r.sectionId,
             mapGroup:r.mapGroup,mapNumber:r.mapNumber,method}))));
     }
-    if (locationNeedle || currentId) records = records.filter(r =>
-      locationNeedle ? worldNorm(r.mapName).includes(locationNeedle) : r.sectionId === currentId);
+    if(locationNeedle)records=records.filter(r=>worldNorm(r.mapName).includes(locationNeedle));
     const unique = new Map();
     for (const r of records) {
       const key=[r.sectionId||r.mapGroup+'.'+r.mapNumber,r.method,r.species].join('|');
