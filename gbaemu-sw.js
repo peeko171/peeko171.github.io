@@ -1,7 +1,7 @@
 // Bump a name to invalidate that cache: the activate handler deletes every
 // older gbaemu-* cache, so stale app files, ROMs, and cloud saves are discarded
 // on update. The save cache is versioned separately so it survives app refreshes.
-const CACHE_NAME = 'gbaemu-v32-map-atlas';
+const CACHE_NAME = 'gbaemu-v33-visual-map';
 const ROM_CACHE_NAME = 'gbaemu-roms-v9';
 const SAVE_CACHE_NAME = 'gbaemu-saves-v9';
 
