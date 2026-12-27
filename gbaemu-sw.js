@@ -1,7 +1,7 @@
 // Bump a name to invalidate that cache: the activate handler deletes every
 // older gbaemu-* cache, so stale app files, ROMs, and cloud saves are discarded
 // on update. The save cache is versioned separately so it survives app refreshes.
-const CACHE_NAME = 'gbaemu-v27-login';
+const CACHE_NAME = 'gbaemu-v28-login';
 const ROM_CACHE_NAME = 'gbaemu-roms-v9';
 const SAVE_CACHE_NAME = 'gbaemu-saves-v9';
 
@@ -20,6 +20,18 @@ const APP_SHELL = [
   '/gbaemu.webmanifest',
   '/gbaemu-icon-192.png',
   '/gbaemu-icon-512.png',
+  '/gba-ai/map-atlas.css',
+  '/gba-ai/map-atlas.js',
+  '/gba-ai/data/unbound-map.json',
+  '/gba-ai/data/unbound-encounters.json',
+  '/gba-ai/data/unbound-field-guide.json',
+  '/gba-ai/data/unbound-items.json',
+  '/gba-ai/data/unbound-trainers.json',
+  '/gba-ai/data/unbound-raids-index.json',
+  '/gba-ai/data/unbound-raids-01.json',
+  '/gba-ai/data/unbound-raids-02.json',
+  '/gba-ai/data/unbound-raids-03.json',
+  '/gba-ai/data/unbound-raids-04.json',
   '/packages/gba/pkg/gba_core.js',
   '/packages/gba/pkg/gba_core_bg.wasm',
   'https://cdn.jsdelivr.net/npm/nostalgist/+esm'
