@@ -684,7 +684,7 @@ const SEARCH_TOOLS = {
   ),
   map: fnTool(
     'search_unbound_map',
-    'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
+    'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations), category (name-derived area types) and group (map-group listing). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
     {
       query: { type: 'string', description: 'Area, section, route phrase or search term. Optional for nearby, caves and stats.' },
       mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats','category','group'] },
