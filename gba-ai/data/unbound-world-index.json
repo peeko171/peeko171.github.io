@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "game": "Pokemon Unbound",
+  "gameVersion": "2.1.1.1",
+  "generatedAt": "2026-12-27",
+  "datasets": [
+    "unbound-map.json",
+    "unbound-map-geometry.json",
+    "unbound-warps.json",
+    "unbound-encounters.json",
+    "unbound-field-guide.json",
+    "unbound-items.json",
+    "unbound-trainers.json",
+    "unbound-missions.json",
+    "unbound-progression.json",
+    "unbound-poi.json",
+    "unbound-raids-index.json",
+    "unbound-raids-01.json",
+    "unbound-raids-02.json",
+    "unbound-raids-03.json",
+    "unbound-raids-04.json"
+  ],
+  "counts": {
+    "mapSections": 619,
+    "mapGroups": 56,
+    "locationCatalog": 195,
+    "cardinalLinks": 228,
+    "encounterMapRecords": 165,
+    "encounterSpeciesKeys": 361,
+    "hiddenItems": 99,
+    "shops": 60,
+    "poiRecords": 1496,
+    "trainerBattles": 705,
+    "missionRecords": 84,
+    "raidDens": 32,
+    "raidRecords": 990,
+    "raidDrops": 10125
+  },
+  "coverage": {
+    "tileGeometry": "map-header connections only; collision grids missing",
+    "warps": "cardinal header links only; scripted transitions missing",
+    "poiCoordinates": "area-level, not exact tiles",
+    "missions": "84 missions indexed with explicit mission dependencies",
+    "puzzles": "wiki references only; no verified tile layouts",
+    "progression": "mission prerequisites and raid unlock thresholds; story flags not yet read from save",
+    "visitedTracking": "local browser history in atlas",
+    "discoveryTracking": "local browser checkmarks in atlas"
+  }
+}
