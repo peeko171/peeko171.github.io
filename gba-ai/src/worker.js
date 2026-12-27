@@ -803,6 +803,10 @@ function normalizeMapName(value) {
 }
 
 function findMapSections(data, name) {
+  const rawName = String(name || '').trim();
+  if (rawName && data.sections?.[rawName]) {
+    return [{ id: rawName, section: data.sections[rawName], matchedAs: 'map-section-id' }];
+  }
   const needle = normalizeMapName(name);
   if (!needle) return [];
   const indexed = data.locationIndex?.[needle];
