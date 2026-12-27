@@ -3102,15 +3102,23 @@
    <select id="unbound-atlas-mode" aria-label="Atlas search type">
     <option value="locations">Map sections</option>
     <option value="route">Plan route</option>
+    <option value="compare">Compare areas</option>
     <option value="encounters">Pokémon encounters</option>
     <option value="items">Items</option>
     <option value="hidden">Hidden items</option>
     <option value="trainers">Trainers and bosses</option>
+    <option value="raids">Raid dens and drops</option>
+    <option value="legendary">Legendary Pokémon</option>
+    <option value="swarms">Daily swarms</option>
+    <option value="missions">Missions</option>
+    <option value="progression">Mission progression</option>
+    <option value="poi">All points of interest</option>
     <option value="nearby">What's nearby?</option>
-    <option value="explore">Explore this area</option>
+    <option value="explore">Unfound discoveries here</option>
+    <option value="events">Daily events</option>
     <option value="visited">Travel history</option>
    </select>
-   <input id="unbound-atlas-from" type="text" placeholder="Optional start map ID (e.g. 1.4)" aria-label="Optional route start map ID" />
+   <input id="unbound-atlas-from" type="text" placeholder="Route start ID / second area to compare" aria-label="Route start or comparison area" />
    <button id="unbound-atlas-refresh" type="button" class="secondary">Refresh data</button>
   </form>
   <div id="unbound-atlas-stats" class="atlas-stats" aria-live="polite"></div>
