@@ -10750,7 +10750,7 @@
     }
   },
   "notes": [
-    "This is map-header geometry and exit-coordinate metadata, not a complete tile map.",
-    "No collision, impassable tile, ledge, door or interior warp data is fabricated."
+    "Map-header geometry and exit-coordinate metadata only; not a complete tile map.",
+    "Collision, impassable tiles, ledges and door coordinates are not fabricated."
   ]
 }

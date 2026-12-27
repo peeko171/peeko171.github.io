@@ -3662,7 +3662,7 @@
     "doorCoordinates": 0
   },
   "notes": [
-    "Cardinal map-header links are recorded; they are not a complete warp list.",
-    "Doors, stairs and scripted transitions need a verified ROM map-event source."
+    "Cardinal map-header links are recorded; this is not a complete warp list.",
+    "Scripted transitions require a verified ROM map-event source."
   ]
 }

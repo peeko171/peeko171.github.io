@@ -1,1 +1,121 @@
-{"schemaVersion":1,"gameVersion":"2.1.1.1","source":"Pokémon Unbound Raid Drops Table v2.1.1.1.xlsx","sourceUrl":"https://github.com/jimineybillybob1/pokemon-unbound-field-guide","sourceMeta":{"version":"2.1.1.1","source":"Pokémon Unbound Raid Drops Table v2.1.1.1.xlsx","sourceSha256":"5D6D8AFE60204BB3D9E57BF375CE2D67663C239E9BD2E367BF371A9423FF49DE","denCount":32,"entries":990,"unlocks":[{"progress":"0 badges","difficulties":"N/A"},{"progress":"1 badge","difficulties":"1-star"},{"progress":"2 badges","difficulties":"1-star, 2-star"},{"progress":"3 badges","difficulties":"2-star"},{"progress":"4 badges","difficulties":"2-star, 3-star"},{"progress":"5 badges","difficulties":"3-star"},{"progress":"6 badges","difficulties":"3-star, 4-star"},{"progress":"7 badges","difficulties":"4-star"},{"progress":"8 badges","difficulties":"4-star, 5-star"},{"progress":"Elite Four Victory","difficulties":"4-star, 5-star, 6-star"}],"wikiSource":"https://unboundwiki.com/raid-dens/","wikiSnapshot":"unboundwiki-gyms-2026-07-29\\raid-dens.html","wikiSha256":"7F9740D38520ACBDA4ACA55A1BC98AA4271BBBFAEA158347EE5FB52530B44362"},"shards":[{"path":"gba-ai/data/unbound-raids-01.json","denNames":["Cinder Volcano","Cootes Bog","Crystal Peak","Cube Corp.","Frost Mountain","Great Desert","Grim Woods","Gurun Town"],"raidRecords":226},{"path":"gba-ai/data/unbound-raids-02.json","denNames":["Icicle Cave","Icy Hole","KBT Expressway","Magnolia Fields","Route 10","Route 11","Route 12","Route 14"],"raidRecords":220},{"path":"gba-ai/data/unbound-raids-03.json","denNames":["Route 16","Route 17","Route 18","Route 3","Route 4","Route 5","Route 6","Route 7"],"raidRecords":342},{"path":"gba-ai/data/unbound-raids-04.json","denNames":["Route 8","Route 9","Ruins of Void","Tarmigan Town","Thundercap Mountain","Underwater","Valley Cave","Victory Road"],"raidRecords":202}],"stats":{"dens":32,"raidRecords":990,"dropRecords":10125}}
+{
+  "schemaVersion": 1,
+  "gameVersion": "2.1.1.1",
+  "source": "Pokémon Unbound Raid Drops Table v2.1.1.1.xlsx",
+  "sourceUrl": "https://github.com/jimineybillybob1/pokemon-unbound-field-guide",
+  "sourceMeta": {
+    "version": "2.1.1.1",
+    "source": "Pokémon Unbound Raid Drops Table v2.1.1.1.xlsx",
+    "sourceSha256": "5D6D8AFE60204BB3D9E57BF375CE2D67663C239E9BD2E367BF371A9423FF49DE",
+    "denCount": 32,
+    "entries": 990,
+    "unlocks": [
+      {
+        "progress": "0 badges",
+        "difficulties": "N/A"
+      },
+      {
+        "progress": "1 badge",
+        "difficulties": "1-star"
+      },
+      {
+        "progress": "2 badges",
+        "difficulties": "1-star, 2-star"
+      },
+      {
+        "progress": "3 badges",
+        "difficulties": "2-star"
+      },
+      {
+        "progress": "4 badges",
+        "difficulties": "2-star, 3-star"
+      },
+      {
+        "progress": "5 badges",
+        "difficulties": "3-star"
+      },
+      {
+        "progress": "6 badges",
+        "difficulties": "3-star, 4-star"
+      },
+      {
+        "progress": "7 badges",
+        "difficulties": "4-star"
+      },
+      {
+        "progress": "8 badges",
+        "difficulties": "4-star, 5-star"
+      },
+      {
+        "progress": "Elite Four Victory",
+        "difficulties": "4-star, 5-star, 6-star"
+      }
+    ],
+    "wikiSource": "https://unboundwiki.com/raid-dens/",
+    "wikiSnapshot": "unboundwiki-gyms-2026-07-29\\raid-dens.html",
+    "wikiSha256": "7F9740D38520ACBDA4ACA55A1BC98AA4271BBBFAEA158347EE5FB52530B44362"
+  },
+  "shards": [
+    {
+      "path": "unbound-raids-01.json",
+      "denNames": [
+        "Cinder Volcano",
+        "Cootes Bog",
+        "Crystal Peak",
+        "Cube Corp.",
+        "Frost Mountain",
+        "Great Desert",
+        "Grim Woods",
+        "Gurun Town"
+      ],
+      "raidRecords": 226
+    },
+    {
+      "path": "unbound-raids-02.json",
+      "denNames": [
+        "Icicle Cave",
+        "Icy Hole",
+        "KBT Expressway",
+        "Magnolia Fields",
+        "Route 10",
+        "Route 11",
+        "Route 12",
+        "Route 14"
+      ],
+      "raidRecords": 220
+    },
+    {
+      "path": "unbound-raids-03.json",
+      "denNames": [
+        "Route 16",
+        "Route 17",
+        "Route 18",
+        "Route 3",
+        "Route 4",
+        "Route 5",
+        "Route 6",
+        "Route 7"
+      ],
+      "raidRecords": 342
+    },
+    {
+      "path": "unbound-raids-04.json",
+      "denNames": [
+        "Route 8",
+        "Route 9",
+        "Ruins of Void",
+        "Tarmigan Town",
+        "Thundercap Mountain",
+        "Underwater",
+        "Valley Cave",
+        "Victory Road"
+      ],
+      "raidRecords": 202
+    }
+  ],
+  "stats": {
+    "dens": 32,
+    "raidRecords": 990,
+    "dropRecords": 10125
+  }
+}

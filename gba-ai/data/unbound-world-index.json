@@ -2,7 +2,16 @@
   "schemaVersion": 1,
   "game": "Pokemon Unbound",
   "gameVersion": "2.1.1.1",
-  "generatedAt": "2026-12-27",
+  "generatedAt": "2026-12-27T15:57:42.242Z",
+  "sources": [
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/field-guide-data.json",
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/guide-data.json",
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/acquisition-data.json",
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/battle-data.json",
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/items-data.json",
+    "https://raw.githubusercontent.com/jimineybillybob1/pokemon-unbound-field-guide/master/data/legendary-data.json",
+    "https://raw.githubusercontent.com/ydarissep/Unbound-Pokedex/main/src/locations/encounters.json"
+  ],
   "datasets": [
     "unbound-map.json",
     "unbound-map-geometry.json",
@@ -30,6 +39,17 @@
     "hiddenItems": 99,
     "shops": 60,
     "poiRecords": 1496,
+    "poiByType": {
+      "hidden_item": 99,
+      "shop": 60,
+      "mining_site": 4,
+      "legendary": 78,
+      "special_encounter": 27,
+      "gift": 22,
+      "trade": 4,
+      "item": 497,
+      "trainer": 705
+    },
     "trainerBattles": 705,
     "missionRecords": 84,
     "raidDens": 32,
@@ -37,13 +57,13 @@
     "raidDrops": 10125
   },
   "coverage": {
-    "tileGeometry": "map-header connections only; collision grids missing",
-    "warps": "cardinal header links only; scripted transitions missing",
-    "poiCoordinates": "area-level, not exact tiles",
-    "missions": "84 missions indexed with explicit mission dependencies",
-    "puzzles": "wiki references only; no verified tile layouts",
-    "progression": "mission prerequisites and raid unlock thresholds; story flags not yet read from save",
-    "visitedTracking": "local browser history in atlas",
-    "discoveryTracking": "local browser checkmarks in atlas"
+    "tileGeometry": "Map-header connections only; collision grids missing",
+    "warps": "Cardinal header links only; scripted transitions missing",
+    "poiCoordinates": "Area-level, not exact tiles",
+    "missions": "Structured 84-mission index with explicit dependencies",
+    "puzzles": "Wiki references only; no verified tile layouts",
+    "progression": "Mission prerequisites and raid unlock thresholds; story flags not yet read from save",
+    "visitedTracking": "Local browser history in atlas",
+    "discoveryTracking": "Local browser checkmarks in atlas"
   }
 }

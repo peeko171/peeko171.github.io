@@ -2,17 +2,17 @@
   "schemaVersion": 1,
   "game": "Pokemon Unbound",
   "gameVersion": "2.1.1.1",
-  "generatedAt": "2026-12-27",
+  "generatedAt": "2026-12-27T15:57:42.242Z",
   "sources": [
     {
       "name": "Unbound-Pokedex",
-      "url": "https://github.com/ydarissep/Unbound-Pokedex/blob/main/src/locations/encounters.json",
-      "note": "Map-group/map-number encounter tables; internal species constants preserved."
+      "url": "https://raw.githubusercontent.com/ydarissep/Unbound-Pokedex/main/src/locations/encounters.json",
+      "note": "Map-group/map-number encounter tables; species constants retained."
     },
     {
       "name": "Pokemon Unbound Field Guide",
       "url": "https://github.com/jimineybillybob1/pokemon-unbound-field-guide",
-      "note": "Version-matched location and acquisition references."
+      "version": "2.1.1.1"
     }
   ],
   "stats": {
