@@ -46,7 +46,7 @@ const SYSTEM_PROMPT = [
   'The ROM shipped in this app as "pokemon.gba" is Pokémon FireRed-based',
   'GBA ROM hack. Use Generation 3 knowledge when it helps.',
   'You work by searching reference sources — do not answer game facts from memory and never narrate a search.',
-  'Pokémon Unbound map questions: use search_unbound_map. It supports general search, routes, exact section details, area groupings, cave indexes, nearby recorded exits, location catalog lookups, map-group listings, name-derived categories and coverage statistics. If a question needs POIs, items, encounters, trainers, missions, puzzles or progression facts absent from the structured map, search_unbound_wiki; only attach those facts to map coordinates or a section when the source explicitly supports that mapping. Never invent a connection, coordinate or walkability claim.',
+  'Pokémon Unbound world questions: use search_unbound_map for section links/routes and search_unbound_world for wild encounters, Pokémon locations, items, hidden items, shops, mining, swarms, raids, trainers, legendary encounters, gifts, trades, nearby discoveries and coverage. Use the live player location for nearby/explore requests. Use search_unbound_wiki for missions, puzzles, doors and progression details absent from structured records. Never invent exact coordinates, collision, warps, mission flags or walkability.',
   'When the user asks where they are, what area they are currently in, asks what exits or map sections are nearby, or requests directions starting from their current position, call get_current_unbound_location first. This tool returns only the current map group, map number, and player tile coordinates read by the browser from a small, version-pinned RAM record; it never receives a RAM dump. If unavailable, say location reading is unavailable rather than guessing.',
   'Unbound Wiki (unboundwiki.com) is your PRIMARY source for Pokémon Unbound-specific game facts, items, missions, gyms, locations and walkthroughs.',
   'Use Bulbapedia (bulbapedia.bulbagarden.net) as a secondary wiki for general Pokémon item, move, ability, species and battle-mechanic details.',
@@ -698,6 +698,20 @@ const SEARCH_TOOLS = {
     },
     []
   ),
+  world: fnTool(
+    'search_unbound_world',
+    'Search structured Pokémon Unbound world content: map-linked wild encounters, Pokémon availability, item locations, hidden items, shops, mining, daily swarms, Magnolia Cafe schedule, raid dens and drops, trainers and boss teams, legendary encounters, gifts, trades, and nearby discoveries. Use current location for nearby/explore when available. Missions, exact puzzle layouts, tile collision, and exact POI coordinates are not falsely invented; use search_unbound_wiki for missing details.',
+    {
+      query: { type: 'string', description: 'Pokémon, item, trainer, location, service or concise search phrase.' },
+      mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','coverage','missions','puzzles','geometry','progression'] },
+      location: { type: 'string', description: 'Optional location or map section name.' },
+      difficulty: { type: 'string', enum: ['Vanilla','Difficult','Expert','Insane'] },
+      day: { type: 'integer', description: 'Optional in-game swarm day, 1-31.' },
+      hour: { type: 'integer', description: 'Optional in-game hour, 0-23.' },
+      limit: { type: 'integer', description: 'Maximum results, 1-30.' }
+    },
+    []
+  ),
   unbound: fnTool(
     'search_unbound_wiki',
     'PRIMARY source for Pokémon Unbound-specific facts, item locations/effects, missions, gyms, locations, Pokémon availability, mechanics and walkthroughs. If no useful result is found, use search_bulbapedia for general Pokémon reference details, then search_web as the Unbound-specific fallback.',
@@ -1072,6 +1086,214 @@ async function searchUnboundMap(args, question, currentLocation = null) {
     data.source + " (CC0-1.0)." };
 }
 
+
+const WORLD_DATA_BASE = 'https://raw.githubusercontent.com/peeko171/peeko171.github.io/main/gba-ai/data/';
+const WORLD_DATA_FILES = {
+  encounters: 'unbound-encounters.json',
+  field: 'unbound-field-guide.json',
+  items: 'unbound-items.json',
+  trainers: 'unbound-trainers.json'
+};
+const worldDataCache = {};
+async function loadWorldData(kind) {
+  const key = kind === 'raids' ? 'raids' : kind;
+  const cached = worldDataCache[key];
+  if (cached?.data && Date.now() < cached.expires) return cached.data;
+  if (cached?.pending) return cached.pending;
+  const urls = key === 'raids'
+    ? [1,2,3,4].map(n => WORLD_DATA_BASE + 'unbound-raids-' + String(n).padStart(2,'0') + '.json')
+    : [WORLD_DATA_BASE + WORLD_DATA_FILES[key]];
+  if (urls.some(url => url.endsWith('undefined'))) throw new Error('Unknown world dataset: ' + key);
+  worldDataCache[key] = { ...(cached || {}), pending: (async () => {
+    const responses = await Promise.all(urls.map(url => fetch(url, { headers: { Accept: 'application/json' } })));
+    for (const response of responses) if (!response.ok) throw new Error('World data request failed (HTTP ' + response.status + ').');
+    const parsed = await Promise.all(responses.map(response => response.json()));
+    return key === 'raids' ? parsed.flatMap(part => part.raids || []) : parsed[0];
+  })() };
+  try {
+    const data = await worldDataCache[key].pending;
+    worldDataCache[key] = { data, expires: Date.now() + 60 * 60 * 1000, pending: null };
+    return data;
+  } catch (error) {
+    worldDataCache[key] = { data: null, expires: 0, pending: null };
+    throw error;
+  }
+}
+function worldNorm(value) {
+  return normalizeMapName(value).replace(/\s+/g, ' ');
+}
+function worldMapMatches(record, id, locationName) {
+  const ids = Array.isArray(record?.mapSectionIds) ? record.mapSectionIds : [];
+  if (id && ids.includes(id)) return true;
+  const a = worldNorm(record?.location || record?.name || record?.mapName);
+  const b = worldNorm(locationName);
+  return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
+function worldFormatEncounter(record) {
+  const methods = Object.entries(record.encounters || {}).map(([method, table]) => {
+    const species = [...new Set((table.slots || []).map(slot => slot.species))];
+    return method + ': ' + species.slice(0, 24).join(', ') +
+      (species.length > 24 ? ', …' : '') + ' (' + (table.slots || []).length + ' slots)';
+  });
+  return (record.sectionName || record.mapName) + ' [' + (record.sectionId || record.mapGroup + '.' + record.mapNumber) + ']: ' + methods.join('; ');
+}
+async function searchUnboundWorld(args, question, currentLocation = null) {
+  const query = String(args.query || question || '').trim();
+  const mode = ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','coverage','missions','puzzles','geometry','progression'].includes(args.mode) ? args.mode : 'search';
+  const limit = Math.max(1, Math.min(30, Number.isInteger(args.limit) ? args.limit : 12));
+  const currentId = currentLocation && Number.isInteger(currentLocation.mapGroup) && Number.isInteger(currentLocation.mapNumber)
+    ? currentLocation.mapGroup + '.' + currentLocation.mapNumber : null;
+  const locationQuery = String(args.location || '').trim();
+  const needle = worldNorm(query);
+  const locationNeedle = worldNorm(locationQuery);
+  if (['missions','puzzles','geometry','progression'].includes(mode)) {
+    const detail = {
+      missions: 'No verified structured mission dependency graph is currently imported. Search the Unbound Wiki for mission steps, prerequisites and rewards; only mark a mission complete when the user or a verified game-state reader confirms it.',
+      puzzles: 'No verified tile-by-tile puzzle layouts or machine-readable solutions are currently imported. Search the Unbound Wiki for the named puzzle; do not invent tile positions or moves.',
+      geometry: 'The imported map database contains section-level links and some connection coordinates, not complete tile collision grids. Exact walkable tiles, obstacles, door coordinates and shortest tile paths are unavailable.',
+      progression: 'The imported sources include raid badge-tier unlocks and some acquisition requirements, but not a complete story-flag, badge-gate and door-unlock graph. Search the Unbound Wiki for the exact requirement.'
+    };
+    return { content: detail[mode] + ' The structured data is versioned for Pokémon Unbound 2.1.1.1.' };
+  }
+  if (mode === 'coverage') {
+    const [enc, field, items, trainers] = await Promise.all([
+      loadWorldData('encounters'), loadWorldData('field'), loadWorldData('items'), loadWorldData('trainers')
+    ]);
+    return { content: 'Pokémon Unbound 2.1.1.1 structured world-data coverage: ' +
+      enc.maps.length + ' map-linked encounter records (' + enc.stats.linkedToCurrentMap + ' linked to the 619-section map database), ' +
+      enc.stats.speciesKeys + ' species/form keys; ' + field.hiddenItems.length + ' hidden items; ' +
+      field.shops.length + ' shop records; ' + field.mining.sites.length + ' mining sites; ' +
+      field.swarms.days.reduce((n,d)=>n+(d.entries||[]).length,0) + ' daily swarm slots; ' +
+      field.legendaries.length + ' legendary records; ' + field.specialEncounters.length + ' special encounters; ' +
+      field.gifts.length + ' gifts; ' + field.trades.length + ' trades; ' +
+      items.items.length + ' location-specific item records; ' + trainers.battles.length +
+      ' trainer/boss battle records. Raid data has 32 dens, 990 encounter records and 10,125 drop records. ' +
+      'Still missing: verified full tile geometry/collision, exact coordinates for most points of interest, complete scripted warp/door graph, structured mission dependencies, puzzle layouts and full story-flag progression. Source version: 2.1.1.1.' };
+  }
+  if (mode === 'encounters' || mode === 'species') {
+    const data = await loadWorldData('encounters');
+    let records = [];
+    if (mode === 'species' || needle) {
+      const speciesHits = Object.entries(data.bySpecies || {}).filter(([key, value]) =>
+        key.includes(needle) || worldNorm(value.species).includes(needle));
+      records = speciesHits.flatMap(([,value]) => value.occurrences || []);
+    }
+    if (locationNeedle || currentId) {
+      records = records.filter(r => (locationNeedle ? worldNorm(r.mapName).includes(locationNeedle) : r.sectionId === currentId));
+    }
+    const unique = new Map();
+    for (const r of records) {
+      const key = [r.sectionId || r.mapGroup+'.'+r.mapNumber,r.method,r.species].join('|');
+      if (!unique.has(key)) unique.set(key,r);
+    }
+    const rows = [...unique.values()].slice(0,limit).map(r =>
+      r.species + ' — ' + r.mapName + (r.sectionId ? ' ['+r.sectionId+']' : ' [map ID '+r.mapGroup+'.'+r.mapNumber+']') +
+      '; method: '+r.method+'; levels '+r.minLevel+'–'+r.maxLevel);
+    return { content: rows.length ? 'Verified wild encounter matches (species/form names come from source constants):\n'+rows.join('\n')+
+      (unique.size>limit?'\n…'+(unique.size-limit)+' more matches.':'') :
+      'No structured encounter match found for "'+query+'". Try a species name, form, map name or encounter method. Two source map IDs are not present in the current map-name dataset.' };
+  }
+  if (mode === 'items') {
+    const data = await loadWorldData('items');
+    const rows = data.items.filter(item => !needle || worldNorm(item.name).includes(needle) ||
+      (item.locations||[]).some(loc=>worldNorm(typeof loc==='string'?loc:loc.label||loc.location).includes(needle)));
+    return { content: rows.length ? 'Location-backed item matches:\n'+rows.slice(0,limit).map(item=>
+      item.name+' ('+item.category+')'+((item.locations||[]).length?'; locations: '+item.locations.map(l=>typeof l==='string'?l:l.label||l.location).join(', '):'')+
+      ((item.costs||[]).length?'; costs: '+item.costs.map(c=>c.location+' '+c.display).join(', '):'')).join('\n')+
+      (rows.length>limit?'\n…'+(rows.length-limit)+' more matches.':'') :
+      'No location-backed item matched "'+query+'". Try hidden_items for hidden item placements.' };
+  }
+  if (mode === 'raids') {
+    const rows = await loadWorldData('raids');
+    const matches = rows.filter(r => !needle || [r.pokemon,r.location,r.starTier,r.requirement,r.availability].some(v=>worldNorm(v).includes(needle)));
+    return { content: matches.length ? 'Raid den matches (2.1.1.1):\n'+matches.slice(0,limit).map(r=>
+      r.pokemon+' — '+r.location+'; '+r.starTier+'; Lv. '+r.level+'; requirement: '+(r.requirement||'not specified')+
+      '; '+(r.availability||'availability not specified')+'; drops: '+(r.drops||[]).slice(0,12).map(d=>d.item+' '+d.chance+'%').join(', ')+
+      (r.directions?'; directions: '+r.directions:'')).join('\n')+
+      (matches.length>limit?'\n…'+(matches.length-limit)+' more raid records.':'') :
+      'No raid entry matched "'+query+'".' };
+  }
+  if (mode === 'trainers') {
+    const data = await loadWorldData('trainers');
+    const difficulty = String(args.difficulty || '').toLowerCase();
+    const rows = data.battles.filter(b => (!needle || [b.trainer,b.location,b.category,b.specialty,b.badge,b.id].some(v=>worldNorm(v).includes(needle))) &&
+      (!difficulty || worldNorm(b.mode || 'Vanilla')===difficulty));
+    return { content: rows.length ? 'Trainer/boss records (difficulty-specific where documented):\n'+rows.slice(0,limit).map(b=>
+      b.trainer+' — '+b.location+'; '+(b.mode||'Vanilla')+'; '+b.category+
+      (b.specialty?'; specialty '+b.specialty:'')+(b.badge?'; badge '+b.badge:'')+
+      '; team: '+(b.team||[]).map(p=>p.name+' Lv.'+p.level+(p.heldItem? ' @ '+p.heldItem:'')).join(', ')+
+      (b.notes?.length?'; notes: '+b.notes.join(' / '):'')+
+      (b.source?.status?'; source status: '+b.source.status:'')).join('\n')+
+      (rows.length>limit?'\n…'+(rows.length-limit)+' more battle records.':'') :
+      'No trainer/boss record matched "'+query+'". The source dataset notes that Vanilla boss coverage is incomplete.' };
+  }
+  const fieldModes = {
+    hidden_items: ['hiddenItems','hidden item'],
+    shops: ['shops','shop'],
+    mining: ['mining','mining'],
+    swarms: ['swarms','swarm'],
+    legendary: ['legendaries','legendary'],
+    gifts: ['gifts','gift'],
+    trades: ['trades','trade'],
+    special: ['specialEncounters','special encounter']
+  };
+  if (fieldModes[mode]) {
+    const [data, items] = await Promise.all([loadWorldData('field'), mode==='hidden_items'?loadWorldData('items'):Promise.resolve(null)]);
+    let rows = data[fieldModes[mode][0]] || [];
+    if (mode==='mining') rows = data.mining?.sites || [];
+    if (mode==='swarms') {
+      const day = Number.isInteger(args.day) ? args.day : null;
+      const hour = Number.isInteger(args.hour) ? args.hour : null;
+      rows = day ? (data.swarms.days.find(d=>d.day===day)?.entries || []) : data.swarms.species || [];
+      if (hour!==null) rows = rows.filter(x=>x.hour===hour);
+    }
+    rows = rows.filter(r => !needle || [r.name,r.item,r.location,r.pokemon,r.trainer,r.details,r.method,r.species].some(v=>worldNorm(v).includes(needle)));
+    return { content: rows.length ? fieldModes[mode][1]+' matches:\n'+rows.slice(0,limit).map(r=>{
+      if (mode==='hidden_items') return (r.item||'Unknown item')+' — '+r.location+(r.mapSectionIds?.length?' ['+r.mapSectionIds.join(', ')+']':'')+'; exact tile coordinates not provided.';
+      if (mode==='shops') return (r.name||r.shop||'Shop')+' — '+(r.location||r.name||'location not listed')+'; '+JSON.stringify(r).slice(0,350);
+      if (mode==='mining') return JSON.stringify(r).slice(0,500);
+      if (mode==='swarms') return (r.pokemon||'Unknown')+' — '+(r.location||'location unknown')+(r.label?' at '+r.label:'')+(r.hour!==undefined?' (hour '+r.hour+')':'');
+      return (r.name||r.pokemon||'Entry')+' — '+(r.location||r.method||r.details||'details unavailable')+
+        (r.requirement?'; requirement: '+r.requirement:'')+(r.mapSectionIds?.length?' ['+r.mapSectionIds.join(', ')+']':'');
+    }).join('\n')+(rows.length>limit?'\n…'+(rows.length-limit)+' more entries.':'') :
+    'No '+fieldModes[mode][1]+' entry matched "'+query+'".' };
+  }
+  if (mode === 'nearby' || mode === 'explore' || mode === 'search') {
+    const [field, items, encounters, trainers] = await Promise.all([
+      loadWorldData('field'), loadWorldData('items'), loadWorldData('encounters'), loadWorldData('trainers')
+    ]);
+    const id = currentId;
+    const locationName = locationQuery || (id ? '' : query);
+    const matches = (record) => id && !locationName ? worldMapMatches(record,id,'') :
+      worldMapMatches(record,'',locationName);
+    const results = [];
+    const add = (kind, label, record) => results.push({kind,label,record});
+    if (mode==='nearby' || mode==='explore' || !needle) {
+      for (const r of field.hiddenItems.filter(matches)) add('Hidden item',r.item+' — '+r.location,r);
+      for (const r of field.shops.filter(matches)) add('Shop',r.name||r.location||'Shop',r);
+      for (const r of field.specialEncounters.filter(matches)) add('Special encounter',r.pokemon+' — '+r.location,r);
+      for (const r of field.gifts.filter(matches)) add('Gift',r.pokemon+' — '+r.location,r);
+      for (const r of field.trades.filter(matches)) add('Trade',r.pokemon+' — '+r.location,r);
+      for (const r of field.legendaries.filter(matches)) add('Legendary',r.name+' — '+r.location,r);
+      for (const r of items.items) for (const loc of r.locations||[]) {
+        if (id && (loc.mapSectionIds||[]).includes(id)) add('Item',r.name+' — '+(loc.label||''),r);
+      }
+      for (const r of trainers.battles.filter(matches)) add('Trainer',r.trainer+' — '+r.location+' ('+(r.mode||'Vanilla')+')',r);
+      for (const r of encounters.maps.filter(m=>id ? m.sectionId===id : worldNorm(m.sectionName).includes(worldNorm(locationName)))) add('Wild encounters',worldFormatEncounter(r),r);
+    } else {
+      const textQuery = needle;
+      for (const r of field.hiddenItems.filter(r=>worldNorm(r.item+' '+r.location).includes(textQuery))) add('Hidden item',r.item+' — '+r.location,r);
+      for (const r of field.legendaries.filter(r=>worldNorm(r.name+' '+r.location).includes(textQuery))) add('Legendary',r.name+' — '+r.location,r);
+      for (const r of encounters.maps.filter(m=>worldNorm(m.sectionName).includes(textQuery))) add('Wild encounters',worldFormatEncounter(r),r);
+    }
+    const out=results.slice(0,limit).map(r=>'['+r.kind+'] '+r.label);
+    return { content: out.length ? (mode==='explore'?'Exploration discoveries (area-level records; no tile coordinates are claimed):\n':'World records:\n')+
+      out.join('\n')+(results.length>limit?'\n…'+(results.length-limit)+' more records.':'') :
+      'No structured world records found for "'+(locationName||query)+'". Use search_unbound_wiki for mission, puzzle, door or other missing game details.' };
+  }
+  return { content: 'Unsupported world search mode.' };
+}
+
 async function runServerTool(name, args, ctx) {
   const query = typeof args.query === 'string' ? args.query.trim() : '';
   const fallbackQuery = query || ctx.question;
@@ -1111,6 +1333,10 @@ async function runServerTool(name, args, ctx) {
   if (name === 'search_unbound_map') {
     try { return await searchUnboundMap(args, ctx.question, ctx.currentLocation); }
     catch (error) { return { content: 'Map lookup failed: ' + clip(error.message, 300) }; }
+  }
+  if (name === 'search_unbound_world') {
+    try { return await searchUnboundWorld(args, ctx.question, ctx.currentLocation); }
+    catch (error) { return { content: 'World data lookup failed: ' + clip(error.message, 300) }; }
   }
   if (name === 'search_unbound_wiki') {
     const wiki = await fetchUnboundWiki(fallbackQuery, ctx.allWiki);
@@ -1231,6 +1457,7 @@ async function runAssistant({ wire, tools, mode, allWiki, question, smallTalk, f
       const args = parseArgs(call.function.arguments);
       const toolReason = ({
         search_unbound_map: 'I’m checking the structured Pokémon Unbound map data for locations and connections.',
+        search_unbound_world: 'I’m searching the structured Pokémon Unbound world data for encounters, items, trainers and discoveries.',
         get_current_unbound_location: 'I’m reading only the current Pokémon Unbound map and player coordinates.',
         search_unbound_wiki: 'This is a Pokémon Unbound question, so I’m checking its dedicated wiki first. If it has no usable answer, the search tool can fall back to broader Pokémon references.',
         search_bulbapedia: 'I’m checking Bulbapedia for general Pokémon mechanics, items, moves, abilities or species information.',
