@@ -39,15 +39,30 @@ jobs:
         run: node gba-ai/scripts/update-unbound-data.mjs
       - name: Validate every imported dataset and cross-reference
         run: node gba-ai/scripts/validate-unbound-data.mjs
-      - name: Commit refreshed data
+      - name: Commit refreshed data safely
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gba-ai/data
-          if git diff --cached --quiet; then
-            echo "No Unbound data changes."
-          else
+          if ! git diff --cached --quiet; then
             git commit -m "Refresh Unbound world reference data"
-            git pull --rebase origin main
-            git push
           fi
+          for attempt in 1 2 3; do
+            git fetch origin main
+            if git rebase origin/main; then
+              if git push; then
+                exit 0
+              fi
+            else
+              git rebase --abort || true
+              git reset --hard origin/main
+              node gba-ai/scripts/update-unbound-data.mjs
+              node gba-ai/scripts/validate-unbound-data.mjs
+              git add gba-ai/data
+              if ! git diff --cached --quiet; then
+                git commit -m "Refresh Unbound world reference data"
+              fi
+            fi
+          done
+          echo "Could not push refreshed Unbound data after three attempts."
+          exit 1
