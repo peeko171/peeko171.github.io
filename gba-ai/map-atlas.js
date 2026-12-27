@@ -19,13 +19,69 @@
   function renderStats(map){const visits=new Set(read(HISTORY).map(x=>x.id));stats.replaceChildren();const values=[visits.size+' sections visited'+(map?' / '+Object.keys(map.sections).length:''),read(FOUND).length+' discoveries marked'];for(const v of values){const e=document.createElement('span');e.className='atlas-stat';e.textContent=v;stats.append(e);}}
   async function trackLocation(){const x=loc(),id=idOf(x);if(!id)return;const map=await load('unbound-map.json').catch(()=>null),name=map?nameOf(map,id):id;let h=read(HISTORY);if(h[0]?.id!==id)h.unshift({id,name,at:Date.now(),x:x.x,y:x.y});else{h[0].name=name;h[0].at=Date.now();h[0].x=x.x;h[0].y=x.y;}save(HISTORY,h.slice(0,250));current.textContent='Current location: '+name+' ['+id+'] · tile '+x.x+', '+x.y;renderStats(map);}
   function sectionMatches(map,q){const n=norm(q);return Object.entries(map.sections||{}).filter(([id,s])=>!n||id===q||norm(s.name).includes(n)).slice(0,50);}
-  function showSection(map,id){const s=map.sections[id];if(!s)return;results.replaceChildren();const inbound=map.worldIndex?.reverseConnections?.[id]||[];const floor=map.sectionMetadata?.[id]?.floorLabel;const c=card(s.name+' ['+id+']',(floor?'Floor: '+floor+' · ':'')+(s.connections||[]).length+' outgoing exits · '+inbound.length+' incoming links.');c.append(button('Back to search',run));for(const e of s.connections||[]){const target=nameOf(map,e.target);const p=document.createElement('p');p.textContent=e.direction+' → '+target+' ['+e.target+'] · tile '+e.x+','+e.y+' · '+(e.traversableEdgePair?'paired crossing recorded':'walkability unconfirmed');c.append(p,c?button('Inspect '+target,()=>showSection(map,e.target)):document.createElement('span'));}c.append(markFound('section:'+id,'visited '+s.name));status.textContent='Map-header links only; not tile-by-tile pathfinding.';}
+  async function showSection(map,id){
+    const s=map.sections[id];if(!s)return;results.replaceChildren();
+    const meta=map.sectionMetadata?.[id]||{},inbound=map.worldIndex?.reverseConnections?.[id]||[];
+    const c=card(s.name+' ['+id+']',(meta.floorLabel?'Floor: '+meta.floorLabel+' · ':'Map group '+meta.mapGroup+' / map '+meta.mapNumber+' · ')+(s.connections||[]).length+' recorded exits · '+inbound.length+' incoming links.');
+    c.append(button('Back to search',run),markFound('section:'+id,'visited '+s.name));
+    const addLine=(parent,label,value)=>{const p=document.createElement('p');p.textContent=label+': '+value;parent.append(p);};
+    addLine(c,'Data status',meta.floorLabel||'No verified floor label in source data');
+    addLine(c,'Map ID',id);
+    const exits=[...(s.connections||[])];
+    if(exits.length){const h=document.createElement('h4');h.textContent='Recorded connections';c.append(h);for(const e of exits){const p=document.createElement('p');p.textContent=e.direction+' → '+nameOf(map,e.target)+' ['+e.target+'] · edge '+e.x+','+e.y+' → '+e.targetX+','+e.targetY+' · '+(e.traversableEdgePair?'paired edge recorded':'walkability not confirmed');c.append(p,button('Open '+nameOf(map,e.target),()=>showSection(map,e.target)));}}
+    if(inbound.length){const h=document.createElement('h4');h.textContent='Incoming connections';c.append(h);for(const e of inbound.slice(0,30)){const fromId=typeof e==='string'?e:e.from||e.source||e.id;if(!fromId||!map.sections[fromId])continue;c.append(button(nameOf(map,fromId)+' ['+fromId+']',()=>showSection(map,fromId)));}}
+    const caveEntries=map.caveSectionIndex?.entries||{};
+    const cave=Object.entries(caveEntries).find(([,v])=>(v.mapSectionIds||[]).includes(id));
+    if(cave){addLine(c,'Cave group',cave[0]+' · '+cave[1].mapSectionIds.length+' indexed map sections');for(const sid of cave[1].mapSectionIds)c.append(button('Section '+sid,()=>showSection(map,sid)));}
+    const catalog=Object.values(map.locationCatalog||{}).filter(x=>(x.mapSectionIds||[]).includes(id));
+    if(catalog.length)addLine(c,'Location catalog',catalog.map(x=>x.name).join(', '));
+    const dataJobs=[
+      ['Encounters','unbound-encounters.json',d=>(d.maps||[]).filter(x=>x.sectionId===id).flatMap(m=>Object.entries(m.encounters||{}).flatMap(([method,t])=>(t.slots||[]).map(p=>({label:p.species+' · '+method+' · Lv '+p.minLevel+'–'+p.maxLevel})) ))],
+      ['Points of interest','unbound-poi.json',d=>(d.entries||[]).filter(x=>(x.mapSectionIds||[]).includes(id)).map(x=>({label:(x.type||'POI')+' · '+x.name+' · '+(x.location||'')}))],
+      ['NPCs and services','unbound-npcs.json',d=>(d.entries||[]).filter(x=>(x.mapSectionIds||[]).includes(id)).map(x=>({label:(x.role||'NPC')+' · '+x.name}))],
+      ['Trainers','unbound-trainers.json',d=>(d.battles||[]).filter(x=>(x.mapSectionIds||[]).includes(id)).map(x=>({label:x.trainer+' · '+x.category+' · '+(x.mode||'')}))],
+      ['Hidden items','unbound-field-guide.json',d=>(d.hiddenItems||[]).filter(x=>(x.mapSectionIds||[]).includes(id)).map(x=>({label:x.item+' · '+x.location}))],
+      ['Items','unbound-items.json',d=>(d.items||[]).filter(x=>(x.locations||[]).some(l=>(l.mapSectionIds||[]).includes(id))).map(x=>({label:x.name+' · '+x.category}))]
+    ];
+    for(const [heading,file,select] of dataJobs){try{const d=await load(file),rows=select(d);if(!rows.length)continue;const box=document.createElement('section'),h=document.createElement('h4');h.textContent=heading+' ('+rows.length+')';box.append(h);for(const row of rows.slice(0,18)){const p=document.createElement('p');p.textContent=row.label;box.append(p);}if(rows.length>18){const p=document.createElement('p');p.className='atlas-muted';p.textContent='Showing 18 of '+rows.length+' records.';box.append(p);}c.append(box);}catch{}}
+    status.textContent='Location detail loaded from indexed map and game datasets. Exact tile layouts and scripted warps are not included.';
+  }
   async function route(map,q){if(!q){status.textContent='Enter a destination area.';return;}const live=idOf(loc());let start=from.value.trim()||live;if(start&&!map.sections[start])start=sectionMatches(map,start)[0]?.[0];if(!start||!map.sections[start]){status.textContent='Load Unbound or enter a start map ID/area.';return;}const dest=sectionMatches(map,q);if(!dest.length){status.textContent='No destination section matched.';return;}const graph=map.routeGraph||{},prev=new Map([[start,null]]),edgeMap=new Map(),queue=[start];while(queue.length){const at=queue.shift();if(dest.some(x=>x[0]===at))break;for(const e of graph[at]||[]){if(!map.sections[e.to]||prev.has(e.to))continue;prev.set(e.to,at);edgeMap.set(e.to,e);queue.push(e.to);}}const end=dest.map(x=>x[0]).find(x=>prev.has(x));if(!end){status.textContent='No route in the recorded map-header graph. Scripted warps may be missing.';return;}const path=[];for(let x=end;x;x=prev.get(x))path.unshift(x);const c=card('Candidate route: '+nameOf(map,start)+' → '+nameOf(map,end),path.length+' map sections. Some links have unconfirmed walkability.');const line=document.createElement('div');line.className='atlas-route';path.forEach((id,i)=>{if(i){const a=document.createElement('span');a.className='atlas-route-arrow';a.textContent='→';line.append(a);}const b=button((i+1)+'. '+nameOf(map,id)+' ['+id+']',()=>showSection(map,id));b.className='atlas-route-step';line.append(b);});c.append(line);path.slice(1).forEach(id=>{const e=edgeMap.get(id);if(e){const p=document.createElement('p');p.className='atlas-muted';p.textContent=e.direction+' transition · '+(e.walkableConfirmed?'walkability confirmed':'walkability unconfirmed');c.append(p);}});status.textContent='Found a candidate route of '+path.length+' map sections.';}
+  function renderWorldMap(map,q){
+    results.replaceChildren();
+    const catalog=Object.values(map.locationCatalog||{}).sort((a,b)=>a.name.localeCompare(b.name));
+    const n=norm(q),rows=catalog.filter(x=>!n||norm(x.name+' '+(x.aliases||[]).join(' ')).includes(n));
+    const c=card('Borrius location index',rows.length+' catalog locations. This is a searchable location index, not a geographically accurate drawn map; the source does not contain verified world coordinates.');
+    const list=document.createElement('div');list.className='atlas-map-index';
+    for(const item of rows.slice(0,160)){
+      const entry=document.createElement('article');entry.className='atlas-map-location';
+      const title=document.createElement('strong');title.textContent=item.name;entry.append(title);
+      const ids=item.mapSectionIds||[],meta=document.createElement('span');meta.className='atlas-muted';meta.textContent=ids.length?ids.length+' linked map sections':'Catalog entry · no verified map IDs';entry.append(meta);
+      if(ids.length){const actions=document.createElement('div');actions.className='atlas-map-actions';for(const id of ids.slice(0,12))actions.append(button('Open '+id,()=>showSection(map,id)));if(ids.length>12){const more=document.createElement('span');more.className='atlas-muted';more.textContent='+'+(ids.length-12)+' more sections';actions.append(more);}entry.append(actions);}
+      list.append(entry);
+    }
+    c.append(list);status.textContent='Showing '+rows.length+' location catalog entries. Select a map ID to open its detailed connections and indexed contents.';
+  }
+  function renderCaves(map,q){
+    results.replaceChildren();const entries=Object.entries(map.caveSectionIndex?.entries||{}),n=norm(q);
+    const rows=entries.filter(([name,v])=>!n||norm(name+' '+v.mapSectionIds.join(' ')).includes(n));
+    for(const [name,v] of rows){
+      const ids=v.mapSectionIds||[],c=card(name,ids.length+' indexed map sections · '+(v.recordedConnections||[]).length+' recorded internal/edge connections.');
+      const note=document.createElement('p');note.className='atlas-muted';note.textContent='Sections are listed by source map ID, not claimed floor order. Verified floor labels are unavailable.';c.append(note);
+      const grid=document.createElement('div');grid.className='atlas-cave-sections';
+      for(const id of ids){const meta=map.sectionMetadata?.[id]||{},count=(map.sections[id]?.connections||[]).length;const b=button(id+' · '+count+' exits',()=>showSection(map,id));b.className='atlas-cave-section';grid.append(b);}
+      c.append(grid);
+      for(const edge of v.recordedConnections||[]){const p=document.createElement('p');p.textContent=edge.from+' '+edge.direction+' → '+edge.target+' · '+(edge.traversableEdgePair?'paired crossing recorded':'walkability unconfirmed');c.append(p);}
+    }
+    status.textContent=rows.length+' cave/underground location groups shown. This uses documented map sections and connections; missing links are not assumed to be nonexistent.';
+  }
   async function run(){
     results.replaceChildren();const q=query.value.trim(),n=norm(q),kind=mode.value;status.textContent='Loading '+kind+'…';
     try{
       const map=await load('unbound-map.json');renderStats(map);
       if(kind==='locations'){const rows=sectionMatches(map,q);for(const [id,s] of rows){const c=card(s.name+' ['+id+']',(s.connections||[]).length+' outgoing · '+(map.worldIndex?.reverseConnections?.[id]||[]).length+' incoming links.');c.append(button('Inspect connections',()=>showSection(map,id)));}status.textContent=rows.length+' map sections shown.';return;}
+      if(kind==='worldmap'){renderWorldMap(map,q);return;}
+      if(kind==='caves'){renderCaves(map,q);return;}
       if(kind==='route'){await route(map,q);return;}
       if(kind==='compare'){const a=sectionMatches(map,q),b=sectionMatches(map,from.value.trim());if(!q||!from.value.trim()){status.textContent='Enter the first area in Search and the second area in the optional field.';return;}if(!a.length||!b.length){status.textContent='One of those areas did not match.';return;}const exits=rows=>new Set(rows.flatMap(([id,s])=>(s.connections||[]).map(e=>e.target)));const ax=exits(a),bx=exits(b),shared=[...ax].filter(id=>bx.has(id));card('Compare: '+q+' vs '+from.value.trim(),a.length+' sections / '+a.reduce((n,x)=>n+x[1].connections.length,0)+' exits versus '+b.length+' sections / '+b.reduce((n,x)=>n+x[1].connections.length,0)+' exits. Shared adjacent sections: '+(shared.length?shared.map(id=>nameOf(map,id)+' ['+id+']').join(', '):'none recorded')+'. This is graph comparison, not physical distance.');status.textContent='Map comparison complete.';return;}
       if(kind==='network'){
