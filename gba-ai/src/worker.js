@@ -684,7 +684,7 @@ const SEARCH_TOOLS = {
   ),
   map: fnTool(
     'search_unbound_map',
-    'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations), category (name-derived area types) and group (map-group listing). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
+    'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations), category (name-derived area types), group (map-group listing) and compare (two areas). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
     {
       query: { type: 'string', description: 'Area, section, route phrase or search term. Optional for nearby, caves and stats.' },
       mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats','category','group','compare'] },
@@ -700,7 +700,7 @@ const SEARCH_TOOLS = {
   ),
   world: fnTool(
     'search_unbound_world',
-    'Search structured Pokémon Unbound world content: map-linked wild encounters, Pokémon availability, item locations, hidden items, shops, mining, daily swarms, Magnolia Cafe schedule, raid dens and drops, trainers and boss teams, legendary encounters, gifts, trades, and nearby discoveries. Use current location for nearby/explore when available. Missions, exact puzzle layouts, tile collision, and exact POI coordinates are not falsely invented; use search_unbound_wiki for missing details.',
+    'Search structured Pokémon Unbound world content: map-linked wild encounters, Pokémon availability, item locations, hidden items, shops, mining, daily swarms, Magnolia Cafe schedule, raid dens and drops, points of interest and time/event lookups, trainers and boss teams, legendary encounters, gifts, trades, and nearby discoveries. Use current location for nearby/explore when available. Missions, exact puzzle layouts, tile collision, and exact POI coordinates are not falsely invented; use search_unbound_wiki for missing details.',
     {
       query: { type: 'string', description: 'Pokémon, item, trainer, location, service or concise search phrase.' },
       mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','poi','events','coverage','missions','puzzles','geometry','progression'] },
@@ -1149,7 +1149,7 @@ function worldFormatEncounter(record) {
 }
 async function searchUnboundWorld(args, question, currentLocation = null) {
   const query = String(args.query || question || '').trim();
-  const mode = ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','coverage','missions','puzzles','geometry','progression'].includes(args.mode) ? args.mode : 'search';
+  const mode = ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','poi','events','coverage','missions','puzzles','geometry','progression'].includes(args.mode) ? args.mode : 'search';
   const limit = Math.max(1, Math.min(30, Number.isInteger(args.limit) ? args.limit : 12));
   const currentId = currentLocation && Number.isInteger(currentLocation.mapGroup) && Number.isInteger(currentLocation.mapNumber)
     ? currentLocation.mapGroup + '.' + currentLocation.mapNumber : null;
