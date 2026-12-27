@@ -4887,7 +4887,7 @@
     "routeGraphEdgeCount": 228,
     "confirmedWalkableEdgeCount": 167,
     "unconfirmedWalkableEdgeCount": 61,
-    "generatedAt": "2026-12-26",
+    "generatedAt": "2026-12-27",
     "routingPlanner": "confidence-weighted Dijkstra",
     "connectivityIndexEntries": 619,
     "worldIndexVersion": 1,
