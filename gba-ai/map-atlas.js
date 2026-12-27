@@ -49,18 +49,77 @@
   async function route(map,q){if(!q){status.textContent='Enter a destination area.';return;}const live=idOf(loc());let start=from.value.trim()||live;if(start&&!map.sections[start])start=sectionMatches(map,start)[0]?.[0];if(!start||!map.sections[start]){status.textContent='Load Unbound or enter a start map ID/area.';return;}const dest=sectionMatches(map,q);if(!dest.length){status.textContent='No destination section matched.';return;}const graph=map.routeGraph||{},prev=new Map([[start,null]]),edgeMap=new Map(),queue=[start];while(queue.length){const at=queue.shift();if(dest.some(x=>x[0]===at))break;for(const e of graph[at]||[]){if(!map.sections[e.to]||prev.has(e.to))continue;prev.set(e.to,at);edgeMap.set(e.to,e);queue.push(e.to);}}const end=dest.map(x=>x[0]).find(x=>prev.has(x));if(!end){status.textContent='No route in the recorded map-header graph. Scripted warps may be missing.';return;}const path=[];for(let x=end;x;x=prev.get(x))path.unshift(x);const c=card('Candidate route: '+nameOf(map,start)+' → '+nameOf(map,end),path.length+' map sections. Some links have unconfirmed walkability.');const line=document.createElement('div');line.className='atlas-route';path.forEach((id,i)=>{if(i){const a=document.createElement('span');a.className='atlas-route-arrow';a.textContent='→';line.append(a);}const b=button((i+1)+'. '+nameOf(map,id)+' ['+id+']',()=>showSection(map,id));b.className='atlas-route-step';line.append(b);});c.append(line);path.slice(1).forEach(id=>{const e=edgeMap.get(id);if(e){const p=document.createElement('p');p.className='atlas-muted';p.textContent=e.direction+' transition · '+(e.walkableConfirmed?'walkability confirmed':'walkability unconfirmed');c.append(p);}});status.textContent='Found a candidate route of '+path.length+' map sections.';}
   function renderWorldMap(map,q){
     results.replaceChildren();
-    const catalog=Object.values(map.locationCatalog||{}).sort((a,b)=>a.name.localeCompare(b.name));
-    const n=norm(q),rows=catalog.filter(x=>!n||norm(x.name+' '+(x.aliases||[]).join(' ')).includes(n));
-    const c=card('Borrius location index',rows.length+' catalog locations. This is a searchable location index, not a geographically accurate drawn map; the source does not contain verified world coordinates.');
-    const list=document.createElement('div');list.className='atlas-map-index';
-    for(const item of rows){
-      const entry=document.createElement('article');entry.className='atlas-map-location';
-      const title=document.createElement('strong');title.textContent=item.name;entry.append(title);
-      const ids=item.mapSectionIds||[],meta=document.createElement('span');meta.className='atlas-muted';meta.textContent=ids.length?ids.length+' linked map sections':'Catalog entry · no verified map IDs';entry.append(meta);
-      if(ids.length){const actions=document.createElement('div');actions.className='atlas-map-actions';for(const id of ids.slice(0,12))actions.append(button('Open '+id,()=>showSection(map,id)));if(ids.length>12){const more=document.createElement('span');more.className='atlas-muted';more.textContent='+'+(ids.length-12)+' more sections';actions.append(more);}entry.append(actions);}
-      list.append(entry);
+    const sections=map.sections||{},metadata=map.sectionMetadata||{},catalog=Object.values(map.locationCatalog||{});
+    const groups=new Map();
+    for(const [id,section] of Object.entries(sections)){
+      const meta=metadata[id]||{},group=Number.isInteger(meta.mapGroup)?meta.mapGroup:Number(id.split('.')[0])||0;
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push({id,section,meta});
     }
-    c.append(list);status.textContent='Showing '+rows.length+' location catalog entries. Select a map ID to open its detailed connections and indexed contents.';
+    for(const rows of groups.values())rows.sort((a,b)=>(a.meta.mapNumber??Number(a.id.split('.')[1]))-(b.meta.mapNumber??Number(b.id.split('.')[1])));
+    const cols=7,groupGapX=26,groupGapY=24,groupW=220,slotH=27;
+    const ordered=[...groups.entries()].sort((a,b)=>a[0]-b[0]);
+    const rowHeights=[];
+    ordered.forEach(([,items],i)=>{const h=68+Math.ceil(items.length/5)*slotH;const row=Math.floor(i/cols);rowHeights[row]=Math.max(rowHeights[row]||0,h);});
+    const rowY=[];let totalH=30;
+    rowHeights.forEach((h,i)=>{rowY[i]=totalH;totalH+=h+groupGapY;});
+    const totalW=cols*(groupW+groupGapX)+30,positions=new Map(),groupPositions=new Map();
+    ordered.forEach(([group,items],i)=>{
+      const col=i%cols,row=Math.floor(i/cols),x=15+col*(groupW+groupGapX),y=rowY[row],h=68+Math.ceil(items.length/5)*slotH;
+      groupPositions.set(group,{x,y,h});
+      items.forEach((item,j)=>positions.set(item.id,{x:x+17+(j%5)*37,y:y+49+Math.floor(j/5)*slotH}));
+    });
+    const n=norm(q),matches=new Set();
+    if(n)for(const [id,item] of Object.entries(sections))if(norm(id+' '+item.name).includes(n))matches.add(id);
+    if(n)for(const item of catalog)if(norm(item.name+' '+(item.aliases||[]).join(' ')).includes(n))for(const id of item.mapSectionIds||[])matches.add(id);
+    const svgNS='http://www.w3.org/2000/svg',svg=document.createElementNS(svgNS,'svg');
+    svg.setAttribute('viewBox','0 0 '+totalW+' '+totalH);svg.setAttribute('role','img');svg.setAttribute('aria-label','Schematic Pokémon Unbound map-section atlas; grouped by map group, not geographic coordinates.');
+    svg.style.width='100%';svg.style.height='auto';svg.style.minWidth='900px';svg.style.touchAction='none';svg.style.cursor='grab';
+    const viewport=document.createElementNS(svgNS,'g');svg.append(viewport);
+    const make=(tag,attrs,parent=viewport)=>{const el=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));parent.append(el);return el;};
+    for(const [group,items] of ordered){
+      const gp=groupPositions.get(group);
+      make('rect',{x:gp.x,y:gp.y,width:groupW,height:gp.h,rx:12,fill:'currentColor','fill-opacity':'.035',stroke:'currentColor','stroke-opacity':'.24'});
+      const heading=make('text',{x:gp.x+12,y:gp.y+23,fill:'currentColor','font-size':14,'font-weight':700});
+      heading.textContent='MAP GROUP '+group+' · '+items.length+' sections';
+    }
+    const drawn=new Set();
+    for(const [id] of Object.entries(sections))for(const edge of map.routeGraph?.[id]||[]){
+      if(!positions.has(id)||!positions.has(edge.to))continue;
+      const key=[id,edge.to].sort().join('|');if(drawn.has(key))continue;drawn.add(key);
+      const a=positions.get(id),b=positions.get(edge.to);
+      make('path',{d:'M '+a.x+' '+a.y+' L '+b.x+' '+b.y,fill:'none',stroke:'currentColor','stroke-opacity':'.22','stroke-width':1.5});
+    }
+    for(const [group,items] of ordered)for(const item of items){
+      const p=positions.get(item.id),active=matches.has(item.id),catalogNames=catalog.filter(x=>(x.mapSectionIds||[]).includes(item.id)).map(x=>x.name);
+      const g=make('g',{transform:'translate('+p.x+' '+p.y+')',role:'button','aria-label':item.section.name+' map section '+item.id,tabindex:0});
+      g.style.cursor='pointer';g.style.opacity=n&&!active?'.28':'1';
+      make('rect',{x:-14,y:-10,width:29,height:21,rx:5,fill:active?'#7c3aed':'currentColor','fill-opacity':active?'1':'.10',stroke:active?'#a78bfa':'currentColor','stroke-opacity':active?'1':'.55','stroke-width':active?2:1},g);
+      const label=make('text',{x:0,y:4,'text-anchor':'middle',fill:active?'#fff':'currentColor','font-size':9,'font-weight':700},g);label.textContent=item.meta.mapNumber??item.id.split('.')[1];
+      const tip=make('title',{},g);tip.textContent=item.section.name+' ['+item.id+']'+(catalogNames.length?' · '+catalogNames.join(', '):'');
+      g.addEventListener('click',()=>showSection(map,item.id));
+      g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showSection(map,item.id);}});
+    }
+    const c=card('Borrius visual map · '+Object.keys(sections).length+' map sections', 'Schematic connection atlas grouped by map group. Nodes are clickable; lines show recorded map-header connections. It is not a geographic map and is not to scale because verified world coordinates and full tile maps are not in the source data.');
+    const controls=document.createElement('div');controls.className='atlas-map-controls';
+    const zoomLabel=document.createElement('span');zoomLabel.className='atlas-muted';zoomLabel.textContent='Zoom / pan · click a section to inspect it';controls.append(zoomLabel);
+    let scale=1,tx=0,ty=0,drag=null;
+    const apply=()=>viewport.setAttribute('transform','translate('+tx+' '+ty+') scale('+scale+')');
+    const control=(label,fn)=>{const b=button(label,fn);b.className='secondary';controls.append(b);};
+    control('−',()=>{scale=Math.max(.35,scale-.15);apply();});
+    control('+',()=>{scale=Math.min(3,scale+.15);apply();});
+    control('Reset view',()=>{scale=1;tx=0;ty=0;apply();});
+    svg.addEventListener('pointerdown',e=>{if(e.target.closest('g[role="button"]'))return;drag={x:e.clientX-tx,y:e.clientY-ty};svg.setPointerCapture(e.pointerId);svg.style.cursor='grabbing';});
+    svg.addEventListener('pointermove',e=>{if(!drag)return;tx=e.clientX-drag.x;ty=e.clientY-drag.y;apply();});
+    const stop=()=>{drag=null;svg.style.cursor='grab';};
+    svg.addEventListener('pointerup',stop);svg.addEventListener('pointercancel',stop);
+    svg.addEventListener('wheel',e=>{e.preventDefault();scale=Math.max(.35,Math.min(3,scale+(e.deltaY<0?.1:-.1)));apply();},{passive:false});
+    const frame=document.createElement('div');frame.className='atlas-map-frame';frame.append(svg);
+    c.append(controls,frame);
+    const legend=document.createElement('p');legend.className='atlas-muted';legend.textContent='Purple nodes match your search. Gray nodes are other map sections. Click any node to open its location details.';
+    c.append(legend);
+    if(n)status.textContent=matches.size+' map sections highlighted for “'+q+'”.';
+    else status.textContent='Visual map ready: '+ordered.length+' map groups and '+Object.keys(sections).length+' map sections. Drag to pan, scroll or use buttons to zoom.';
   }
   function renderCaves(map,q){
     results.replaceChildren();const entries=Object.entries(map.caveSectionIndex?.entries||{}),n=norm(q);
