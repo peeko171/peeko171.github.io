@@ -3,9 +3,9 @@ import path from 'node:path';
 const root=path.resolve('gba-ai/data');
 const read=async file=>JSON.parse(await readFile(path.join(root,file),'utf8'));
 const assert=(condition,message)=>{if(!condition)throw new Error(message);};
-const [map,enc,field,items,trainers,missions,poi,progression,geometry,warps,raidIndex,worldIndex]=await Promise.all([
+const [map,enc,field,items,trainers,missions,poi,npcs,puzzles,progression,geometry,warps,raidIndex,worldIndex]=await Promise.all([
   'unbound-map.json','unbound-encounters.json','unbound-field-guide.json','unbound-items.json',
-  'unbound-trainers.json','unbound-missions.json','unbound-poi.json','unbound-progression.json',
+  'unbound-trainers.json','unbound-missions.json','unbound-poi.json','unbound-npcs.json','unbound-puzzles.json','unbound-progression.json',
   'unbound-map-geometry.json','unbound-warps.json','unbound-raids-index.json','unbound-world-index.json'
 ].map(read));
 const ids=new Set(Object.keys(map.sections||{}));
@@ -40,6 +40,9 @@ assert(dropCount===raidIndex.stats.dropRecords,'Raid drop count mismatch.');
 assert(raidDens.size===raidIndex.stats.dens,'Raid den count mismatch.');
 assert(worldIndex.counts.mapSections===ids.size,'World index map section count mismatch.');
 assert(worldIndex.counts.poiRecords===poi.entries.length,'World index POI count mismatch.');
+assert(npcs.entries.length>0,'NPC/service index is empty.');
+assert(puzzles.entries.length>0,'Puzzle reference index is empty.');
+for(const puzzle of puzzles.entries)for(const id of puzzle.relatedMissionIds||[])assert(missionIds.has(id),'Puzzle references missing mission #'+id);
 assert(worldIndex.counts.missionRecords===missions.entries.length,'World index mission count mismatch.');
 console.log(JSON.stringify({
   valid:true,mapSections:ids.size,mapGroups:Object.keys(map.worldIndex?.byMapGroup||{}).length,
@@ -47,6 +50,6 @@ console.log(JSON.stringify({
   speciesKeys:Object.keys(enc.bySpecies).length,items:items.items.length,hiddenItems:field.hiddenItems.length,
   shops:field.shops.length,trainers:trainers.battles.length,missions:missions.entries.length,
   missionsWithDependencies:progression.missionGraph.filter(row=>row.dependsOn.length).length,
-  poi:poi.entries.length,raidDens:raidDens.size,raidRecords:raidCount,raidDrops:dropCount,
+  poi:poi.entries.length,npcs:npcs.entries.length,puzzleReferences:puzzles.entries.length,raidDens:raidDens.size,raidRecords:raidCount,raidDrops:dropCount,
   tileCollisionGrids:geometry.coverage.tileCollisionGrids,scriptedWarps:warps.coverage.scriptedWarpRecords
 },null,2));
