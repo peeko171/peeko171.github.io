@@ -48,5 +48,6 @@ jobs:
             echo "No Unbound data changes."
           else
             git commit -m "Refresh Unbound world reference data"
+            git pull --rebase origin main
             git push
           fi
