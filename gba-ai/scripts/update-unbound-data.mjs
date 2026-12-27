@@ -22,8 +22,14 @@ async function fetchJson(url) {
 }
 await mkdir(ROOT, { recursive: true });
 const map = await readJson('unbound-map.json');
-const [field, guide, acquisition, battles, items, legendaries, rawEncounters] = await Promise.all(Object.entries(SOURCES).map(async ([key,url]) => [key, await fetchJson(url)]));
-const source = Object.fromEntries([field,guide,acquisition,battles,items,legendaries,rawEncounters]);
+const fetched = Object.fromEntries(await Promise.all(Object.entries(SOURCES).map(async ([key,url]) => [key, await fetchJson(url)])));
+const field = fetched.fieldGuide;
+const guide = fetched.guide;
+const acquisition = fetched.acquisition;
+const battles = fetched.battles;
+const items = fetched.items;
+const legendaries = fetched.legendaries;
+const rawEncounters = fetched.encounters;
 const version = field.meta?.gameVersion || guide.meta?.version || 'unknown';
 if (map.gameVersion && map.gameVersion !== version) throw new Error('Map data version ' + map.gameVersion + ' does not match guide version ' + version);
 const sections = map.sections || {};
