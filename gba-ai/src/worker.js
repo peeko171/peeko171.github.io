@@ -687,7 +687,7 @@ const SEARCH_TOOLS = {
     'Query the Pokémon Unbound world database. Modes: search (default), route (from/to route; uses current player location if from is omitted), section (detailed map section), area (all known sections grouped under an area name), caves (known cave section index), nearby (nearest recorded exits from current player tile), catalog (named location catalog including catalog-only entries), stats (coverage and limitations), category (name-derived area types) and group (map-group listing). The database has 619 map section records, 195 catalog entries, 91 grouped section names and 228 source-recorded cardinal links. Never treat missing source data as proof that an in-game feature does not exist.',
     {
       query: { type: 'string', description: 'Area, section, route phrase or search term. Optional for nearby, caves and stats.' },
-      mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats','category','group'] },
+      mode: { type: 'string', enum: ['search','route','section','area','caves','nearby','catalog','stats','category','group','compare'] },
       from: { type: 'string', description: 'Route start area or map section ID; defaults to current player map when available.' },
       to: { type: 'string', description: 'Route destination area or map section ID.' },
       mapGroup: { type: 'integer', description: 'Optional map group for nearby exit lookup.' },
@@ -703,7 +703,7 @@ const SEARCH_TOOLS = {
     'Search structured Pokémon Unbound world content: map-linked wild encounters, Pokémon availability, item locations, hidden items, shops, mining, daily swarms, Magnolia Cafe schedule, raid dens and drops, trainers and boss teams, legendary encounters, gifts, trades, and nearby discoveries. Use current location for nearby/explore when available. Missions, exact puzzle layouts, tile collision, and exact POI coordinates are not falsely invented; use search_unbound_wiki for missing details.',
     {
       query: { type: 'string', description: 'Pokémon, item, trainer, location, service or concise search phrase.' },
-      mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','coverage','missions','puzzles','geometry','progression'] },
+      mode: { type: 'string', enum: ['search','encounters','species','items','hidden_items','shops','mining','swarms','raids','trainers','legendary','gifts','trades','special','nearby','explore','poi','events','coverage','missions','puzzles','geometry','progression'] },
       location: { type: 'string', description: 'Optional location or map section name.' },
       difficulty: { type: 'string', enum: ['Vanilla','Difficult','Expert','Insane'] },
       day: { type: 'integer', description: 'Optional in-game swarm day, 1-31.' },
@@ -1028,6 +1028,16 @@ async function searchUnboundMap(args, question, currentLocation = null) {
       (ids.length>limit?'\n…'+(ids.length-limit)+' more sections.':'') };
   }
 
+  if (mode === 'compare') {
+    const left=findMapSections(data,query);
+    const right=findMapSections(data,typeof args.to==='string'?args.to:'');
+    if(!left.length||!right.length) return {content:'Map comparison needs two known locations. Put the first in query and the second in to.'};
+    const summarize=matches=>({ids:matches.map(x=>x.id),links:matches.reduce((n,x)=>n+(x.section.connections||[]).length,0),exits:[...new Set(matches.flatMap(x=>(x.section.connections||[]).map(e=>e.target)))]});
+    const a=summarize(left),b=summarize(right);
+    const common=a.exits.filter(id=>b.ids.includes(id)||b.exits.includes(id));
+    return {content:'Map comparison: '+query+' vs '+args.to+'.\\n'+query+': '+a.ids.length+' sections, '+a.links+' recorded exits ('+a.ids.slice(0,limit).join(', ')+').\\n'+args.to+': '+b.ids.length+' sections, '+b.links+' recorded exits ('+b.ids.slice(0,limit).join(', ')+').\\nShared direct/adjacent section references: '+(common.length?common.join(', '):'none recorded')+'. This compares database links, not physical distance or tile difficulty.'};
+  }
+
   if (mode === 'catalog') {
     const entries=Object.entries(data.locationCatalog||{});
     const needle=normalizeMapName(query);
@@ -1173,25 +1183,30 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
   if (mode === 'encounters' || mode === 'species') {
     const data = await loadWorldData('encounters');
     let records = [];
-    if (mode === 'species' || needle) {
+    if (mode === 'species' || (needle && !locationNeedle && !currentId)) {
       const speciesHits = Object.entries(data.bySpecies || {}).filter(([key, value]) =>
         key.includes(needle) || worldNorm(value.species).includes(needle));
       records = speciesHits.flatMap(([,value]) => value.occurrences || []);
+    } else {
+      records = data.maps.filter(r => locationNeedle ? worldNorm(r.sectionName).includes(locationNeedle) :
+        (currentId ? r.sectionId === currentId : (!needle || worldNorm(r.sectionName).includes(needle))))
+        .flatMap(r => Object.entries(r.encounters || {}).flatMap(([method, table]) =>
+          (table.slots || []).map(slot => ({...slot,mapName:r.sectionName,sectionId:r.sectionId,
+            mapGroup:r.mapGroup,mapNumber:r.mapNumber,method}))));
     }
-    if (locationNeedle || currentId) {
-      records = records.filter(r => (locationNeedle ? worldNorm(r.mapName).includes(locationNeedle) : r.sectionId === currentId));
-    }
+    if (locationNeedle || currentId) records = records.filter(r =>
+      locationNeedle ? worldNorm(r.mapName).includes(locationNeedle) : r.sectionId === currentId);
     const unique = new Map();
     for (const r of records) {
-      const key = [r.sectionId || r.mapGroup+'.'+r.mapNumber,r.method,r.species].join('|');
-      if (!unique.has(key)) unique.set(key,r);
+      const key=[r.sectionId||r.mapGroup+'.'+r.mapNumber,r.method,r.species].join('|');
+      if(!unique.has(key))unique.set(key,r);
     }
-    const rows = [...unique.values()].slice(0,limit).map(r =>
-      r.species + ' — ' + r.mapName + (r.sectionId ? ' ['+r.sectionId+']' : ' [map ID '+r.mapGroup+'.'+r.mapNumber+']') +
+    const rows=[...unique.values()].slice(0,limit).map(r=>
+      r.species+' — '+r.mapName+(r.sectionId?' ['+r.sectionId+']':' [map ID '+r.mapGroup+'.'+r.mapNumber+']')+
       '; method: '+r.method+'; levels '+r.minLevel+'–'+r.maxLevel);
-    return { content: rows.length ? 'Verified wild encounter matches (species/form names come from source constants):\n'+rows.join('\n')+
-      (unique.size>limit?'\n…'+(unique.size-limit)+' more matches.':'') :
-      'No structured encounter match found for "'+query+'". Try a species name, form, map name or encounter method. Two source map IDs are not present in the current map-name dataset.' };
+    return {content:rows.length?'Verified wild encounter matches:\\n'+rows.join('\\n')+
+      (unique.size>limit?'\\n…'+(unique.size-limit)+' more matches.':''):
+      'No structured encounter match found for "'+query+'". Try a species, form, map name or current location.'};
   }
   if (mode === 'items') {
     const data = await loadWorldData('items');
@@ -1258,6 +1273,33 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
     }).join('\n')+(rows.length>limit?'\n…'+(rows.length-limit)+' more entries.':'') :
     'No '+fieldModes[mode][1]+' entry matched "'+query+'".' };
   }
+  if (mode === 'events') {
+    const field=await loadWorldData('field');
+    const day=Number.isInteger(args.day)?args.day:null, hour=Number.isInteger(args.hour)?args.hour:null;
+    let swarms=day?(field.swarms.days.find(d=>d.day===day)?.entries||[]):(field.swarms.species||[]);
+    if(hour!==null)swarms=swarms.filter(x=>x.hour===hour);
+    const cafe=[...(field.magnoliaCafe.mainGame||[]),...(field.magnoliaCafe.postGame||[])];
+    const swarmHits=swarms.filter(x=>!needle||worldNorm(x.pokemon+' '+x.location).includes(needle));
+    const cafeHits=cafe.filter(x=>!needle||worldNorm(JSON.stringify(x)).includes(needle));
+    return {content:'Time/event data (the game clock is not automatically read):\\nSwarms: '+
+      (swarmHits.length?swarmHits.slice(0,limit).map(x=>(x.pokemon||'Unknown')+' at '+(x.location||'unknown')+(x.label?' '+x.label:'')+(x.hour!==undefined?' (hour '+x.hour+')':'')).join('; '):'no matching swarm rows')+
+      '\\nMagnolia Cafe schedule: '+(cafeHits.length?cafeHits.slice(0,limit).map(x=>JSON.stringify(x).slice(0,220)).join('; '):'no matching cafe rows')+
+      '\\nUse the in-game clock; wall-clock time is not proof of game time.'};
+  }
+  if (mode === 'poi') {
+    const [field,items,trainers,encounters]=await Promise.all([loadWorldData('field'),loadWorldData('items'),loadWorldData('trainers'),loadWorldData('encounters')]);
+    const id=currentId, locationName=locationQuery||(id?'':query), rows=[];
+    const match=r=>id?worldMapMatches(r,id,''):worldMapMatches(r,'',locationName);
+    for(const r of field.hiddenItems.filter(match))rows.push('[Hidden item] '+r.item+' — '+r.location);
+    for(const r of field.shops.filter(match))rows.push('[Shop] '+(r.name||r.location||'Shop')+' — '+(r.location||'location in source'));
+    for(const r of field.legendaries.filter(match))rows.push('[Legendary] '+r.name+' — '+r.location);
+    for(const r of field.gifts.filter(match))rows.push('[Gift] '+r.pokemon+' — '+r.location);
+    for(const r of field.specialEncounters.filter(match))rows.push('[Special encounter] '+r.pokemon+' — '+r.location);
+    for(const r of items.items)for(const loc of r.locations||[])if(id?(loc.mapSectionIds||[]).includes(id):worldNorm(loc.label||'').includes(worldNorm(locationName)))rows.push('[Item] '+r.name+' — '+(loc.label||''));
+    for(const r of trainers.battles.filter(match))rows.push('[Trainer] '+r.trainer+' — '+r.location+' ('+(r.mode||'Vanilla')+')');
+    for(const r of encounters.maps.filter(m=>id?m.sectionId===id:worldNorm(m.sectionName).includes(worldNorm(locationName))))rows.push('[Wild encounters] '+worldFormatEncounter(r));
+    return {content:rows.length?'Points of interest (area-level unless a source supplies a tile):\\n'+rows.slice(0,limit).join('\\n')+(rows.length>limit?'\\n…'+(rows.length-limit)+' more records.':''):'No structured points of interest matched.'};
+  }
   if (mode === 'nearby' || mode === 'explore' || mode === 'search') {
     const [field, items, encounters, trainers] = await Promise.all([
       loadWorldData('field'), loadWorldData('items'), loadWorldData('encounters'), loadWorldData('trainers')
@@ -1283,8 +1325,16 @@ async function searchUnboundWorld(args, question, currentLocation = null) {
     } else {
       const textQuery = needle;
       for (const r of field.hiddenItems.filter(r=>worldNorm(r.item+' '+r.location).includes(textQuery))) add('Hidden item',r.item+' — '+r.location,r);
+      for (const r of field.shops.filter(r=>worldNorm(JSON.stringify(r)).includes(textQuery))) add('Shop',r.name||r.location||'Shop',r);
       for (const r of field.legendaries.filter(r=>worldNorm(r.name+' '+r.location).includes(textQuery))) add('Legendary',r.name+' — '+r.location,r);
-      for (const r of encounters.maps.filter(m=>worldNorm(m.sectionName).includes(textQuery))) add('Wild encounters',worldFormatEncounter(r),r);
+      for (const r of field.gifts.filter(r=>worldNorm(r.pokemon+' '+r.location+' '+r.details).includes(textQuery))) add('Gift',r.pokemon+' — '+r.location,r);
+      for (const r of field.specialEncounters.filter(r=>worldNorm(r.pokemon+' '+r.location+' '+r.details).includes(textQuery))) add('Special encounter',r.pokemon+' — '+r.location,r);
+      for (const r of items.items.filter(r=>worldNorm(r.name+' '+(r.locations||[]).map(x=>x.label||'').join(' ')).includes(textQuery))) add('Item',r.name+' — '+(r.locations||[]).map(x=>x.label).join(', '),r);
+      for (const r of trainers.battles.filter(r=>worldNorm(r.trainer+' '+r.location+' '+r.category).includes(textQuery))) add('Trainer',r.trainer+' — '+r.location,r);
+      for (const r of encounters.maps) for(const [method,table] of Object.entries(r.encounters||{})) for(const slot of table.slots||[]) {
+        if(worldNorm(slot.species).includes(textQuery)) add('Wild Pokémon',slot.species+' — '+r.sectionName+' ('+method+')',r);
+      }
+
     }
     const out=results.slice(0,limit).map(r=>'['+r.kind+'] '+r.label);
     return { content: out.length ? (mode==='explore'?'Exploration discoveries (area-level records; no tile coordinates are claimed):\n':'World records:\n')+
