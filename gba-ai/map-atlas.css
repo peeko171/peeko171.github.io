@@ -20,3 +20,12 @@
 .atlas-discovery{display:flex;align-items:center;gap:6px;font-size:.78rem;margin-top:7px;}
 .atlas-discovery input{width:auto;}
 @media(max-width:520px){.atlas-toolbar{grid-template-columns:1fr}.atlas-toolbar select{grid-column:auto}.atlas-results{max-height:360px;}}
+
+.atlas-map-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:10px;}
+.atlas-map-location{display:grid;gap:6px;min-width:0;padding:9px;border:1px solid var(--border,#666);border-radius:9px;background:var(--card-bg,rgba(127,127,127,.04));}
+.atlas-map-location strong{font-size:.88rem;overflow-wrap:anywhere;}
+.atlas-map-actions,.atlas-cave-sections{display:flex;flex-wrap:wrap;gap:5px;}
+.atlas-map-actions button,.atlas-cave-section{font-size:.74rem;padding:5px 7px;border:1px solid var(--border,#777);border-radius:7px;background:transparent;color:inherit;cursor:pointer;}
+.atlas-cave-sections{margin:8px 0;}
+.atlas-card section{margin-top:10px;padding-top:8px;border-top:1px solid var(--border,#666);}
+.atlas-card section h4,.atlas-card>h4{margin:4px 0 6px;}
