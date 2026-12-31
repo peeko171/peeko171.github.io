@@ -2037,7 +2037,7 @@ function buildMessages(body, mode = 'unbound') {
 
   const context = body.context && typeof body.context === 'object' ? body.context : null;
   if (context) {
-    const { screenshot, currentLocation, ...rest } = context;
+    const { screenshot, currentLocation, playerState, ...rest } = context;
     const notes = [];
     const rawGame = rest.gameLabel || rest.game || '';
     const gameLabel = mode === 'minish'
@@ -2045,11 +2045,52 @@ function buildMessages(body, mode = 'unbound') {
       : /pokemon|unbound/i.test(String(rawGame))
         ? 'Pokémon Unbound (FireRed-based GBA ROM hack)'
         : /minish/i.test(String(rawGame)) ? 'The Minish Cap' : rawGame;
+    const stateNote = describePlayerState(playerState);
+    if (stateNote) notes.push(stateNote);
     const summary = `Currently playing: ${gameLabel || 'unknown'}\nEmulator context (JSON):\n${JSON.stringify(rest)}`;
     messages.unshift({ role: 'user', content: `${summary}\n${notes.join('\n')}`.trim() });
   }
   const systemPrompt = mode === 'minish' ? MINISH_SYSTEM_PROMPT : SYSTEM_PROMPT;
   return [{ role: 'system', content: `${systemPrompt} ${NO_SPOILER_RULES}` }, ...messages];
+}
+
+// The page reads money, badges, party and bag straight out of the running game
+// and sends them as a snapshot with each message. Render that snapshot as a
+// short readable block so the model does not have to parse raw numbers, and be
+// explicit about what the snapshot cannot tell it.
+function describePlayerState(state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) return '';
+  const lines = [];
+  const money = Number.isFinite(state.money) ? state.money : null;
+  const coins = Number.isFinite(state.coins) ? state.coins : null;
+  if (money !== null || coins !== null) {
+    const parts = [];
+    if (money !== null) parts.push(`Money: ${money.toLocaleString('en-US')}`);
+    if (coins !== null) parts.push(`Game Corner coins: ${coins}`);
+    lines.push(`- ${parts.join(' · ')}`);
+  }
+  if (Array.isArray(state.badges) && state.badges.length) {
+    const earned = state.badges.filter(Boolean).length;
+    const bits = state.badges.map((earnedBadge) => (earnedBadge ? '1' : '0')).join('');
+    lines.push(`- Gym badges earned: ${earned} of ${state.badges.length} (in order, 1 = earned: ${bits})`);
+  }
+  if (Array.isArray(state.party) && state.party.length) {
+    const members = state.party.map((mon) => {
+      const parts = [`species #${mon.species}`, `Lv${mon.level}`];
+      if (Number.isFinite(mon.currentHp) && Number.isFinite(mon.maxHp)) {
+        parts.push(`${mon.currentHp}/${mon.maxHp} HP${mon.currentHp === 0 ? ' (fainted)' : ''}`);
+      }
+      if (Number.isFinite(mon.heldItem) && mon.heldItem > 0) parts.push(`holding item #${mon.heldItem}`);
+      return parts.join(' ');
+    });
+    lines.push(`- Party (${members.length}): ${members.join('; ')}`);
+  }
+  if (Array.isArray(state.bag) && state.bag.length) {
+    const entries = state.bag.map((entry) => `#${entry.itemId}×${entry.quantity}`);
+    lines.push(`- Bag, item id × quantity: ${entries.join(', ')}`);
+  }
+  if (!lines.length) return '';
+  return 'Live game state, read from the running game when this message was sent. Species and item numbers are the game\'s internal ids — use them only where you are sure of the mapping, and never invent a name you are unsure of. Badge names are not available from memory and must not be guessed.\n' + lines.join('\n');
 }
 
 function wikiMessage(wiki, source = 'wiki', mode = 'unbound', searchLabel = null) {
